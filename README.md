@@ -1,41 +1,132 @@
-# Simple Conversation Relay
+# Simple Conversation Relay: low-latency reaction (`v4.low-latency`)
 
-> ## 🚀 Which version should I use?
+> **Start with v4.** The entry point for this project is the v4 implementation on
+> **[`main`](../../tree/main)** (currently v4.14.0). Its README covers setup, Twilio
+> configuration, contexts, tools and deployment.
 >
-> ### 📚 **v3.0 — the simpler starting point** → **[v3.0 branch](../../tree/v3.0)**
->
-> Start here if you are **learning** Conversation Relay. v3.0 is the proof-of-concept
-> version: fewer moving parts, an event-emitter architecture, file-based configuration,
-> and CRelay parameters set directly in `TwilioService.ts`. It is the easiest way to see
-> how the pieces fit together. **Not intended for production.**
->
-> ### 🏭 **v4.x — the production implementation** → this branch
->
-> Use this if you are **deploying**. It is the extended implementation: a per-WebSocket
-> `ConversationRelaySession` owning all per-call state, an in-code tool registry,
-> Zod-validated wire frames, centralised configuration, dependency injection, Twilio
-> webhook signature validation, and authenticated outbound calling.
->
-> Moving from v3.0 to v4.x is not a drop-in upgrade — the architecture changed
-> substantially. See the [CHANGELOG](./CHANGELOG.md) for the full v4.0 → v4.14 history.
+> This branch is a focused experiment off v4.14. It keeps everything in v4 and adds one
+> thing: removing the dead air between the caller finishing and the LLM speaking. It is a
+> **test bed**: settings are in memory, unauthenticated and reset on restart. **Not intended
+> for production.** (Learning Conversation Relay from scratch? See the simpler
+> [v3.0 branch](../../tree/v3.0).)
 
 ---
 
-## This branch: low-latency Handler test bed (`v4.low-latency`)
+## The problem
 
-An experiment on top of v4.14 to remove dead air on voice calls. It adds:
+On a voice call the LLM's first token often takes a second or more. The caller hears
+silence, assumes they were not heard, and talks again, which interrupts the answer that
+was about to start. This branch fills that gap without guessing at the answer.
 
-- **Acknowledgement:** a short spoken "Okay." chosen by Jev or a local embedding matcher while the LLM thinks, with a neutral fallback if no match lands within 400 ms.
-- **Handler:** for every piece the caller says it acknowledges, plays a hold sound until the LLM speaks, and waits up to a `question_wait` for the rest of the question. A piece that arrives before the answer is merged into the unanswered question, and an early interrupt takes the pending question back instead of killing the answer.
-- **Coherence:** a classifier (question / statement / filler / changed-mind) decides whether the caller has finished.
+## What this branch adds
 
-The explainer page and live controls are at `/latency/` (for example `http://localhost:3007/latency/`). Settings are in memory and reset on restart: `/latency/mode` (`none|jev|embedding`), `/latency/handler`, `/latency/question-wait` and, for testing only, `/latency/delay`. The `LATENCY_*` env defaults are in `server/.env.example`.
+A caller's prompt starts two things at once: the LLM call, and a fast matcher that picks a
+short spoken acknowledgement.
 
-Check the coherence classifier offline with `cd server && npx tsx scripts/eval/eval-coherence.mts --mode jev` (or `embedding`). Jev scored 39/40 at ~194 ms and embedding 31/40 at ~80 ms.
+- **Acknowledgement.** A generic line ("Okay.", "Good question.") from a 101-entry dictionary
+  of speech-act and tone categories, never topic, sent as `text {last:false}` so the LLM's
+  tokens continue the same utterance. If no match lands within 400 ms
+  (`LATENCY_FILLER_BUDGET_MS`), a neutral fallback is spoken and the late match is dropped.
+  The same opening word is not repeated within a call.
+- **Handler.** For every piece the caller says, between the acknowledgement and the LLM:
+  - plays a hold sound (`server/public/media/hold.wav`) once per turn, preempted by the
+    first LLM token;
+  - classifies the piece (question / statement / filler / changed-mind) and waits up to
+    `question_wait` for the rest of the question before calling the LLM;
+  - **merge:** a piece that arrives before the answer is merged into the unanswered question;
+  - **take-back:** an interrupt before the first LLM token is not forwarded (it would kill
+    the answer); the pending question is taken back and the next piece merged.
 
-Details: `.claude/skills/low-latency-reaction/SKILL.md` and the plan `.claude/plans/MEDIA-PLAYBACK.md` (kept in the parent folder, outside this repo).
+Matching engines (`/latency/mode`):
+
+| Mode | Engine | Notes |
+|---|---|---|
+| `none` | – | Baseline: plain v4 behaviour |
+| `jev` | TypeSafe Jev (hosted, billable per call) | Recommended. Warmed at call start |
+| `embedding` | Ollama `nomic-embed-text` (local) | Faster, less accurate |
+| `laya` | Local `laya-serve` | Evaluated, not adopted (see below) |
+
+## Results
+
+Offline evals, held-out set (150 phrases) and coherence set (40 phrases). Full tables in
+[`server/scripts/eval/results/engine-comparison.md`](server/scripts/eval/results/engine-comparison.md).
+
+| Engine | Filler useful | Wrong of matches | Coherence | Filler p50 |
+|---|---|---|---|---|
+| Jev | 88.0% | 7.5% | 39/40 | 230 ms |
+| Embedding | 60.7% | 11.4% | 31/40 | 24 ms |
+| Laya fine-tuned | 69.3% | 29.5% | 27/40 | 809 ms |
+| Laya base | 30.7% | 64.8% | 15/40 | 216 ms |
+
+A wrong acknowledgement is worse than a neutral one, so the gate favours fewer wrong
+matches over more matches. Laya was not adopted: too slow, and its wrong answers score as
+confidently as its right ones (median 0.991 vs 0.995), so no threshold filters them. See
+[`server/scripts/laya/README.md`](server/scripts/laya/README.md).
+
+## Running it
+
+Set up and run the server as in v4 (see [Running the Server](#running-the-server) below),
+then add the low-latency settings to `server/.env`. All are listed in
+[`server/.env.example`](server/.env.example) under "Low-latency testing additions": at least
+`JEV_API_KEY` for `jev` mode, or a local Ollama with `nomic-embed-text` for `embedding`.
+
+Open the explainer page and live controls at `http://localhost:3007/latency/`. The same
+settings are plain endpoints (`GET` reads, `PUT`/`POST` sets):
+
+| Endpoint | Body | Range |
+|---|---|---|
+| `/latency/mode` | `{"mode":"jev"}` | `none\|jev\|embedding\|laya` |
+| `/latency/handler` | `{"enabled":true}` | boolean |
+| `/latency/question-wait` | `{"ms":2000}` | 0..10000, 0 = off |
+| `/latency/delay` | `{"ms":4000}` | 0..20000, **test only**: delays the LLM so the hold is audible |
+
+```bash
+curl -s -X PUT localhost:3007/latency/mode -H 'content-type: application/json' -d '{"mode":"jev"}'
+```
+
+## Measuring
+
+From `server/`:
+
+```bash
+# Filler match accuracy (judge on holdout, never on dev)
+npx tsx scripts/eval/eval-match.mts --set scripts/eval/holdout.json --mode jev
+# Coherence classifier
+npx tsx scripts/eval/eval-coherence.mts --mode jev
+# Live-call style over WebSocket, no phone needed
+npx tsx scripts/harness/run.mts --phrases scripts/harness/phrases.json --modes embedding,jev --host localhost:3007 --no-llm-wait
+# Unit tests
+npx vitest run
+```
+
+Jev eval runs are billable (one call per phrase).
+
+## Where the code is
+
+| Path (under `server/`) | What |
+|---|---|
+| `src/latency/` | Mode state and `/latency` routes, filler dictionary, matcher, coherence classifier, Jev and embedding clients |
+| `src/services/ConversationRelaySession.ts` | Acknowledgement, hold, Handler (merge, take-back) |
+| `src/services/OpenAIResponseService.ts` | `retract` event for merged questions |
+| `public/latency.html`, `public/media/` | Explainer page and hold sound |
+| `scripts/eval/`, `scripts/harness/`, `scripts/laya/` | Evals, WebSocket harness, Laya setup and fine-tuning |
+
+Working notes for Claude Code: [`.claude/skills/low-latency-reaction/SKILL.md`](.claude/skills/low-latency-reaction/SKILL.md).
+Changes against v4.14: the `Unreleased — v4.low-latency` entry in the [CHANGELOG](./CHANGELOG.md).
+
+## Known limits
+
+- Fillers stay generic. Emergency phrases (self-harm, medical, danger) need a separate rule
+  ahead of matching; it is not built.
+- The hold clip (`hold.wav`) contains a `typing.mp3` with no recorded licence. Confirm it
+  before anything leaves the test bed.
 
 ---
+
+# Base v4.14 reference
+
+Everything below is the v4.14 README from [`main`](../../tree/main), unchanged apart from
+the project structure listing the new folders.
 
 This is a reference implementation aimed at introducing the key concepts of Conversation Relay. The key here is to ensure it is a workable environment that can be used to understand the basic concepts of Conversation Relay. It is intentionally simple and only the minimum has been done to ensure the understanding is focussed on the core concepts.
 
