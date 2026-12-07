@@ -4,7 +4,7 @@
 
 ### Low-latency acknowledgement and Handler
 
-Removes dead air between the caller finishing and the LLM speaking. Test bed only; every setting is in memory. Tests: **462 passing** (with v4.16.1 merged).
+Removes dead air between the caller finishing and the LLM speaking. Test bed only; every setting is in memory. Tests: **478 passing** (with v4.16.2 merged).
 
 #### ✨ Features
 
