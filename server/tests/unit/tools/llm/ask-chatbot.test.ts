@@ -28,13 +28,16 @@ describe('ask-chatbot Tool', () => {
         expect(() => createAskChatbotTool(config({ httpBotUrl: undefined }))).toThrow(/HTTP_BOT_URL/);
     });
 
-    it('returns the bot reply on success', async () => {
+    it('returns the reply as a say action, spoken verbatim by the transport', async () => {
         const fetchMock = vi.fn(async () => jsonReply({ text: 'Your balance is $42.10' }));
         const tool = createAskChatbotTool(config(), fetchMock as any);
 
         const result = await tool.handler({ message: 'balance?' }, ctx);
 
-        expect(result).toEqual({ success: true, message: 'Your balance is $42.10' });
+        expect(result.success).toBe(true);
+        expect(result.action).toEqual({ type: 'say', text: 'Your balance is $42.10' });
+        expect(result.message).toContain('already spoken');
+        expect(result.message).toContain('Your balance is $42.10');
     });
 
     it('sends the sessionId and message to the bot', async () => {

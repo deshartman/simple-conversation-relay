@@ -458,9 +458,10 @@ class AnthropicResponseService implements ResponseService {
 
             // A terminal tool has nothing left to say: a follow-up would speak a
             // second farewell. A barge-in during the tool lets it finish and be
-            // recorded (it has side effects) but nothing more is spoken.
-            if (executed.some(e => e.outcome?.terminal === true)) {
-                logOut('AnthropicResponseService', 'Terminal tool — skipping follow-up generation');
+            // recorded (it has side effects) but nothing more is spoken. The
+            // same goes for a tool whose answer the transport already spoke.
+            if (executed.some(e => e.outcome?.terminal === true || e.outcome?.spoken === true)) {
+                logOut('AnthropicResponseService', 'Terminal or spoken tool — skipping follow-up generation');
                 return;
             }
             if (this.isStale(generation)) return;

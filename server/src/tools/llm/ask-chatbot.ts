@@ -43,7 +43,7 @@ export function createAskChatbotTool(
             "Ask the business's chatbot a question it can answer, such as account, order, product or policy questions. " +
             'Do not use it for small talk or call control. ' +
             'Say a short filler first (for example "One moment, let me check."). ' +
-            "Relay the chatbot's reply faithfully: keep every number, name, date and amount, rephrasing only so it sounds natural when spoken.",
+            "The chatbot's answer is then spoken to the caller exactly as written, automatically: do not repeat, summarise or rephrase it.",
         parameters: {
             type: 'object',
             properties: {
@@ -58,7 +58,11 @@ export function createAskChatbotTool(
             try {
                 logOut('AskChatbot', `Asking bot (session ${ctx.sessionId})`);
                 const reply = await bot.ask(ctx.sessionId, args.message);
-                return { success: true, message: reply };
+                return {
+                    success: true,
+                    message: `The chatbot's reply was already spoken to the caller word for word. It said: ${reply}`,
+                    action: { type: 'say', text: reply },
+                };
             } catch (error) {
                 logError(
                     'AskChatbot',
