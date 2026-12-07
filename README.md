@@ -468,7 +468,7 @@ If any required variables are missing, the server will fail fast with a clear er
 | `openai` (default) | OpenAI Responses API | `OPENAI_API_KEY`, optional `OPENAI_MODEL` |
 | `anthropic` | Anthropic Messages API (Claude) | `ANTHROPIC_API_KEY` |
 | `http` | An existing chatbot over HTTP (no LLM) | `HTTP_BOT_URL` |
-| `simple-tac` | A SIMPLE-TAC agent over HTTP (sessions, NDJSON streaming); it owns the prompt and tools | `SIMPLE_TAC_API_KEY`, optional `SIMPLE_TAC_URL` (default `http://localhost:8000`) |
+| `simple-tac` | A SIMPLE-TAC agent over HTTP (sessions, NDJSON streaming); it owns the prompt and tools. Voice calls only: `/conversation` stays on OpenAI (needs `OPENAI_API_KEY`) | `SIMPLE_TAC_API_KEY`, optional `SIMPLE_TAC_URL` (default `http://localhost:8000`) |
 
 ```bash
 RESPONSE_SERVICE_TYPE=anthropic

@@ -5,7 +5,7 @@
 ### SIMPLE-TAC joins the response-service switch
 
 - `simple-tac` is now the fourth `RESPONSE_SERVICE_TYPE` (`openai` default, `anthropic`, `http`, `simple-tac`) and is built by `createResponseService` like the others. `SIMPLE_TAC_API_KEY` is required only for `simple-tac`; `SIMPLE_TAC_URL` defaults to `http://localhost:8000`.
-- Merged v4.15 into `v4.simple-tac`. The branch's own local factory in `server.ts` is gone, and `/conversation` now follows `RESPONSE_SERVICE_TYPE` too (it used to stay on OpenAI).
+- Merged v4.15 into `v4.simple-tac`. The branch's own local factory in `server.ts` is gone. `/conversation` (HTTP chat) follows `RESPONSE_SERVICE_TYPE` except under `simple-tac`, where it stays on OpenAI: SIMPLE-TAC sessions start from a call's `setup` event, which `/conversation` never sends.
 
 ### Chatbot as a tool
 

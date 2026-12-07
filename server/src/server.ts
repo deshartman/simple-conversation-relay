@@ -19,6 +19,7 @@ import path from 'path';
 
 import { ConversationRelaySession, resolveCallLanguages } from './services/ConversationRelaySession.js';
 import { createResponseService } from './services/createResponseService.js';
+import { OpenAIResponseService } from './services/OpenAIResponseService.js';
 import type { ResponseService } from './interfaces/ResponseService.js';
 import { TwilioService } from './services/TwilioService.js';
 import { CachedAssetsService } from './services/CachedAssetsService.js';
@@ -491,7 +492,12 @@ app.post('/conversation', async (req: express.Request, res: express.Response) =>
             logOut('Server', `/conversation: Using existing session ${currentSessionId}`);
         } else {
             currentSessionId = crypto.randomUUID();
-            responseService = createResponseService(contextStore, toolRegistry, serverConfig);
+            // SIMPLE-TAC sessions start from a call's `setup` event, which
+            // /conversation (HTTP chat) never sends, so chat stays on OpenAI there.
+            responseService =
+                serverConfig.responseService === 'simple-tac'
+                    ? new OpenAIResponseService(contextStore, toolRegistry, serverConfig)
+                    : createResponseService(contextStore, toolRegistry, serverConfig);
             conversationSessionMap.set(currentSessionId, responseService);
             logOut('Server', `/conversation: Created new session ${currentSessionId}`);
         }
