@@ -1,0 +1,242 @@
+/**
+ * AnthropicResponseService Tests
+ *
+ * Construction, event handling and request shape. Streaming behaviour lives in
+ * AnthropicResponseService.stream.test.ts. Like the OpenAI tests, these assert
+ * on observable state: `tests/` is type-checked, but a `toBeDefined()`-only
+ * test passes even when the call signature is wrong.
+ */
+
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { AnthropicResponseService } from '../../../src/services/AnthropicResponseService.js';
+import { ServerConfig } from '../../../src/config/ServerConfig.js';
+import { ToolRegistry } from '../../../src/tools/tool-registry.js';
+import { defineTool } from '../../../src/tools/define-tool.js';
+import { ContextNotFoundError } from '../../../src/services/ContextStore.js';
+
+const { streamMock, MockAnthropic } = vi.hoisted(() => {
+    class MockAnthropic {
+        static APIUserAbortError = class extends Error {};
+        static APIError = class extends Error {};
+        messages = { stream: (...args: any[]) => streamMock(...args) };
+    }
+    return { streamMock: vi.fn(), MockAnthropic };
+});
+
+vi.mock('@anthropic-ai/sdk', () => ({ default: MockAnthropic }));
+
+/** In-memory ContextSource: `defaultContext` plus any extra keys. */
+function fakeContexts(extra: Record<string, string> = {}) {
+    const all: Record<string, string> = { defaultContext: 'Test context for conversation', ...extra };
+    return {
+        get: vi.fn(async (key: string) => all[key] ?? null),
+        getDefault: vi.fn(async () => all.defaultContext),
+    };
+}
+
+/** A stream that ends the turn with plain text. */
+function textStream(text: string) {
+    return {
+        async *[Symbol.asyncIterator]() {
+            yield { type: 'content_block_delta', delta: { type: 'text_delta', text } };
+        },
+        finalMessage: async () => ({
+            content: [{ type: 'text', text }],
+            stop_reason: 'end_turn',
+            usage: {},
+        }),
+        abort: () => {},
+    };
+}
+
+function setup(registry = new ToolRegistry(), config = ServerConfig.forTesting(), extra: Record<string, string> = {}) {
+    const contexts = fakeContexts(extra);
+    const service = new AnthropicResponseService(contexts, registry, config);
+    service.createResponseHandler({
+        content: () => {},
+        toolResult: () => ({ applied: true, terminal: false }),
+        error: () => {},
+        callSid: () => {},
+    });
+    return { service, contexts };
+}
+
+const system = () => streamMock.mock.calls[0][0].system[0].text as string;
+
+describe('AnthropicResponseService', () => {
+    let registry: ToolRegistry;
+
+    beforeEach(() => {
+        streamMock.mockReset();
+        streamMock.mockImplementation(() => textStream('ok'));
+        registry = new ToolRegistry();
+    });
+
+    describe('constructor', () => {
+        it('takes model, max tokens and effort from config', () => {
+            const { service } = setup(
+                registry,
+                ServerConfig.forTesting({
+                    anthropicModel: 'claude-haiku-5-5',
+                    anthropicMaxTokens: 400,
+                    anthropicEffort: 'medium',
+                })
+            );
+            expect((service as any).model).toBe('claude-haiku-5-5');
+            expect((service as any).maxTokens).toBe(400);
+            expect((service as any).effort).toBe('medium');
+        });
+
+        it('loads no context until needed and retains the registry', () => {
+            const { service, contexts } = setup(registry);
+            expect((service as any).instructions).toBeNull();
+            expect((service as any).registry).toBe(registry);
+            expect(contexts.getDefault).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('handleEvent', () => {
+        it('setup appends the call details to the instructions', async () => {
+            const { service } = setup(registry);
+            await service.handleEvent({
+                type: 'setup',
+                setup: { callSid: 'CA1', from: '+1555' },
+                parameters: { foo: 'bar' },
+            });
+            const instructions = (service as any).instructions as string;
+            expect(instructions.startsWith('Test context for conversation')).toBe(true);
+            expect(instructions).toContain('CA1');
+            expect(instructions).toContain('"foo": "bar"');
+        });
+
+        it('setup swaps in the contextKey override', async () => {
+            const { service } = setup(registry, ServerConfig.forTesting(), { sales: 'Sales prompt' });
+            await service.handleEvent({
+                type: 'setup',
+                setup: { customParameters: { contextKey: 'sales' } },
+                parameters: {},
+            });
+            expect((service as any).instructions).toMatch(/^Sales prompt/);
+        });
+
+        it('setup falls back to the default context on an unknown key', async () => {
+            const { service } = setup(registry);
+            await service.handleEvent({
+                type: 'setup',
+                setup: { customParameters: { contextKey: 'nope' } },
+                parameters: {},
+            });
+            expect((service as any).instructions).toMatch(/^Test context for conversation/);
+        });
+
+        it('status appends to the instructions', async () => {
+            const { service } = setup(registry);
+            await service.handleEvent({ type: 'status', status: { callStatus: 'ringing' } });
+            expect((service as any).instructions).toContain('ringing');
+        });
+
+        it('prompt generates a response and records the user turn', async () => {
+            const { service } = setup(registry);
+            await service.handleEvent({ type: 'prompt', text: 'hello' });
+            expect(streamMock).toHaveBeenCalledTimes(1);
+            expect((service as any).messages[0]).toEqual({ role: 'user', content: 'hello' });
+        });
+
+        it('interrupt sets the flag', async () => {
+            const { service } = setup(registry);
+            await service.handleEvent({ type: 'interrupt' });
+            expect((service as any).isInterrupted).toBe(true);
+        });
+
+        it('dtmf is ignored', async () => {
+            const { service } = setup(registry);
+            await service.handleEvent({ type: 'dtmf', digit: '5' });
+            expect((service as any).messages).toEqual([]);
+            expect((service as any).instructions).toBeNull();
+        });
+
+        it('loads the default context once, on first use', async () => {
+            const { service, contexts } = setup(registry);
+            await service.handleEvent({ type: 'prompt', text: 'a' });
+            await service.handleEvent({ type: 'prompt', text: 'b' });
+            expect(contexts.getDefault).toHaveBeenCalledTimes(1);
+        });
+
+        it('context swaps the prompt and clears the history', async () => {
+            const { service } = setup(registry, ServerConfig.forTesting(), { support: 'Support prompt' });
+            await service.handleEvent({ type: 'prompt', text: 'hi' });
+            await service.handleEvent({ type: 'context', key: 'support' });
+            expect((service as any).instructions).toBe('Support prompt');
+            expect((service as any).messages).toEqual([]);
+        });
+
+        it('context with an unknown key rejects with ContextNotFoundError', async () => {
+            const { service } = setup(registry);
+            await expect(service.handleEvent({ type: 'context', key: 'nope' })).rejects.toBeInstanceOf(
+                ContextNotFoundError
+            );
+        });
+
+        it('supplies no silence reminder (configured wording is spoken)', () => {
+            const { service } = setup(registry);
+            expect((service as any).silenceReminder).toBeUndefined();
+        });
+    });
+
+    describe('tool context', () => {
+        it('changeContext swaps the prompt and keeps the handoff summary', async () => {
+            const { service } = setup(registry);
+            await (service as any).toolContext.changeContext('New prompt', 'caller wants billing');
+            const instructions = (service as any).instructions as string;
+            expect(instructions).toMatch(/^New prompt/);
+            expect(instructions).toContain('Context handoff summary: caller wants billing');
+        });
+    });
+
+    describe('request shape', () => {
+        it('puts the system prompt in a cached block and caps tokens from config', async () => {
+            const { service } = setup(registry, ServerConfig.forTesting({ anthropicMaxTokens: 512 }));
+            await service.generateResponse('user', 'hi');
+            const params = streamMock.mock.calls[0][0];
+            expect(params.model).toBe('claude-sonnet-5-5');
+            expect(params.max_tokens).toBe(512);
+            expect(params.system).toEqual([
+                { type: 'text', text: system(), cache_control: { type: 'ephemeral' } },
+            ]);
+            expect(params.output_config).toEqual({ effort: 'low' });
+            expect(params).not.toHaveProperty('temperature');
+        });
+
+        it('sends tools as {name, description, input_schema}', async () => {
+            registry.register(
+                defineTool<any, any>({
+                    name: 'lookup',
+                    description: 'looks things up',
+                    parameters: { type: 'object', properties: { q: { type: 'string' } }, required: ['q'] },
+                    handler: () => ({ success: true, message: 'ok' }),
+                }) as any
+            );
+            const { service } = setup(registry);
+            await service.generateResponse('user', 'hi');
+            expect(streamMock.mock.calls[0][0].tools).toEqual([
+                {
+                    name: 'lookup',
+                    description: 'looks things up',
+                    input_schema: { type: 'object', properties: { q: { type: 'string' } }, required: ['q'] },
+                },
+            ]);
+        });
+
+        it('omits tools when the registry is empty', async () => {
+            const { service } = setup(registry);
+            await service.generateResponse('user', 'hi');
+            expect(streamMock.mock.calls[0][0]).not.toHaveProperty('tools');
+        });
+
+        it('turns a system-role prompt into a prefixed user message', async () => {
+            const { service } = setup(registry);
+            await service.generateResponse('system', 'note');
+            expect((service as any).messages[0]).toEqual({ role: 'user', content: 'System: note' });
+        });
+    });
+});
