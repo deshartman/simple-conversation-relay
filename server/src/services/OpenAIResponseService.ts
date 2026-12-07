@@ -64,6 +64,14 @@ class OpenAIResponseService implements ResponseService {
      * tokens mid-sentence on the wire.
      */
     protected generation = 0;
+    /** Every token passed to `content()` for the stream in flight. */
+    private spoken = '';
+    /** Generation of the stream whose text is not yet recorded; null when none. */
+    private streamingGeneration: number | null = null;
+    /** Assistant text already recorded this turn (a turn can span several streams). */
+    private recordedThisTurn = '';
+    /** Everything sent to `content()` this turn, to keep streams from running together. */
+    private emittedThisTurn = '';
     private responseHandler!: ResponseHandler;
     /** callSid once `setup` arrives; /conversation has no setup, so start with a unique id. */
     private sessionId: string = crypto.randomUUID();
@@ -133,7 +141,7 @@ class OpenAIResponseService implements ResponseService {
                 await this.generateResponse('user', event.text);
                 break;
             case 'interrupt':
-                this.interrupt();
+                this.interrupt(event.heard);
                 break;
             case 'dtmf':
                 // Unchanged behaviour: the model is not told about key presses.
@@ -227,8 +235,38 @@ class OpenAIResponseService implements ResponseService {
         logOut('OpenAIResponseService', 'Cleared conversation history');
     }
 
-    interrupt(): void {
+    /**
+     * `heard` is what the caller actually heard before cutting in. The partial
+     * assistant turn is recorded as that (or what was streamed, if unknown),
+     * never as text the caller did not hear.
+     */
+    interrupt(heard?: string): void {
         this.isInterrupted = true;
+        this.abortActiveStream(heard);
+    }
+
+    /**
+     * Record the partial assistant turn of the stream in flight now,
+     * synchronously, so a prompt that follows cannot be pushed ahead of it.
+     * The stream loop then records nothing. A partial tool call is discarded.
+     */
+    private abortActiveStream(heard?: string): void {
+        if (this.streamingGeneration === null) return;
+        this.streamingGeneration = null;
+        let text = heard ?? this.spoken;
+        this.spoken = '';
+        // CR sends no `last: true` between pre-tool text and its follow-up, so
+        // `heard` can start with text already recorded this turn.
+        if (heard !== undefined && this.recordedThisTurn && text.startsWith(this.recordedThisTurn)) {
+            text = text.slice(this.recordedThisTurn.length).trim();
+        }
+        this.recordAssistant(text);
+    }
+
+    private recordAssistant(text: string): void {
+        if (!text.trim()) return;
+        this.inputMessages.push({ role: 'assistant', content: text });
+        this.recordedThisTurn += text;
     }
 
     resetInterrupt(): void {
@@ -276,6 +314,10 @@ class OpenAIResponseService implements ResponseService {
 
     private async processStream(stream: any, generation: number): Promise<void> {
         let currentToolCall: ResponsesAPIToolCall | null = null;
+        if (generation === this.generation && !this.isInterrupted) {
+            this.spoken = '';
+            this.streamingGeneration = generation;
+        }
 
         // @ts-ignore — OpenAI stream's async-iterator typing lags behind.
         for await (const event of stream) {
@@ -295,8 +337,15 @@ class OpenAIResponseService implements ResponseService {
 
             switch (eventData.type) {
                 case 'response.output_text.delta': {
-                    const content = eventData.delta || '';
+                    let content = eventData.delta || '';
                     if (content) {
+                        // A follow-up stream continues the filler without a
+                        // space ("let me check.Here's..."); add one.
+                        if (!this.spoken && /\S$/.test(this.emittedThisTurn) && /^\S/.test(content)) {
+                            content = ` ${content}`;
+                        }
+                        this.spoken += content;
+                        this.emittedThisTurn += content;
                         this.responseHandler.content({
                             type: 'text',
                             token: content,
@@ -326,6 +375,11 @@ class OpenAIResponseService implements ResponseService {
 
                 case 'response.function_call_arguments.done':
                     if (currentToolCall) {
+                        // Text spoken before the call precedes it in history.
+                        if (this.streamingGeneration === generation) {
+                            this.recordAssistant(this.spoken);
+                            this.spoken = '';
+                        }
                         try {
                             const executed = await this.executeToolCall(currentToolCall);
 
@@ -415,6 +469,14 @@ class OpenAIResponseService implements ResponseService {
                     break;
             }
         }
+
+        // Ran to completion, not interrupted or superseded (those record the
+        // partial turn themselves, in `abortActiveStream`).
+        if (this.streamingGeneration === generation) {
+            this.streamingGeneration = null;
+            this.recordAssistant(this.spoken);
+            this.spoken = '';
+        }
     }
 
     /** The `reasoning` request field, or nothing when OPENAI_EFFORT is unset. */
@@ -432,6 +494,11 @@ class OpenAIResponseService implements ResponseService {
         // Cancel-previous: a newer prompt supersedes whatever is in flight.
         // Claiming the next generation is what stops the older stream.
         const generation = ++this.generation;
+        // The superseded stream's partial turn is recorded (as spoken) before
+        // this prompt joins the history.
+        this.abortActiveStream();
+        this.recordedThisTurn = '';
+        this.emittedThisTurn = '';
         this.isInterrupted = false;
 
         try {
