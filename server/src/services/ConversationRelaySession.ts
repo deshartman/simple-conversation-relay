@@ -561,6 +561,16 @@ export class ConversationRelaySession {
                     ? { applied: true, terminal: false, detail: `Used the call's language: ${substituted.join(', ')}` }
                     : { applied: true, terminal: false };
             }
+            case 'say': {
+                // Spoken as-is, not re-generated. The leading space keeps it
+                // from running into the model's filler ("let me check.Here's").
+                // `last: false`: the service still ends the turn with last:true.
+                if (!action.text.trim()) {
+                    return { applied: false, terminal: false, detail: 'There was no text to speak' };
+                }
+                this.sendResponse({ type: 'text', token: ` ${action.text}`, last: false });
+                return { applied: true, terminal: false, spoken: true };
+            }
             case 'endCall':
             case 'sendDigits':
             case 'play': {
