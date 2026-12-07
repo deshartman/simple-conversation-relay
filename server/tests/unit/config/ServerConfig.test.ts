@@ -46,7 +46,6 @@ describe('ServerConfig', () => {
         delete process.env.HTTP_BOT_API_KEY;
         delete process.env.HTTP_BOT_TIMEOUT_MS;
         delete process.env.HTTP_BOT_ERROR_MESSAGE;
-        delete process.env.CHATBOT_TOOL;
         delete process.env.OPENAI_EFFORT;
         delete process.env.OPENAI_BASE_URL;
     });
@@ -345,42 +344,6 @@ describe('ServerConfig', () => {
 
         it('forTesting() defaults to openai', () => {
             expect(ServerConfig.forTesting().responseService).toBe('openai');
-        });
-    });
-
-    describe('CHATBOT_TOOL', () => {
-        const setBase = () => {
-            process.env.NODE_ENV = 'test';
-            process.env.SERVER_BASE_URL = 'example.test';
-            process.env.OPENAI_API_KEY = 'k';
-            process.env.ACCOUNT_SID = 'AC1';
-            process.env.AUTH_TOKEN = 't';
-            process.env.FROM_NUMBER = '+61400000000';
-        };
-
-        it('is off by default', () => {
-            setBase();
-            expect(ServerConfig.fromEnv().chatbotTool).toBe(false);
-        });
-
-        it('only the exact value true enables it', () => {
-            setBase();
-            process.env.HTTP_BOT_URL = 'http://bot.test/chat';
-            process.env.CHATBOT_TOOL = 'yes';
-            expect(ServerConfig.fromEnv().chatbotTool).toBe(false);
-
-            process.env.CHATBOT_TOOL = 'true';
-            expect(ServerConfig.fromEnv().chatbotTool).toBe(true);
-        });
-
-        it('fails at startup when enabled without HTTP_BOT_URL', () => {
-            setBase();
-            process.env.CHATBOT_TOOL = 'true';
-            expect(() => ServerConfig.fromEnv()).toThrow(/HTTP_BOT_URL/);
-        });
-
-        it('forTesting defaults to off', () => {
-            expect(ServerConfig.forTesting().chatbotTool).toBe(false);
         });
     });
 

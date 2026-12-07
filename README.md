@@ -498,11 +498,11 @@ If you already have a chatbot behind an HTTP endpoint, there are three ways to u
 
 | Option | Settings | Who talks |
 |---|---|---|
-| LLM only | `RESPONSE_SERVICE_TYPE=openai` or `anthropic` | The LLM answers from its prompt and tools. |
-| LLM + `ask-chatbot` tool | `RESPONSE_SERVICE_TYPE=openai` or `anthropic`, `CHATBOT_TOOL=true`, `HTTP_BOT_URL=...` | The LLM runs the call and asks the chatbot when the caller needs something it answers, then relays the reply in its own voice. |
+| LLM only | `RESPONSE_SERVICE_TYPE=openai` or `anthropic`, no `HTTP_BOT_URL` | The LLM answers from its prompt and tools. |
+| LLM + `ask-chatbot` tool | `RESPONSE_SERVICE_TYPE=openai` or `anthropic`, `HTTP_BOT_URL=...` | The LLM runs the call and asks the chatbot when the caller needs something it answers, then relays the reply in its own voice. |
 | Raw chatbot | `RESPONSE_SERVICE_TYPE=http` | No LLM: every caller utterance goes to the chatbot and its reply is spoken as is. |
 
-With `CHATBOT_TOOL=true` the LLM gets an `ask-chatbot` tool (`{ message }`). It reuses the `HTTP_BOT_*` settings and the wire format in `server/src/services/httpBot/botContract.ts`; there are no new bot settings. Each call is its own bot conversation: the bot receives the call SID as `sessionId` (a random id for `/conversation`). If the bot times out or returns an error, the tool tells the LLM to apologise and offer a transfer; it never ends the call. The server refuses to start with `CHATBOT_TOOL=true` and no `HTTP_BOT_URL`. With `RESPONSE_SERVICE_TYPE=http` the flag has no effect (that service ignores tools) and a warning is logged. The bot request is not cancelled on barge-in.
+Whenever `HTTP_BOT_URL` is set, the LLM gets an `ask-chatbot` tool (`{ message }`). It reuses the `HTTP_BOT_*` settings and the wire format in `server/src/services/httpBot/botContract.ts`; there are no new bot settings. Each call is its own bot conversation: the bot receives the call SID as `sessionId` (a random id for `/conversation`). If the bot times out or returns an error, the tool tells the LLM to apologise and offer a transfer; it never ends the call. Your prompt decides when the LLM uses it, so say in the context what the chatbot is for. With `RESPONSE_SERVICE_TYPE=http` the tool is irrelevant: that service has no LLM. The bot request is not cancelled on barge-in.
 
 ### Required Twilio Services
 

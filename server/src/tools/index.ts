@@ -35,7 +35,8 @@ export function buildDefaultRegistry(
         .register(createSendSMSTool(config))
         .register(createChangeContextTool(contexts));
 
-    if (config.chatbotTool) registry.register(createAskChatbotTool(config));
+    // Offered whenever there is a bot to ask; the prompt decides when to use it.
+    if (config.httpBotUrl) registry.register(createAskChatbotTool(config));
     return registry;
 }
 

@@ -11,7 +11,7 @@ import { buildDefaultRegistry } from '../../../../src/tools/index.js';
 
 const ctx = { sessionId: 'CA123', changeContext: vi.fn() };
 const config = (over: Partial<ServerConfig> = {}) =>
-    ServerConfig.forTesting({ chatbotTool: true, httpBotUrl: 'http://bot.test/chat', ...over });
+    ServerConfig.forTesting({ httpBotUrl: 'http://bot.test/chat', ...over });
 
 const jsonReply = (body: unknown, status = 200) =>
     new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -104,13 +104,13 @@ describe('ask-chatbot Tool', () => {
 describe('buildDefaultRegistry and ask-chatbot', () => {
     const contexts = { get: async () => null, getDefault: async () => 'ctx' };
 
-    it('omits the tool by default', () => {
+    it('omits the tool when HTTP_BOT_URL is unset', () => {
         const registry = buildDefaultRegistry(ServerConfig.forTesting(), contexts);
 
         expect(registry.get('ask-chatbot')).toBeUndefined();
     });
 
-    it('registers the tool when CHATBOT_TOOL is on', () => {
+    it('registers the tool when HTTP_BOT_URL is set', () => {
         const registry = buildDefaultRegistry(config(), contexts);
 
         expect(registry.get('ask-chatbot')).toBeDefined();

@@ -1,7 +1,7 @@
 /**
  * ask-chatbot tool — lets the LLM put a question to the business's existing
- * chatbot over HTTP and relay the answer. Enabled by CHATBOT_TOOL=true and
- * reuses the HTTP_BOT_* settings. The HTTP call itself is `callBot`, shared
+ * chatbot over HTTP and relay the answer. Registered whenever HTTP_BOT_URL is
+ * set; uses the HTTP_BOT_* settings. The HTTP call itself is `callBot`, shared
  * with `HttpBotResponseService`.
  */
 
