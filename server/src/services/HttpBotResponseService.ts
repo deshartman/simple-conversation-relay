@@ -19,10 +19,10 @@ import type {
     ResponseHandler,
     CallEvent,
 } from '../interfaces/ResponseService.js';
-import { callBot, type CallBotOptions } from './httpBot/callBot.js';
+import { HttpBotService, type HttpBotServiceOptions } from './HttpBotService.js';
 import { logOut, logError } from '../utils/logger.js';
 
-export interface HttpBotOptions extends CallBotOptions {
+export interface HttpBotOptions extends HttpBotServiceOptions {
     errorMessage: string;
 }
 
@@ -33,7 +33,11 @@ export class HttpBotResponseService implements ResponseService {
     private generation = 0;
     private inFlight?: AbortController;
 
-    constructor(private readonly options: HttpBotOptions) {}
+    private readonly bot: HttpBotService;
+
+    constructor(private readonly options: HttpBotOptions) {
+        this.bot = new HttpBotService(options);
+    }
 
     createResponseHandler(handler: ResponseHandler): void {
         this.handler = handler;
@@ -77,12 +81,7 @@ export class HttpBotResponseService implements ResponseService {
         this.inFlight = controller;
 
         try {
-            const reply = await callBot(
-                this.options,
-                this.sessionId,
-                text,
-                controller.signal
-            );
+            const reply = await this.bot.ask(this.sessionId, text, controller.signal);
 
             if (generation !== this.generation) return;
             this.handler?.content({ type: 'text', token: reply, last: true });

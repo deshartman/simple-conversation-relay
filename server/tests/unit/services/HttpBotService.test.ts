@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { buildRequest, parseReply } from '../../../src/services/httpBot/botContract.js';
+import { buildRequest, parseReply } from '../../../src/services/HttpBotService.js';
 
-describe('botContract', () => {
+describe('HttpBotService wire format', () => {
     it('buildRequest sends {sessionId, text} as JSON', () => {
         const { body, headers } = buildRequest('CA123', 'hello');
 

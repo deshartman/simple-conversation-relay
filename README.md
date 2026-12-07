@@ -491,7 +491,7 @@ HTTP_BOT_TIMEOUT_MS=8000                    # per-request timeout
 HTTP_BOT_ERROR_MESSAGE=Sorry, I'm having trouble right now. Please try again.
 ```
 
-For each thing the caller says, SCR sends `POST HTTP_BOT_URL` with `{ "sessionId": "CA123...", "text": "..." }` and speaks the `{ "text": "..." }` reply (a `text/plain` body also works). The wire format lives in `server/src/services/httpBot/botContract.ts`; edit it to match your bot. If the caller interrupts, the request is abandoned and a late reply is not spoken. On a timeout, non-2xx or unusable reply, `HTTP_BOT_ERROR_MESSAGE` is spoken; there are no retries. The bot cannot end the call or send digits. To try it locally, run `node server/scripts/echo-bot.mjs` (listens on port 4000) and set `HTTP_BOT_URL=http://localhost:4000/chat`.
+For each thing the caller says, SCR sends `POST HTTP_BOT_URL` with `{ "sessionId": "CA123...", "text": "..." }` and speaks the `{ "text": "..." }` reply (a `text/plain` body also works). The wire format lives in `server/src/services/HttpBotService.ts` (`buildRequest` / `parseReply`); edit it to match your bot. If the caller interrupts, the request is abandoned and a late reply is not spoken. On a timeout, non-2xx or unusable reply, `HTTP_BOT_ERROR_MESSAGE` is spoken; there are no retries. The bot cannot end the call or send digits. To try it locally, run `node server/scripts/echo-bot.mjs` (listens on port 4000) and set `HTTP_BOT_URL=http://localhost:4000/chat`.
 
 ### Chatbot as a tool
 
@@ -503,7 +503,7 @@ If you already have a chatbot behind an HTTP endpoint, there are three ways to u
 | LLM + `ask-chatbot` tool | `RESPONSE_SERVICE_TYPE=openai` or `anthropic`, `HTTP_BOT_URL=...` | The LLM runs the call and asks the chatbot when the caller needs something it answers, then relays the reply in its own voice. |
 | Raw chatbot | `RESPONSE_SERVICE_TYPE=http` | No LLM: every caller utterance goes to the chatbot and its reply is spoken as is. |
 
-Whenever `HTTP_BOT_URL` is set, the LLM gets an `ask-chatbot` tool (`{ message }`). It reuses the `HTTP_BOT_*` settings and the wire format in `server/src/services/httpBot/botContract.ts`; there are no new bot settings. Each call is its own bot conversation: the bot receives the call SID as `sessionId` (a random id for `/conversation`). If the bot times out or returns an error, the tool tells the LLM to apologise and offer a transfer; it never ends the call. Your prompt decides when the LLM uses it, so say in the context what the chatbot is for. With `RESPONSE_SERVICE_TYPE=http` the tool is irrelevant: that service has no LLM. The bot request is not cancelled on barge-in.
+Whenever `HTTP_BOT_URL` is set, the LLM gets an `ask-chatbot` tool (`{ message }`). It reuses the `HTTP_BOT_*` settings and the wire format in `server/src/services/HttpBotService.ts` (`buildRequest` / `parseReply`); there are no new bot settings. Each call is its own bot conversation: the bot receives the call SID as `sessionId` (a random id for `/conversation`). If the bot times out or returns an error, the tool tells the LLM to apologise and offer a transfer; it never ends the call. Your prompt decides when the LLM uses it, so say in the context what the chatbot is for. With `RESPONSE_SERVICE_TYPE=http` the tool is irrelevant: that service has no LLM. The bot request is not cancelled on barge-in.
 
 ### Required Twilio Services
 
