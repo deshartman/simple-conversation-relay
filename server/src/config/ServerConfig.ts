@@ -27,6 +27,16 @@ function parseEffort(raw: string | undefined): 'low' | 'medium' | 'high' {
     throw new Error(`Unknown ANTHROPIC_EFFORT '${raw}' (valid: low, medium, high)`);
 }
 
+/** Unset means the default; anything but a positive integer throws, naming the setting. */
+function parsePositiveInt(name: string, raw: string | undefined, fallback: number): number {
+    if (raw === undefined || raw === '') return fallback;
+    const value = Number(raw);
+    if (!Number.isInteger(value) || value <= 0) {
+        throw new Error(`Invalid ${name} '${raw}'. Expected a positive integer`);
+    }
+    return value;
+}
+
 export const DEFAULT_OPENAI_BASE_URL = 'https://api.openai.com/v1';
 export const DEFAULT_ANTHROPIC_BASE_URL = 'https://api.anthropic.com';
 
@@ -213,13 +223,13 @@ export class ServerConfig {
             openaiModel: process.env.OPENAI_MODEL || 'gpt-4o',
             anthropicApiKey: process.env.ANTHROPIC_API_KEY,
             anthropicModel: process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5',
-            anthropicMaxTokens: parseInt(process.env.ANTHROPIC_MAX_TOKENS || '1024', 10),
+            anthropicMaxTokens: parsePositiveInt('ANTHROPIC_MAX_TOKENS', process.env.ANTHROPIC_MAX_TOKENS, 1024),
             anthropicEffort: parseEffort(process.env.ANTHROPIC_EFFORT),
             anthropicBaseUrl: process.env.ANTHROPIC_BASE_URL || DEFAULT_ANTHROPIC_BASE_URL,
             httpBotUrl: process.env.HTTP_BOT_URL,
             httpBotAuthHeader: process.env.HTTP_BOT_AUTH_HEADER || 'Authorization',
             httpBotApiKey: process.env.HTTP_BOT_API_KEY,
-            httpBotTimeoutMs: parseInt(process.env.HTTP_BOT_TIMEOUT_MS || '8000', 10),
+            httpBotTimeoutMs: parsePositiveInt('HTTP_BOT_TIMEOUT_MS', process.env.HTTP_BOT_TIMEOUT_MS, 8000),
             httpBotErrorMessage:
                 process.env.HTTP_BOT_ERROR_MESSAGE || "Sorry, I'm having trouble right now. Please try again.",
             openaiEffort: parseOpenAIEffort(process.env.OPENAI_EFFORT),
