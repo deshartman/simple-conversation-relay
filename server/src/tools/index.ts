@@ -18,12 +18,13 @@ import { setListenModeTool } from './cr/set-listen-mode.js';
 import { setSilenceDetectionTool } from './cr/set-silence-detection.js';
 import { createSendSMSTool } from './llm/send-sms.js';
 import { createChangeContextTool } from './llm/change-context.js';
+import { createAskChatbotTool } from './llm/ask-chatbot.js';
 
 export function buildDefaultRegistry(
     config: ServerConfig,
     contexts: ContextSource
 ): ToolRegistry {
-    return new ToolRegistry()
+    const registry = new ToolRegistry()
         .register(endCallTool)
         .register(liveAgentHandoffTool)
         .register(sendDtmfTool)
@@ -33,6 +34,9 @@ export function buildDefaultRegistry(
         .register(setSilenceDetectionTool)
         .register(createSendSMSTool(config))
         .register(createChangeContextTool(contexts));
+
+    if (config.chatbotTool) registry.register(createAskChatbotTool(config));
+    return registry;
 }
 
 export { ToolRegistry } from './tool-registry.js';

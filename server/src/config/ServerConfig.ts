@@ -82,6 +82,9 @@ export class ServerConfig {
     public readonly httpBotTimeoutMs: number;
     public readonly httpBotErrorMessage: string;
 
+    /** Offer the `ask-chatbot` LLM tool (reuses the HTTP_BOT_* settings). Needs HTTP_BOT_URL. */
+    public readonly chatbotTool: boolean;
+
     // Twilio
     public readonly twilioAccountSid: string;
     public readonly twilioAuthToken: string;
@@ -127,6 +130,7 @@ export class ServerConfig {
         httpBotApiKey?: string;
         httpBotTimeoutMs: number;
         httpBotErrorMessage: string;
+        chatbotTool: boolean;
         openaiEffort?: OpenAIEffort;
         openaiBaseUrl: string;
         twilioAccountSid: string;
@@ -155,6 +159,7 @@ export class ServerConfig {
         this.httpBotApiKey = data.httpBotApiKey;
         this.httpBotTimeoutMs = data.httpBotTimeoutMs;
         this.httpBotErrorMessage = data.httpBotErrorMessage;
+        this.chatbotTool = data.chatbotTool;
         this.openaiEffort = data.openaiEffort;
         this.openaiBaseUrl = data.openaiBaseUrl;
         this.twilioAccountSid = data.twilioAccountSid;
@@ -189,12 +194,17 @@ export class ServerConfig {
 
         // Validate required variables
         const responseService = parseResponseServiceKind(process.env.RESPONSE_SERVICE);
+        const chatbotTool = process.env.CHATBOT_TOOL === 'true';
+        if (chatbotTool && responseService === 'http') {
+            logOut('ServerConfig', 'WARNING: CHATBOT_TOOL has no effect with RESPONSE_SERVICE=http (that service ignores tools)');
+        }
         const required = [
             'SERVER_BASE_URL',
             'ACCOUNT_SID',
             'AUTH_TOKEN',
             'FROM_NUMBER',
-            ...REQUIRED_ENV_BY_SERVICE[responseService]
+            ...REQUIRED_ENV_BY_SERVICE[responseService],
+            ...(chatbotTool && responseService !== 'http' ? ['HTTP_BOT_URL'] : [])
         ];
 
         const missing = required.filter(key => !process.env[key]);
@@ -221,6 +231,7 @@ export class ServerConfig {
             httpBotTimeoutMs: parseInt(process.env.HTTP_BOT_TIMEOUT_MS || '8000', 10),
             httpBotErrorMessage:
                 process.env.HTTP_BOT_ERROR_MESSAGE || "Sorry, I'm having trouble right now. Please try again.",
+            chatbotTool,
             openaiEffort: parseOpenAIEffort(process.env.OPENAI_EFFORT),
             openaiBaseUrl: process.env.OPENAI_BASE_URL || DEFAULT_OPENAI_BASE_URL,
             twilioAccountSid: process.env.ACCOUNT_SID!,
@@ -261,6 +272,7 @@ export class ServerConfig {
             openaiBaseUrl: DEFAULT_OPENAI_BASE_URL,
             httpBotTimeoutMs: 8000,
             httpBotErrorMessage: "Sorry, I'm having trouble right now. Please try again.",
+            chatbotTool: false,
             twilioAccountSid: 'test-twilio-sid',
             twilioAuthToken: 'test-twilio-token',
             twilioFromNumber: '+15555555555',
