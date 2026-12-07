@@ -30,7 +30,7 @@ import type {
     CallEvent,
     ActionOutcome,
 } from '../interfaces/ResponseService.js';
-import type { ServerConfig } from '../config/ServerConfig.js';
+import type { ServerConfig, OpenAIEffort } from '../config/ServerConfig.js';
 import type { ToolRegistry } from '../tools/tool-registry.js';
 import type { ToolContext } from '../tools/define-tool.js';
 import { ContextNotFoundError, type ContextSource } from './ContextStore.js';
@@ -48,6 +48,8 @@ interface ResponsesAPIToolCall {
 class OpenAIResponseService implements ResponseService {
     protected openai: OpenAI;
     protected model: string;
+    /** Sent as `reasoning.effort` only when set; non-reasoning models reject it. */
+    protected effort?: OpenAIEffort;
     protected currentResponseId: string | null;
     /** Null until loaded: on setup (default or contextKey), or on first use. */
     protected instructions: string | null;
@@ -74,6 +76,7 @@ class OpenAIResponseService implements ResponseService {
         this.contexts = contexts;
         this.openai = new OpenAI();
         this.model = config.openaiModel;
+        this.effort = config.openaiEffort;
         this.currentResponseId = null;
         this.instructions = null;
         this.isInterrupted = false;
@@ -365,6 +368,7 @@ class OpenAIResponseService implements ResponseService {
                                             tools.length > 0 ? (tools as unknown as any) : undefined,
                                         stream: true,
                                         instructions: await this.loadInstructions(),
+                                        ...this.reasoning(),
                                     });
                                     await this.processStream(followUpStream, generation);
                                 }
@@ -407,6 +411,11 @@ class OpenAIResponseService implements ResponseService {
         }
     }
 
+    /** The `reasoning` request field, or nothing when OPENAI_EFFORT is unset. */
+    private reasoning(): { reasoning?: { effort: OpenAIEffort } } {
+        return this.effort ? { reasoning: { effort: this.effort } } : {};
+    }
+
     /** The current instructions, loading the default context on first use. */
     private async loadInstructions(): Promise<string> {
         if (this.instructions === null) this.instructions = await this.contexts.getDefault();
@@ -432,6 +441,7 @@ class OpenAIResponseService implements ResponseService {
                 stream: true,
                 tools: tools.length > 0 ? (tools as unknown as any) : undefined,
                 instructions: await this.loadInstructions(),
+                ...this.reasoning(),
             });
 
             await this.processStream(stream, generation);

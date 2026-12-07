@@ -40,6 +40,38 @@ describe('ServerConfig', () => {
         delete process.env.ANTHROPIC_MODEL;
         delete process.env.ANTHROPIC_MAX_TOKENS;
         delete process.env.ANTHROPIC_EFFORT;
+        delete process.env.OPENAI_EFFORT;
+    });
+
+    describe('OpenAI reasoning effort', () => {
+        const setRequired = () => {
+            process.env.NODE_ENV = 'test';
+            process.env.SERVER_BASE_URL = 'example.test';
+            process.env.OPENAI_API_KEY = 'k';
+            process.env.ACCOUNT_SID = 'AC1';
+            process.env.AUTH_TOKEN = 't';
+            process.env.FROM_NUMBER = '+61400000000';
+        };
+
+        it('leaves openaiEffort undefined when unset', () => {
+            setRequired();
+
+            expect(ServerConfig.fromEnv().openaiEffort).toBeUndefined();
+        });
+
+        it('reads openaiEffort from the environment', () => {
+            setRequired();
+            process.env.OPENAI_EFFORT = 'low';
+
+            expect(ServerConfig.fromEnv().openaiEffort).toBe('low');
+        });
+
+        it('fails at startup on an unknown effort', () => {
+            setRequired();
+            process.env.OPENAI_EFFORT = 'fast';
+
+            expect(() => ServerConfig.fromEnv()).toThrow(/Unknown OPENAI_EFFORT 'fast'/);
+        });
     });
 
     describe('fromEnv()', () => {
