@@ -7,6 +7,7 @@
  * (per-call state lives in the `ToolContext`).
  */
 
+import type Anthropic from '@anthropic-ai/sdk';
 import type { ConversationRelayTool, ToolResult } from './define-tool.js';
 
 export class ToolRegistry {
@@ -48,5 +49,15 @@ export class ToolRegistry {
     /** Emit the OpenAI `tools` array for a `responses.create()` call. */
     listForOpenAI(): ReturnType<ConversationRelayTool['toOpenAIFormat']>[] {
         return this.list().map(t => t.toOpenAIFormat());
+    }
+
+    /** Emit the Anthropic `tools` array for a `messages.stream()` call. */
+    listForAnthropic(): Anthropic.Tool[] {
+        return this.list().map(t => ({
+            name: t.name,
+            description: t.description,
+            input_schema: t.parameters as Anthropic.Tool.InputSchema,
+            ...(t.strict ? { strict: true } : {}),
+        }));
     }
 }

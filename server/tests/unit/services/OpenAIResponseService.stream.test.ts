@@ -19,11 +19,14 @@ import { ServerConfig } from '../../../src/config/ServerConfig.js';
 import { ToolRegistry } from '../../../src/tools/tool-registry.js';
 import { defineTool } from '../../../src/tools/define-tool.js';
 
-const { createMock } = vi.hoisted(() => ({ createMock: vi.fn() }));
+const { createMock, ctorMock } = vi.hoisted(() => ({ createMock: vi.fn(), ctorMock: vi.fn() }));
 
 vi.mock('openai', () => {
     class MockOpenAI {
         responses = { create: (...args: any[]) => createMock(...args) };
+        constructor(options?: unknown) {
+            ctorMock(options);
+        }
     }
     return { default: MockOpenAI };
 });
@@ -85,6 +88,40 @@ const plainTool = defineTool<any, any>({
     description: 'toggles listen mode',
     parameters: { type: 'object', properties: {}, required: [] },
     handler: () => ({ success: true, message: 'ok', action: { type: 'listenMode', enabled: false } }),
+});
+
+describe('OpenAIResponseService — reasoning effort', () => {
+    beforeEach(() => createMock.mockReset());
+
+    const run = async (config: ServerConfig) => {
+        createMock.mockResolvedValue(fakeStream(textEvents('hi')));
+        const contexts = { get: async () => null, getDefault: async () => 'ctx' };
+        const service = new OpenAIResponseService(contexts, new ToolRegistry(), config);
+        service.createResponseHandler({ content: () => {}, toolResult: () => {}, error: () => {}, callSid: () => {} });
+        await service.handleEvent({ type: 'prompt', text: 'hello' });
+        return createMock.mock.calls[0][0];
+    };
+
+    it('sends reasoning.effort when configured', async () => {
+        const request = await run(ServerConfig.forTesting({ openaiEffort: 'low' }));
+        expect(request.reasoning).toEqual({ effort: 'low' });
+    });
+
+    it('creates the client against the configured base URL', () => {
+        ctorMock.mockReset();
+        const contexts = { get: async () => null, getDefault: async () => 'ctx' };
+        new OpenAIResponseService(
+            contexts,
+            new ToolRegistry(),
+            ServerConfig.forTesting({ openaiBaseUrl: 'https://litellm.example.test/v1' })
+        );
+        expect(ctorMock).toHaveBeenCalledWith({ baseURL: 'https://litellm.example.test/v1' });
+    });
+
+    it('omits reasoning when unset, so non-reasoning models keep working', async () => {
+        const request = await run(ServerConfig.forTesting());
+        expect(request).not.toHaveProperty('reasoning');
+    });
 });
 
 describe('OpenAIResponseService — stream handling', () => {

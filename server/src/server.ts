@@ -18,8 +18,7 @@ import { existsSync } from 'fs';
 import path from 'path';
 
 import { ConversationRelaySession, resolveCallLanguages } from './services/ConversationRelaySession.js';
-import { OpenAIResponseService } from './services/OpenAIResponseService.js';
-import { SimpleTacResponseService } from './services/SimpleTacResponseService.js';
+import { createResponseService } from './services/createResponseService.js';
 import type { ResponseService } from './interfaces/ResponseService.js';
 import { TwilioService } from './services/TwilioService.js';
 import { CachedAssetsService } from './services/CachedAssetsService.js';
@@ -120,7 +119,7 @@ let parameterDataMap = new Map<string, { requestData: any; createdAt: number }>(
  * outbound calls that are never answered and so never open a WebSocket.
  */
 const PARAMETER_DATA_TTL_MS = 60 * 60 * 1000;
-let conversationSessionMap = new Map<string, OpenAIResponseService>();
+let conversationSessionMap = new Map<string, ResponseService>();
 let twilioService: TwilioService;
 let cachedAssetsService: CachedAssetsService | null = null;
 /** LLM prompts, read only by response services that own one (not simple-tac). */
@@ -293,8 +292,7 @@ app.ws('/conversation-relay', (ws: any, req: express.Request) => {
 
                 // The service owns its prompt (incl. contextKey) from the setup
                 // event; the transport loads none.
-                // /conversation (HTTP chat) stays on OpenAI regardless.
-                const responseService = createResponseService();
+                const responseService = createResponseService(contextStore, toolRegistry, serverConfig);
 
                 // The declared <Language> codes double as the allow-list for
                 // automatic TTS switching, so the session must resolve against
@@ -475,28 +473,16 @@ app.post('/twilioStatusCallback', validateTwilioSignature, async (req: express.R
     res.json({ success: true });
 });
 
-/**
- * Pick the voice back end from RESPONSE_SERVICE_TYPE.
- */
-function createResponseService(): ResponseService {
-    return serverConfig.responseService === 'simple-tac'
-        ? new SimpleTacResponseService({
-              baseUrl: serverConfig.simpleTacUrl,
-              apiKey: serverConfig.simpleTacApiKey!,
-          })
-        : new OpenAIResponseService(contextStore, toolRegistry, serverConfig);
-}
-
 app.post('/conversation', async (req: express.Request, res: express.Response) => {
     try {
-        const { sessionId, message, role = 'user' } = req.body;
+        const { sessionId, message } = req.body;
 
         if (!message) {
             res.status(400).json({ success: false, error: 'Message is required' });
             return;
         }
 
-        let responseService: OpenAIResponseService;
+        let responseService: ResponseService;
         let currentSessionId: string;
 
         if (sessionId && conversationSessionMap.has(sessionId)) {
@@ -505,7 +491,7 @@ app.post('/conversation', async (req: express.Request, res: express.Response) =>
             logOut('Server', `/conversation: Using existing session ${currentSessionId}`);
         } else {
             currentSessionId = crypto.randomUUID();
-            responseService = new OpenAIResponseService(contextStore, toolRegistry, serverConfig);
+            responseService = createResponseService(contextStore, toolRegistry, serverConfig);
             conversationSessionMap.set(currentSessionId, responseService);
             logOut('Server', `/conversation: Created new session ${currentSessionId}`);
         }
@@ -528,7 +514,7 @@ app.post('/conversation', async (req: express.Request, res: express.Response) =>
             },
         });
 
-        await responseService.generateResponse(role, message);
+        await responseService.handleEvent({ type: 'prompt', text: message });
 
         res.json({ success: true, sessionId: currentSessionId, response: accumulatedResponse });
     } catch (error) {
