@@ -10,7 +10,7 @@ import { switchLanguageTool } from '../../../../src/tools/cr/switch-language.js'
 import { setListenModeTool } from '../../../../src/tools/cr/set-listen-mode.js';
 import { setSilenceDetectionTool } from '../../../../src/tools/cr/set-silence-detection.js';
 
-const ctx = { changeContext: async () => {} };
+const ctx = { sessionId: 'CA-test', changeContext: async () => {} };
 
 describe('CR tools return actions, not frames', () => {
     it('maps each tool to its action', async () => {

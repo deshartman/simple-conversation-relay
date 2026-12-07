@@ -65,6 +65,8 @@ class OpenAIResponseService implements ResponseService {
      */
     protected generation = 0;
     private responseHandler!: ResponseHandler;
+    /** callSid once `setup` arrives; /conversation has no setup, so start with a unique id. */
+    private sessionId: string = crypto.randomUUID();
 
     /** Where this service reads its prompt from; nothing is loaded until needed. */
     private readonly contexts: ContextSource;
@@ -96,6 +98,7 @@ class OpenAIResponseService implements ResponseService {
     async handleEvent(event: CallEvent): Promise<void> {
         switch (event.type) {
             case 'setup': {
+                if (event.setup.callSid) this.sessionId = event.setup.callSid;
                 // Per-call context selection. Without this the active context is
                 // global, so an outbound campaign prompt would also be served to
                 // inbound callers.
@@ -152,12 +155,15 @@ class OpenAIResponseService implements ResponseService {
      * What tools may do to this conversation. Same object for the voice path
      * and /conversation, so a tool works identically with or without a call.
      */
-    private readonly toolContext: ToolContext = {
-        changeContext: async (context, handoffSummary) => {
-            await this.updateContext(context);
-            await this.insertMessage('system', `Context handoff summary: ${handoffSummary}`);
-        },
-    };
+    private get toolContext(): ToolContext {
+        return {
+            sessionId: this.sessionId,
+            changeContext: async (context, handoffSummary) => {
+                await this.updateContext(context);
+                await this.insertMessage('system', `Context handoff summary: ${handoffSummary}`);
+            },
+        };
+    }
 
     /**
      * Execute a tool call via the registry. Notifies

@@ -196,6 +196,19 @@ describe('AnthropicResponseService', () => {
     });
 
     describe('tool context', () => {
+        it('exposes the callSid from setup as sessionId', async () => {
+            const { service } = setup(registry);
+            await service.handleEvent({ type: 'setup', setup: { callSid: 'CA42' }, parameters: { requestData: {} } });
+            expect((service as any).toolContext.sessionId).toBe('CA42');
+        });
+
+        it('falls back to a UUID when there is no setup', () => {
+            const { service } = setup(registry);
+            const id = (service as any).toolContext.sessionId;
+            expect(id).toMatch(/^[0-9a-f-]{36}$/);
+            expect((service as any).toolContext.sessionId).toBe(id);
+        });
+
         it('changeContext swaps the prompt and keeps the handoff summary', async () => {
             const { service } = setup(registry);
             await (service as any).toolContext.changeContext('New prompt', 'caller wants billing');

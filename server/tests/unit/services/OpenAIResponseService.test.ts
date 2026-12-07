@@ -237,6 +237,19 @@ describe('OpenAIResponseService', () => {
             );
         });
 
+        it('exposes the callSid from setup as the ToolContext sessionId', async () => {
+            const service = new OpenAIResponseService(contexts, registry, config());
+            await service.handleEvent({ type: 'setup', setup: { callSid: 'CA42' }, parameters: { requestData: {} } });
+            expect((service as any).toolContext.sessionId).toBe('CA42');
+        });
+
+        it('falls back to a UUID sessionId when there is no setup', () => {
+            const service = new OpenAIResponseService(contexts, registry, config());
+            const id = (service as any).toolContext.sessionId;
+            expect(id).toMatch(/^[0-9a-f-]{36}$/);
+            expect((service as any).toolContext.sessionId).toBe(id);
+        });
+
         it("gives tools a ToolContext whose changeContext swaps prompt and keeps the summary", async () => {
             const service = new OpenAIResponseService(contexts, registry, config());
             await (service as any).toolContext.changeContext('New prompt', 'Caller wants billing');
