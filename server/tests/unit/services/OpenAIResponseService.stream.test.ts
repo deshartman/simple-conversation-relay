@@ -172,6 +172,20 @@ describe('OpenAIResponseService — stream handling', () => {
             expect(createMock).toHaveBeenCalledTimes(1);
         });
 
+        it('does not generate again after a tool whose answer was already spoken', async () => {
+            createMock.mockReturnValueOnce(fakeStream(toolCallEvents('set-listen-mode')));
+            const { service, lastFlags } = makeService(registry);
+            (service as any).responseHandler.toolResult = () => ({ applied: true, terminal: false, spoken: true });
+
+            await service.generateResponse('user', 'balance?');
+
+            expect(createMock).toHaveBeenCalledTimes(1);
+            expect(lastFlags).toContain(true);
+            // The tool's output stays in history for the next prompt.
+            const outputs = (service as any).inputMessages.filter((m: any) => m.type === 'function_call_output');
+            expect(outputs).toHaveLength(1);
+        });
+
         it('DOES generate a follow-up after a non-terminal tool', async () => {
             createMock
                 .mockReturnValueOnce(fakeStream(toolCallEvents('set-listen-mode')))

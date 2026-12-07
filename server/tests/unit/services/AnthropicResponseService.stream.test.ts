@@ -222,6 +222,21 @@ describe('AnthropicResponseService — stream handling', () => {
         });
     });
 
+    describe('spoken tools do not trigger a follow-up generation', () => {
+        it('makes one request, emits last:true, and keeps the tool_result in history', async () => {
+            queue(toolTurn([toolUse('set-listen-mode', 'tu_1')]));
+            const { service, order } = makeService(registry, () => ({ applied: true, terminal: false, spoken: true }));
+
+            await service.generateResponse('user', 'balance?');
+
+            expect(streamMock).toHaveBeenCalledTimes(1);
+            expect(order).toEqual(['toolResult:set-listen-mode', 'last']);
+            const last = history(service)[history(service).length - 1];
+            expect(last.role).toBe('user');
+            expect(last.content[0]).toMatchObject({ type: 'tool_result', tool_use_id: 'tu_1' });
+        });
+    });
+
     describe('non-terminal tools', () => {
         it('makes a follow-up request with matching tool_use / tool_result ids', async () => {
             queue(toolTurn([toolUse('set-listen-mode', 'tu_1', { enabled: false })]), textTurn('Done.'));

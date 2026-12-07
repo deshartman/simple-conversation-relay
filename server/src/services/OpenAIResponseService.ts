@@ -412,12 +412,14 @@ class OpenAIResponseService implements ResponseService {
                                 //
                                 // Whether it ended the call is the transport's
                                 // answer, not something this service works out.
-                                const isTerminal = executed.outcome?.terminal === true;
+                                const isTerminal =
+                                    executed.outcome?.terminal === true ||
+                                    executed.outcome?.spoken === true;
 
                                 if (isTerminal) {
                                     logOut(
                                         'OpenAIResponseService',
-                                        `Tool '${currentToolCall.name}' is terminal — skipping follow-up generation`
+                                        `Tool '${currentToolCall.name}' is terminal or already spoken — skipping follow-up generation`
                                     );
                                 } else {
                                     const tools = this.registry.listForOpenAI();
