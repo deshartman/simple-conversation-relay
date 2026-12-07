@@ -4,7 +4,7 @@
 
 ### Low-latency acknowledgement and Handler
 
-Removes dead air between the caller finishing and the LLM speaking. Test bed only; every setting is in memory. Tests: **462 passing** (with v4.16.0 merged).
+Removes dead air between the caller finishing and the LLM speaking. Test bed only; every setting is in memory. Tests: **462 passing** (with v4.16.1 merged).
 
 #### ✨ Features
 
@@ -41,7 +41,7 @@ Removes dead air between the caller finishing and the LLM speaking. Test bed onl
 #### ⚠️ Notes
 - The hold clip uses the ConversationAgent project's `typing.mp3`, which has no recorded licence. Confirm before anything leaves the test bed.
 
-## Release v4.16.0
+## Release v4.16.1
 
 ### OpenAI call memory, verbatim chatbot replies, and fixes
 

@@ -130,7 +130,7 @@ the project structure listing the new folders.
 
 This is a reference implementation aimed at introducing the key concepts of Conversation Relay. The key here is to ensure it is a workable environment that can be used to understand the basic concepts of Conversation Relay. It is intentionally simple and only the minimum has been done to ensure the understanding is focussed on the core concepts.
 
-## Release v4.16.0 - OpenAI Call Memory, Verbatim Chatbot Replies
+## Release v4.16.1 - OpenAI Call Memory, Verbatim Chatbot Replies
 
 Fixes and hardening on top of v4.15. Test suite 285 → 319.
 
