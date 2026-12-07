@@ -3,6 +3,7 @@ import type { ServerConfig } from '../config/ServerConfig.js';
 import type { ContextSource } from './ContextStore.js';
 import type { ToolRegistry } from '../tools/tool-registry.js';
 import { OpenAIResponseService } from './OpenAIResponseService.js';
+import { HttpBotResponseService, type HttpBotOptions } from './HttpBotResponseService.js';
 
 export function createResponseService(
     contextStore: ContextSource,
@@ -13,7 +14,7 @@ export function createResponseService(
         case 'openai':
             return new OpenAIResponseService(contextStore, toolRegistry, serverConfig);
         case 'http':
-            throw new Error("RESPONSE_SERVICE 'http' is not available in this build");
+            return new HttpBotResponseService(httpBotOptions(serverConfig));
         case 'anthropic':
             throw new Error("RESPONSE_SERVICE 'anthropic' is not available in this build");
         default: {
@@ -21,4 +22,17 @@ export function createResponseService(
             throw new Error(`Unknown RESPONSE_SERVICE '${unreachable}'`);
         }
     }
+}
+
+function httpBotOptions(serverConfig: ServerConfig): HttpBotOptions {
+    if (!serverConfig.httpBotUrl) {
+        throw new Error('HTTP_BOT_URL is required when RESPONSE_SERVICE=http');
+    }
+    return {
+        url: serverConfig.httpBotUrl,
+        authHeaderName: serverConfig.httpBotAuthHeader,
+        authHeaderValue: serverConfig.httpBotApiKey,
+        timeoutMs: serverConfig.httpBotTimeoutMs,
+        errorMessage: serverConfig.httpBotErrorMessage,
+    };
 }

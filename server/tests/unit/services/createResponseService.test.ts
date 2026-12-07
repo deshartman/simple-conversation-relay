@@ -6,6 +6,7 @@
 
 import { describe, it, expect, vi } from 'vitest';
 import { createResponseService } from '../../../src/services/createResponseService.js';
+import { HttpBotResponseService } from '../../../src/services/HttpBotResponseService.js';
 import { OpenAIResponseService } from '../../../src/services/OpenAIResponseService.js';
 import { ServerConfig } from '../../../src/config/ServerConfig.js';
 import { ToolRegistry } from '../../../src/tools/tool-registry.js';
@@ -27,6 +28,25 @@ describe('createResponseService', () => {
         const service = createResponseService(contexts, new ToolRegistry(), ServerConfig.forTesting());
 
         expect(service).toBeInstanceOf(OpenAIResponseService);
+    });
+
+    it('builds an HttpBotResponseService for http', () => {
+        const config = ServerConfig.forTesting({ responseService: 'http', httpBotUrl: 'http://bot.test/chat' });
+        const service = createResponseService(contexts, new ToolRegistry(), config);
+
+        expect(service).toBeInstanceOf(HttpBotResponseService);
+    });
+
+    it('rejects http without HTTP_BOT_URL', () => {
+        const config = ServerConfig.forTesting({ responseService: 'http' });
+
+        expect(() => createResponseService(contexts, new ToolRegistry(), config)).toThrow(/HTTP_BOT_URL/);
+    });
+
+    it("reports 'anthropic' as unavailable in this build", () => {
+        const config = ServerConfig.forTesting({ responseService: 'anthropic' });
+
+        expect(() => createResponseService(contexts, new ToolRegistry(), config)).toThrow(/not available/);
     });
 
     it('throws for an unknown kind', () => {
