@@ -216,6 +216,83 @@ describe('HttpBotResponseService', () => {
             expect(error).not.toHaveBeenCalled();
         });
 
+        describe('retract then merged prompt', () => {
+            const bodies = (fetchImpl: any) => fetchImpl.mock.calls.map((c: any[]) => JSON.parse(c[1].body).text);
+
+            it('sends only the new piece', async () => {
+                const first = pendingFetch();
+                const fetchImpl = vi.fn((url: any, init: any) =>
+                    fetchImpl.mock.calls.length === 1 ? first.fn(url, init) : Promise.resolve(jsonResponse({ text: 'ok' }))
+                );
+                const service = make(fetchImpl);
+
+                const p = service.handleEvent({ type: 'prompt', text: 'Do you do SMS?' });
+                await service.handleEvent({ type: 'retract' });
+                await p;
+                await service.handleEvent({ type: 'prompt', text: 'Do you do SMS? and voice?' });
+
+                expect(bodies(fetchImpl)).toEqual(['Do you do SMS?', 'and voice?']);
+            });
+
+            it('sends a non-matching prompt in full, and forgets the retracted text afterwards', async () => {
+                const first = pendingFetch();
+                const fetchImpl = vi.fn((url: any, init: any) =>
+                    fetchImpl.mock.calls.length === 1 ? first.fn(url, init) : Promise.resolve(jsonResponse({ text: 'ok' }))
+                );
+                const service = make(fetchImpl);
+
+                const p = service.handleEvent({ type: 'prompt', text: 'Do you do SMS?' });
+                await service.handleEvent({ type: 'retract' });
+                await p;
+                await service.handleEvent({ type: 'prompt', text: 'Actually, what are your hours?' });
+                await service.handleEvent({ type: 'prompt', text: 'Do you do SMS? thanks' });
+
+                expect(bodies(fetchImpl)).toEqual(['Do you do SMS?', 'Actually, what are your hours?', 'Do you do SMS? thanks']);
+            });
+
+            it('sends the full text when nothing remains after the retracted piece', async () => {
+                const first = pendingFetch();
+                const fetchImpl = vi.fn((url: any, init: any) =>
+                    fetchImpl.mock.calls.length === 1 ? first.fn(url, init) : Promise.resolve(jsonResponse({ text: 'ok' }))
+                );
+                const service = make(fetchImpl);
+
+                const p = service.handleEvent({ type: 'prompt', text: 'Hello' });
+                await service.handleEvent({ type: 'retract' });
+                await p;
+                await service.handleEvent({ type: 'prompt', text: 'Hello' });
+
+                expect(bodies(fetchImpl)).toEqual(['Hello', 'Hello']);
+            });
+
+            it('changes nothing when retract finds nothing in flight', async () => {
+                const fetchImpl = vi.fn(async () => jsonResponse({ text: 'ok' }));
+                const service = make(fetchImpl);
+
+                await service.handleEvent({ type: 'prompt', text: 'Do you do SMS?' });
+                await service.handleEvent({ type: 'retract' });
+                await service.handleEvent({ type: 'prompt', text: 'Do you do SMS? and voice?' });
+
+                expect(bodies(fetchImpl)).toEqual(['Do you do SMS?', 'Do you do SMS? and voice?']);
+            });
+
+            it('forgets the retracted text on interrupt', async () => {
+                const first = pendingFetch();
+                const fetchImpl = vi.fn((url: any, init: any) =>
+                    fetchImpl.mock.calls.length === 1 ? first.fn(url, init) : Promise.resolve(jsonResponse({ text: 'ok' }))
+                );
+                const service = make(fetchImpl);
+
+                const p = service.handleEvent({ type: 'prompt', text: 'Do you do SMS?' });
+                await service.handleEvent({ type: 'retract' });
+                await p;
+                await service.handleEvent({ type: 'interrupt' });
+                await service.handleEvent({ type: 'prompt', text: 'Do you do SMS? and voice?' });
+
+                expect(bodies(fetchImpl)).toEqual(['Do you do SMS?', 'Do you do SMS? and voice?']);
+            });
+        });
+
         it('drops a late reply that ignores the abort', async () => {
             let resolve!: (r: Response) => void;
             const service = make(vi.fn(() => new Promise<Response>(r => { resolve = r; })));

@@ -32,6 +32,9 @@ export class HttpBotResponseService implements ResponseService {
     private sessionId: string = crypto.randomUUID();
     private generation = 0;
     private inFlight?: AbortController;
+    private inFlightText?: string;
+    /** Text of a retracted request the bot already received; the merged prompt that follows starts with it. */
+    private retractedText?: string;
 
     private readonly bot: HttpBotService;
 
@@ -54,12 +57,14 @@ export class HttpBotResponseService implements ResponseService {
                 break;
             case 'interrupt':
                 logOut('HttpBot', `Interrupted (heard: ${JSON.stringify(event.heard ?? '')})`);
+                this.retractedText = undefined;
                 this.cancel();
                 break;
             case 'retract':
                 // The bot already has the earlier piece; we only drop its late reply.
                 // The merged prompt that follows is sent as a new message.
                 logOut('HttpBot', 'Retracted: dropping the pending reply');
+                if (this.inFlight) this.retractedText = this.inFlightText;
                 this.cancel();
                 break;
             default:
@@ -68,6 +73,7 @@ export class HttpBotResponseService implements ResponseService {
     }
 
     cleanup(): void {
+        this.retractedText = undefined;
         this.cancel();
     }
 
@@ -85,9 +91,17 @@ export class HttpBotResponseService implements ResponseService {
         const generation = this.generation;
         const controller = new AbortController();
         this.inFlight = controller;
+        this.inFlightText = text;
+
+        // The bot already has the retracted piece: send it only what was added,
+        // or the full text when it doesn't extend that piece or adds nothing.
+        let outgoing = text;
+        const retracted = this.retractedText;
+        this.retractedText = undefined;
+        if (retracted && text.startsWith(retracted)) outgoing = text.slice(retracted.length).trim() || text;
 
         try {
-            const reply = await this.bot.ask(this.sessionId, text, controller.signal);
+            const reply = await this.bot.ask(this.sessionId, outgoing, controller.signal);
 
             if (generation !== this.generation) return;
             this.handler?.content({ type: 'text', token: reply, last: true });
