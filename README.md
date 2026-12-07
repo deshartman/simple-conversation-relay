@@ -454,10 +454,55 @@ FROM_NUMBER=your_twilio_phone_number        # Twilio phone number for calls/SMS
 
 **Validation:**
 The server validates all required environment variables on startup:
-- `PORT`, `SERVER_BASE_URL`, `OPENAI_API_KEY`
-- `ACCOUNT_SID`, `AUTH_TOKEN`, `FROM_NUMBER`
+- `SERVER_BASE_URL`, `ACCOUNT_SID`, `AUTH_TOKEN`, `FROM_NUMBER`
+- The key for the selected response service (see below): `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, or `HTTP_BOT_URL`
 
 If any required variables are missing, the server will fail fast with a clear error message listing all missing variables.
+
+### Selecting the Response Service
+
+`RESPONSE_SERVICE_TYPE` chooses what produces the replies. It applies to both the voice WebSocket and `/conversation`, and an unknown value fails at startup.
+
+| `RESPONSE_SERVICE_TYPE` | Backend | Requires |
+|---|---|---|
+| `openai` (default) | OpenAI Responses API | `OPENAI_API_KEY`, optional `OPENAI_MODEL` |
+| `anthropic` | Anthropic Messages API (Claude) | `ANTHROPIC_API_KEY` |
+| `http` | An existing chatbot over HTTP (no LLM) | `HTTP_BOT_URL` |
+
+```bash
+RESPONSE_SERVICE_TYPE=anthropic
+ANTHROPIC_API_KEY=your_anthropic_api_key
+ANTHROPIC_MODEL=claude-sonnet-5-5           # claude-haiku-5-5 for lower latency/cost
+ANTHROPIC_MAX_TOKENS=1024                   # Per-reply cap; voice replies are short
+ANTHROPIC_EFFORT=low                        # low | medium | high; lower = faster first token
+```
+
+Both services use the same tools, contexts and call handling. With `anthropic` the system prompt is prompt-cached, so a long context pays off after the first turn.
+
+**HTTP bot (`RESPONSE_SERVICE_TYPE=http`)** speaks the replies of an existing chatbot instead of an LLM's. No OpenAI key is needed. SCR owns no prompt or tools in this mode; the bot keeps its own state, keyed by `sessionId` (the call SID).
+
+```bash
+RESPONSE_SERVICE_TYPE=http
+HTTP_BOT_URL=https://bot.example.com/chat   # required
+HTTP_BOT_AUTH_HEADER=Authorization          # optional header name (default Authorization)
+HTTP_BOT_API_KEY=                           # optional header value, e.g. "Bearer abc123"
+HTTP_BOT_TIMEOUT_MS=8000                    # per-request timeout
+HTTP_BOT_ERROR_MESSAGE=Sorry, I'm having trouble right now. Please try again.
+```
+
+For each thing the caller says, SCR sends `POST HTTP_BOT_URL` with `{ "sessionId": "CA123...", "text": "..." }` and speaks the `{ "text": "..." }` reply (a `text/plain` body also works). The wire format lives in `server/src/services/httpBot/botContract.ts`; edit it to match your bot. If the caller interrupts, the request is abandoned and a late reply is not spoken. On a timeout, non-2xx or unusable reply, `HTTP_BOT_ERROR_MESSAGE` is spoken; there are no retries. The bot cannot end the call or send digits. To try it locally, run `node server/scripts/echo-bot.mjs` (listens on port 4000) and set `HTTP_BOT_URL=http://localhost:4000/chat`.
+
+### Chatbot as a tool
+
+If you already have a chatbot behind an HTTP endpoint, there are three ways to use it:
+
+| Option | Settings | Who talks |
+|---|---|---|
+| LLM only | `RESPONSE_SERVICE_TYPE=openai` or `anthropic`, no `HTTP_BOT_URL` | The LLM answers from its prompt and tools. |
+| LLM + `ask-chatbot` tool | `RESPONSE_SERVICE_TYPE=openai` or `anthropic`, `HTTP_BOT_URL=...` | The LLM runs the call and asks the chatbot when the caller needs something it answers, then relays the reply in its own voice. |
+| Raw chatbot | `RESPONSE_SERVICE_TYPE=http` | No LLM: every caller utterance goes to the chatbot and its reply is spoken as is. |
+
+Whenever `HTTP_BOT_URL` is set, the LLM gets an `ask-chatbot` tool (`{ message }`). It reuses the `HTTP_BOT_*` settings and the wire format in `server/src/services/httpBot/botContract.ts`; there are no new bot settings. Each call is its own bot conversation: the bot receives the call SID as `sessionId` (a random id for `/conversation`). If the bot times out or returns an error, the tool tells the LLM to apologise and offer a transfer; it never ends the call. Your prompt decides when the LLM uses it, so say in the context what the chatbot is for. With `RESPONSE_SERVICE_TYPE=http` the tool is irrelevant: that service has no LLM. The bot request is not cancelled on barge-in.
 
 ### Required Twilio Services
 
@@ -914,7 +959,6 @@ POST /conversation
 interface ConversationRequest {
   sessionId?: string;      // [OPTIONAL] Session ID for continuing conversation
   message: string;         // [REQUIRED] Message to send to OpenAI
-  role?: 'user' | 'system'; // [OPTIONAL] Message role (defaults to 'user')
 }
 ```
 
@@ -986,8 +1030,7 @@ exports.handler = async function(context, event, callback) {
     // Prepare request payload
     const payload = {
       message: messageBody,
-      sessionId: sessionId,
-      role: 'user'
+      sessionId: sessionId
     };
 
     // Make request to conversation endpoint
