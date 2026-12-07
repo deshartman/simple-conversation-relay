@@ -450,7 +450,64 @@ describe('AnthropicResponseService — stream handling', () => {
             expect(messages).toHaveLength(1);
             expect(messages[0].role).toBe('user');
             expect(typeof messages[0].content).toBe('string');
-            expect(requests[1].system[0].text).toContain('New prompt');
+            expect(requests[1].system[0].text).toBe('New prompt');
+            expect(requests[1].system[1].text).toContain('Context handoff summary: summary');
+        });
+    });
+
+    describe('filler spacing across requests', () => {
+        const noop = defineTool<any, any>({
+            name: 'noop',
+            description: 'does nothing',
+            parameters: { type: 'object', properties: {}, required: [] },
+            handler: async () => ({ success: true, message: 'ok' }),
+        });
+
+        it('adds a space between a filler and the follow-up reply', async () => {
+            registry.register(noop as any);
+            queue(toolTurn([toolUse('noop', 'tu_1')], 'One moment, let me check.'), textTurn("Here's", ' the answer.'));
+            const { service, tokens } = makeService(registry);
+
+            await service.generateResponse('user', 'x');
+
+            expect(tokens.join('')).toBe("One moment, let me check. Here's the answer.");
+            expect(tokens[1]).toBe(" Here's");
+        });
+
+        it('adds nothing when the filler ends in whitespace or the reply starts with it', async () => {
+            registry.register(noop as any);
+            queue(
+                toolTurn([toolUse('noop', 'tu_1')], 'Checking. '),
+                toolTurn([toolUse('noop', 'tu_2')], 'Still checking.'),
+                textTurn(' Done.')
+            );
+            const { service, tokens } = makeService(registry);
+
+            await service.generateResponse('user', 'x');
+
+            expect(tokens.join('')).toBe('Checking. Still checking. Done.');
+        });
+
+        it('leaves the first request of a generation alone', async () => {
+            queue(textTurn('Hello.'));
+            const { service, tokens } = makeService(registry);
+            await service.generateResponse('user', 'a');
+            queue(textTurn('Again.'));
+            await service.generateResponse('user', 'b');
+            expect(tokens).toEqual(['Hello.', 'Again.']);
+        });
+
+        it('records the spaced token in the interrupted partial turn', async () => {
+            registry.register(noop as any);
+            queue(
+                toolTurn([toolUse('noop', 'tu_1')], 'One moment.'),
+                fakeStream([textDelta('Found')], textFinal('Found'), { pauseAfter: 1 })
+            );
+            const { service } = makeService(registry);
+            const p = service.generateResponse('user', 'x');
+            await vi.waitFor(() => expect((service as any).spoken).toBe(' Found'));
+            service.interrupt();
+            await p;
         });
     });
 
