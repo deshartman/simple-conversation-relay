@@ -368,6 +368,8 @@ class AnthropicResponseService implements ResponseService {
         let lastSent = false;
         /** True once a tool round has run: a deferred `end` frame may be waiting for `last: true`. */
         let toolsRan = false;
+        /** The next request is a farewell (tools may not be called) after a terminal tool. */
+        let farewell = false;
         // One `last: true` per turn. A superseded turn leaves it to the newer one.
         const endTurn = () => {
             if (lastSent || generation !== this.generation) return;
@@ -382,7 +384,10 @@ class AnthropicResponseService implements ResponseService {
                 const system = await this.loadInstructions();
                 // Between-turn check: a barge-in or newer prompt may land while a
                 // tool ran or the instructions loaded.
-                if (this.isStale(generation)) return;
+                if (this.isStale(generation)) {
+                    if (farewell) endTurn();
+                    return;
+                }
 
                 const tools = this.registry.listForAnthropic();
                 const stream = this.client.messages.stream({
@@ -395,6 +400,8 @@ class AnthropicResponseService implements ResponseService {
                     ],
                     messages: this.messages,
                     ...(tools.length > 0 ? { tools } : {}),
+                    // Tools stay defined (the history holds tool_use blocks) but may not be called.
+                    ...(farewell && tools.length > 0 ? { tool_choice: { type: 'none' as const } } : {}),
                     output_config: { effort: this.effort },
                 });
                 this.activeStream = stream;
@@ -429,10 +436,18 @@ class AnthropicResponseService implements ResponseService {
                     }
                     final = await stream.finalMessage();
                 } catch (error) {
-                    if (error instanceof Anthropic.APIUserAbortError) return;
+                    if (error instanceof Anthropic.APIUserAbortError) {
+                        // A barge-in during the farewell must still flush the deferred `end`.
+                        if (farewell) endTurn();
+                        return;
+                    }
                     throw error;
                 }
-                if (this.activeStream !== stream) return;
+                if (this.activeStream !== stream) {
+                    // Aborted by a barge-in: a farewell must still flush the deferred `end`.
+                    if (farewell) endTurn();
+                    return;
+                }
                 this.activeStream = undefined;
                 this.spoken = '';
 
@@ -445,7 +460,8 @@ class AnthropicResponseService implements ResponseService {
                 if (final.content.length > 0) this.messages.push({ role: 'assistant', content: final.content });
                 const resultsAt = this.messages.length;
 
-                if (final.stop_reason !== 'tool_use') {
+                // A farewell never runs tools: whatever it returns, the turn is over.
+                if (final.stop_reason !== 'tool_use' || farewell) {
                     if (final.stop_reason === 'max_tokens' || final.stop_reason === 'refusal') {
                         logError('AnthropicResponseService', `Turn ended with stop_reason=${final.stop_reason}`);
                     }
@@ -470,16 +486,25 @@ class AnthropicResponseService implements ResponseService {
                 // follow, it owns the turn's `last: true`; otherwise it goes out here.
                 //  - A `spoken` outcome (the transport already said the answer) never
                 //    gets a follow-up.
-                //  - A terminal tool has nothing left to say: a follow-up would speak
-                //    a second farewell.
+                //  - A terminal tool after the model spoke has nothing left to say: a
+                //    follow-up would speak a second farewell.
+                //  - A terminal tool when nothing was said would hang up in silence
+                //    (e.g. a handoff with no text first), so one more request, with
+                //    tools disabled, speaks a farewell and its `last: true` flushes `end`.
                 //  - A barge-in during the tool lets it finish and be recorded (it has
                 //    side effects) but nothing more is requested or spoken.
                 const spokenOutcome = executed.some(e => e.outcome?.spoken === true);
-                const terminal = executed.some(e => e.outcome?.terminal === true);
-                if (spokenOutcome || terminal) {
+                const terminal = executed.find(e => e.outcome?.terminal === true);
+                if (spokenOutcome || (terminal && (spokenInGeneration.trim() !== '' || this.isStale(generation)))) {
                     logOut('AnthropicResponseService', 'Terminal or spoken tool — skipping follow-up generation');
                     endTurn();
                     return;
+                }
+                if (terminal) {
+                    const name = uses[executed.indexOf(terminal)].name;
+                    logOut('AnthropicResponseService', `Tool '${name}' is terminal and nothing was said — generating a farewell`);
+                    farewell = true;
+                    continue;
                 }
                 if (this.isStale(generation)) {
                     endTurn();
