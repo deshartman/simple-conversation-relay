@@ -568,6 +568,10 @@ export class ConversationRelaySession {
                 if (!action.text.trim()) {
                     return { applied: false, terminal: false, detail: 'There was no text to speak' };
                 }
+                // sendResponse drops text frames in listen mode; don't claim it was heard.
+                if (this.listenMode) {
+                    return { applied: false, terminal: false, detail: 'Listen mode is on, so the reply was not spoken to the caller' };
+                }
                 this.sendResponse({ type: 'text', token: ` ${action.text}`, last: false });
                 return { applied: true, terminal: false, spoken: true };
             }

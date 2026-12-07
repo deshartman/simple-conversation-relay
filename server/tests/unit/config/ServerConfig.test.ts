@@ -346,13 +346,38 @@ describe('ServerConfig', () => {
             expect(ServerConfig.forTesting().responseService).toBe('openai');
         });
 
-        it.each(['HTTP_BOT_TIMEOUT_MS', 'ANTHROPIC_MAX_TOKENS'])('%s rejects non-positive-integer values', (name) => {
+        it.each(['HTTP_BOT_TIMEOUT_MS', 'ANTHROPIC_MAX_TOKENS', 'PORT', 'OUTBOUND_RATE_LIMIT_PER_MINUTE'])('%s rejects non-positive-integer values', (name) => {
             setBase();
             process.env.OPENAI_API_KEY = 'k';
             for (const bad of ['abc', '0', '-5', '1.5', '10ms']) {
                 process.env[name] = bad;
                 expect(() => ServerConfig.fromEnv()).toThrow(new RegExp(`Invalid ${name} '${bad}'`));
             }
+        });
+
+        it('rejects a PORT above 65535', () => {
+            setBase();
+            process.env.OPENAI_API_KEY = 'k';
+            process.env.PORT = '65536';
+
+            expect(() => ServerConfig.fromEnv()).toThrow(/Invalid PORT '65536'. Expected a positive integer up to 65535/);
+        });
+
+        it('defaults PORT to 3000 and OUTBOUND_RATE_LIMIT_PER_MINUTE to 30', () => {
+            setBase();
+            process.env.OPENAI_API_KEY = 'k';
+            const config = ServerConfig.fromEnv();
+
+            expect(config.port).toBe(3000);
+            expect(config.outboundRateLimitPerMinute).toBe(30);
+        });
+
+        it.each(['8080', '65535'])('accepts PORT=%s', (port) => {
+            setBase();
+            process.env.OPENAI_API_KEY = 'k';
+            process.env.PORT = port;
+
+            expect(ServerConfig.fromEnv().port).toBe(Number(port));
         });
 
         it('applies the defaults when HTTP_BOT_TIMEOUT_MS and ANTHROPIC_MAX_TOKENS are unset or empty', () => {
@@ -592,14 +617,11 @@ describe('ServerConfig', () => {
             expect(config.port).toBe(8080);
         });
 
-        it('should handle invalid port gracefully', () => {
+        it('should reject an invalid port, naming PORT', () => {
             process.env.PORT = 'invalid';
             loadDotenv({ path: path.join(fixturesPath, '.env.test-complete') });
 
-            const config = ServerConfig.fromEnv();
-
-            // parseInt returns NaN for invalid strings
-            expect(isNaN(config.port)).toBe(true);
+            expect(() => ServerConfig.fromEnv()).toThrow(/Invalid PORT 'invalid'/);
         });
     });
 });

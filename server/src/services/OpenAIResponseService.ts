@@ -64,6 +64,11 @@ class OpenAIResponseService implements ResponseService {
      * tokens mid-sentence on the wire.
      */
     protected generation = 0;
+    /**
+     * Bumped wherever `inputMessages` is replaced, so a tool that outlives a
+     * history reset can tell its function_call pair no longer belongs.
+     */
+    private historyEpoch = 0;
     /** Every token passed to `content()` for the stream in flight. */
     private spoken = '';
     /** Generation of the stream whose text is not yet recorded; null when none. */
@@ -232,6 +237,7 @@ class OpenAIResponseService implements ResponseService {
     clearMessages(): void {
         this.currentResponseId = null;
         this.inputMessages = [];
+        this.historyEpoch++;
         logOut('OpenAIResponseService', 'Cleared conversation history');
     }
 
@@ -305,6 +311,7 @@ class OpenAIResponseService implements ResponseService {
         this.instructions = context;
         this.currentResponseId = null;
         this.inputMessages = [];
+        this.historyEpoch++;
         logOut('OpenAIResponseService', `Updated context (${context.length} characters)`);
     }
 
@@ -312,8 +319,14 @@ class OpenAIResponseService implements ResponseService {
         // Handler cleanup is managed by the caller (session).
     }
 
+    private isStale(generation: number): boolean {
+        return this.isInterrupted || generation !== this.generation;
+    }
+
     private async processStream(stream: any, generation: number): Promise<void> {
         let currentToolCall: ResponsesAPIToolCall | null = null;
+        // The follow-up stream sends the turn's `last: true`; this one must not.
+        let followedUp = false;
         if (generation === this.generation && !this.isInterrupted) {
             this.spoken = '';
             this.streamingGeneration = generation;
@@ -381,22 +394,33 @@ class OpenAIResponseService implements ResponseService {
                             this.spoken = '';
                         }
                         try {
+                            // A newer prompt may land while the tool runs; the
+                            // pair belongs here, before it.
+                            const resultsAt = this.inputMessages.length;
+                            const epoch = this.historyEpoch;
                             const executed = await this.executeToolCall(currentToolCall);
 
                             if (executed !== null) {
                                 const toolResult = executed.result;
-                                this.inputMessages.push({
-                                    type: 'function_call',
-                                    id: currentToolCall.id,
-                                    call_id: currentToolCall.call_id,
-                                    name: currentToolCall.name,
-                                    arguments: currentToolCall.arguments,
-                                });
-                                this.inputMessages.push({
-                                    type: 'function_call_output',
-                                    call_id: currentToolCall.call_id,
-                                    output: JSON.stringify(toolResult),
-                                });
+                                // A tool that reset the history (change-context)
+                                // starts the new history with its pair, so the
+                                // follow-up knows what just happened.
+                                this.inputMessages.splice(
+                                    epoch === this.historyEpoch ? resultsAt : 0,
+                                    0,
+                                    {
+                                        type: 'function_call',
+                                        id: currentToolCall.id,
+                                        call_id: currentToolCall.call_id,
+                                        name: currentToolCall.name,
+                                        arguments: currentToolCall.arguments,
+                                    },
+                                    {
+                                        type: 'function_call_output',
+                                        call_id: currentToolCall.call_id,
+                                        output: JSON.stringify(toolResult),
+                                    }
+                                );
 
                                 // A tool that ends the call is terminal: there
                                 // is nothing left to say. Generating a follow-up
@@ -421,18 +445,28 @@ class OpenAIResponseService implements ResponseService {
                                         'OpenAIResponseService',
                                         `Tool '${currentToolCall.name}' is terminal or already spoken — skipping follow-up generation`
                                     );
+                                } else if (this.isStale(generation)) {
+                                    // Interrupted or superseded while the tool ran:
+                                    // the tool is recorded, nothing more is said.
+                                    logOut(
+                                        'OpenAIResponseService',
+                                        `Turn superseded during tool '${currentToolCall.name}' — skipping follow-up generation`
+                                    );
                                 } else {
                                     const tools = this.registry.listForOpenAI();
+                                    const instructions = await this.loadInstructions();
+                                    if (this.isStale(generation)) break;
                                     const followUpStream = await this.openai.responses.create({
                                         model: this.model,
                                         input: this.inputMessages,
                                         tools:
                                             tools.length > 0 ? (tools as unknown as any) : undefined,
                                         stream: true,
-                                        instructions: await this.loadInstructions(),
+                                        instructions,
                                         ...this.reasoning(),
                                     });
                                     await this.processStream(followUpStream, generation);
+                                    followedUp = true;
                                 }
                             } else {
                                 logError('OpenAIResponseService', 'Tool execution returned null');
@@ -448,7 +482,7 @@ class OpenAIResponseService implements ResponseService {
                     break;
 
                 case 'response.completed':
-                    if (!currentToolCall) {
+                    if (!currentToolCall && !followedUp) {
                         this.responseHandler.content({
                             type: 'text',
                             token: '',

@@ -23,6 +23,16 @@
 
 This is a reference implementation aimed at introducing the key concepts of Conversation Relay. The key here is to ensure it is a workable environment that can be used to understand the basic concepts of Conversation Relay. It is intentionally simple and only the minimum has been done to ensure the understanding is focussed on the core concepts.
 
+## Release v4.16.2 - OpenAI Tool Call Fixes
+
+Fixes on top of v4.16.1. Test suite 319 → 335.
+
+**🔧 Fixes:**
+- OpenAI: a turn with a tool now ends with one `last: true`, not two.
+- OpenAI: when the caller speaks or barges in while a tool is still running, the tool's result is recorded in the right place in the history, and no wasted follow-up request is made.
+- A chatbot reply in listen mode is no longer reported to the model as spoken.
+- `PORT` and `OUTBOUND_RATE_LIMIT_PER_MINUTE` must be positive integers; anything else fails at startup. A bad rate limit used to switch the limit off silently.
+
 ## Release v4.16.1 - OpenAI Call Memory, Verbatim Chatbot Replies
 
 Fixes and hardening on top of v4.15. Test suite 285 → 319.
