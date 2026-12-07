@@ -17,11 +17,26 @@
 > webhook signature validation, and authenticated outbound calling.
 >
 > Moving from v3.0 to v4.x is not a drop-in upgrade — the architecture changed
-> substantially. See the [CHANGELOG](./CHANGELOG.md) for the full v4.0 → v4.15 history.
+> substantially. See the [CHANGELOG](./CHANGELOG.md) for the full v4.0 → v4.16 history.
 
 ---
 
 This is a reference implementation aimed at introducing the key concepts of Conversation Relay. The key here is to ensure it is a workable environment that can be used to understand the basic concepts of Conversation Relay. It is intentionally simple and only the minimum has been done to ensure the understanding is focussed on the core concepts.
+
+## Release v4.16.0 - OpenAI Call Memory, Verbatim Chatbot Replies
+
+Fixes and hardening on top of v4.15. Test suite 285 → 319.
+
+**🧠 OpenAI remembers what it said:** `OpenAIResponseService` now records its own replies, so the model can see what it told the caller earlier in the call. On barge-in only what the caller heard is recorded; a superseded reply is recorded as far as it streamed; a half-streamed tool call is never recorded. History stays in the server (no `previous_response_id`), so it works through proxies such as LiteLLM.
+
+**🗣️ Chatbot replies are spoken word for word:** the `ask-chatbot` tool's answer is spoken to the caller exactly as the chatbot wrote it, by a new `say` call action, instead of being paraphrased by the LLM. The LLM says a short filler, then the reply is spoken and no follow-up is generated.
+
+**🔧 Fixes:**
+- The filler and the reply no longer run together ("check.Here's").
+- Anthropic: per-call details go in a second, uncached system block, so the prompt cache now works across calls.
+- `HTTP_BOT_TIMEOUT_MS` and `ANTHROPIC_MAX_TOKENS` must be positive integers; anything else fails at startup.
+- The chatbot's 64 KB reply limit counts bytes and stops reading once it is exceeded.
+- Tests no longer read your real `server/.env.dev`.
 
 ## Release v4.15.0 - Anthropic, HTTP Chatbot and the Chatbot Tool
 
@@ -498,10 +513,10 @@ If you already have a chatbot behind an HTTP endpoint, there are three ways to u
 | Option | Settings | Who talks |
 |---|---|---|
 | LLM only | `RESPONSE_SERVICE_TYPE=openai` or `anthropic`, no `HTTP_BOT_URL` | The LLM answers from its prompt and tools. |
-| LLM + `ask-chatbot` tool | `RESPONSE_SERVICE_TYPE=openai` or `anthropic`, `HTTP_BOT_URL=...` | The LLM runs the call and asks the chatbot when the caller needs something it answers, then relays the reply in its own voice. |
+| LLM + `ask-chatbot` tool | `RESPONSE_SERVICE_TYPE=openai` or `anthropic`, `HTTP_BOT_URL=...` | The LLM runs the call and asks the chatbot when the caller needs something it answers, then the chatbot's reply is spoken to the caller word for word. |
 | Raw chatbot | `RESPONSE_SERVICE_TYPE=http` | No LLM: every caller utterance goes to the chatbot and its reply is spoken as is. |
 
-Whenever `HTTP_BOT_URL` is set, the LLM gets an `ask-chatbot` tool (`{ message }`). It reuses the `HTTP_BOT_*` settings and the wire format in `server/src/services/HttpBotService.ts` (`buildRequest` / `parseReply`); there are no new bot settings. Each call is its own bot conversation: the bot receives the call SID as `sessionId` (a random id for `/conversation`). If the bot times out or returns an error, the tool tells the LLM to apologise and offer a transfer; it never ends the call. Your prompt decides when the LLM uses it, so say in the context what the chatbot is for. With `RESPONSE_SERVICE_TYPE=http` the tool is irrelevant: that service has no LLM. The bot request is not cancelled on barge-in.
+Whenever `HTTP_BOT_URL` is set, the LLM gets an `ask-chatbot` tool (`{ message }`). It reuses the `HTTP_BOT_*` settings and the wire format in `server/src/services/HttpBotService.ts` (`buildRequest` / `parseReply`); there are no new bot settings. Each call is its own bot conversation: the bot receives the call SID as `sessionId` (a random id for `/conversation`). The bot's reply is spoken to the caller exactly as written (a `say` call action), so the LLM only adds a short filler before it. If the bot times out or returns an error, the tool tells the LLM to apologise and offer a transfer; it never ends the call. Your prompt decides when the LLM uses it, so say in the context what the chatbot is for. With `RESPONSE_SERVICE_TYPE=http` the tool is irrelevant: that service has no LLM. The bot request is not cancelled on barge-in.
 
 ### Required Twilio Services
 
