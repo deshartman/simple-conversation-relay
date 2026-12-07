@@ -41,6 +41,7 @@ describe('ServerConfig', () => {
         delete process.env.ANTHROPIC_MAX_TOKENS;
         delete process.env.ANTHROPIC_EFFORT;
         delete process.env.OPENAI_EFFORT;
+        delete process.env.OPENAI_BASE_URL;
     });
 
     describe('OpenAI reasoning effort', () => {
@@ -71,6 +72,19 @@ describe('ServerConfig', () => {
             process.env.OPENAI_EFFORT = 'fast';
 
             expect(() => ServerConfig.fromEnv()).toThrow(/Unknown OPENAI_EFFORT 'fast'/);
+        });
+
+        it('defaults openaiBaseUrl to the public OpenAI API', () => {
+            setRequired();
+
+            expect(ServerConfig.fromEnv().openaiBaseUrl).toBe('https://api.openai.com/v1');
+        });
+
+        it('reads openaiBaseUrl from the environment (e.g. a LiteLLM proxy)', () => {
+            setRequired();
+            process.env.OPENAI_BASE_URL = 'https://litellm.example.test/v1';
+
+            expect(ServerConfig.fromEnv().openaiBaseUrl).toBe('https://litellm.example.test/v1');
         });
     });
 

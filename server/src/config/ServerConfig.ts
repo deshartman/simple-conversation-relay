@@ -21,6 +21,8 @@ function parseEffort(raw: string | undefined): 'low' | 'medium' | 'high' {
     throw new Error(`Unknown ANTHROPIC_EFFORT '${raw}' (valid: low, medium, high)`);
 }
 
+export const DEFAULT_OPENAI_BASE_URL = 'https://api.openai.com/v1';
+
 /** `reasoning.effort` values accepted by the OpenAI Responses API. */
 const OPENAI_EFFORTS = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh'] as const;
 export type OpenAIEffort = (typeof OPENAI_EFFORTS)[number];
@@ -55,6 +57,8 @@ export class ServerConfig {
     public readonly openaiApiKey: string;
     public readonly openaiModel: string;
     public readonly openaiEffort?: OpenAIEffort;
+    /** OpenAI-compatible endpoint; point at a proxy (e.g. LiteLLM) to use its virtual keys. */
+    public readonly openaiBaseUrl: string;
 
     // Anthropic
     public readonly anthropicApiKey?: string;
@@ -102,6 +106,7 @@ export class ServerConfig {
         anthropicMaxTokens: number;
         anthropicEffort: 'low' | 'medium' | 'high';
         openaiEffort?: OpenAIEffort;
+        openaiBaseUrl: string;
         twilioAccountSid: string;
         twilioAuthToken: string;
         twilioFromNumber: string;
@@ -123,6 +128,7 @@ export class ServerConfig {
         this.anthropicMaxTokens = data.anthropicMaxTokens;
         this.anthropicEffort = data.anthropicEffort;
         this.openaiEffort = data.openaiEffort;
+        this.openaiBaseUrl = data.openaiBaseUrl;
         this.twilioAccountSid = data.twilioAccountSid;
         this.twilioAuthToken = data.twilioAuthToken;
         this.twilioFromNumber = data.twilioFromNumber;
@@ -182,6 +188,7 @@ export class ServerConfig {
             anthropicMaxTokens: parseInt(process.env.ANTHROPIC_MAX_TOKENS || '1024', 10),
             anthropicEffort: parseEffort(process.env.ANTHROPIC_EFFORT),
             openaiEffort: parseOpenAIEffort(process.env.OPENAI_EFFORT),
+            openaiBaseUrl: process.env.OPENAI_BASE_URL || DEFAULT_OPENAI_BASE_URL,
             twilioAccountSid: process.env.ACCOUNT_SID!,
             twilioAuthToken: process.env.AUTH_TOKEN!,
             twilioFromNumber: process.env.FROM_NUMBER!,
@@ -216,6 +223,7 @@ export class ServerConfig {
             anthropicModel: 'claude-sonnet-5-5',
             anthropicMaxTokens: 1024,
             anthropicEffort: 'low',
+            openaiBaseUrl: DEFAULT_OPENAI_BASE_URL,
             twilioAccountSid: 'test-twilio-sid',
             twilioAuthToken: 'test-twilio-token',
             twilioFromNumber: '+15555555555',
