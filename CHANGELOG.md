@@ -1,6 +1,18 @@
 # Changelog
 
-## Unreleased
+## Release v4.15.0
+
+### Response services: Anthropic, HTTP chatbot, and the chatbot tool
+
+`RESPONSE_SERVICE_TYPE` picks what answers the call: `openai` (default), `anthropic` (Claude), or `http` (a no-LLM chatbot over HTTP). With an LLM, setting `HTTP_BOT_URL` also gives it an `ask-chatbot` tool.
+
+Test suite: **170 -> 285**.
+
+### Configuration
+
+- `RESPONSE_SERVICE_TYPE`: `openai` | `anthropic` | `http`. Unset means `openai`; an unknown value fails at startup. Each service requires only its own key or URL.
+- `OPENAI_EFFORT` (`none|minimal|low|medium|high|xhigh`): reasoning effort, sent only when set. Leave it empty for non-reasoning models (e.g. `gpt-4o`), which reject it. `.env.example` now defaults to `gpt-5.6` with `low`.
+- `OPENAI_BASE_URL` (default `https://api.openai.com/v1`) and `ANTHROPIC_BASE_URL` (default `https://api.anthropic.com`): point either service at a proxy such as LiteLLM, with its virtual key in the API key variable. An OpenAI proxy must serve the Responses API.
 
 ### Chatbot as a tool
 
@@ -11,8 +23,6 @@
 ### Anthropic Response Service
 
 `RESPONSE_SERVICE_TYPE=anthropic` runs the call on Claude (`@anthropic-ai/sdk`) instead of OpenAI. Same tools, contexts, tool outcomes, barge-in and cancel-previous behaviour as `OpenAIResponseService`.
-
-Test suite: **170 -> 224**.
 
 #### 🏗️ Architecture
 
