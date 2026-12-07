@@ -19,19 +19,11 @@ import type {
     ResponseHandler,
     CallEvent,
 } from '../interfaces/ResponseService.js';
-import { buildRequest, parseReply } from './httpBot/botContract.js';
+import { callBot, type CallBotOptions } from './httpBot/callBot.js';
 import { logOut, logError } from '../utils/logger.js';
 
-/** Bot replies are spoken, so anything larger than this is not a reply. */
-const MAX_BODY_BYTES = 64 * 1024;
-
-export interface HttpBotOptions {
-    url: string;
-    authHeaderName?: string;      // default 'Authorization'
-    authHeaderValue?: string;     // e.g. 'Bearer abc'
-    timeoutMs: number;
+export interface HttpBotOptions extends CallBotOptions {
     errorMessage: string;
-    fetchImpl?: typeof fetch;     // test seam; defaults to global fetch
 }
 
 export class HttpBotResponseService implements ResponseService {
@@ -40,11 +32,8 @@ export class HttpBotResponseService implements ResponseService {
     private sessionId: string = crypto.randomUUID();
     private generation = 0;
     private inFlight?: AbortController;
-    private readonly fetchImpl: typeof fetch;
 
-    constructor(private readonly options: HttpBotOptions) {
-        this.fetchImpl = options.fetchImpl ?? fetch;
-    }
+    constructor(private readonly options: HttpBotOptions) {}
 
     createResponseHandler(handler: ResponseHandler): void {
         this.handler = handler;
@@ -87,29 +76,13 @@ export class HttpBotResponseService implements ResponseService {
         const controller = new AbortController();
         this.inFlight = controller;
 
-        let timedOut = false;
-        const timer = setTimeout(() => {
-            timedOut = true;
-            controller.abort();
-        }, this.options.timeoutMs);
-
         try {
-            const { body, headers } = buildRequest(this.sessionId, text);
-            if (this.options.authHeaderValue) {
-                headers[this.options.authHeaderName || 'Authorization'] = this.options.authHeaderValue;
-            }
-
-            const res = await this.fetchImpl(this.options.url, {
-                method: 'POST',
-                headers,
-                body,
-                signal: controller.signal,
-            });
-            if (!res.ok) throw new Error(`Bot returned HTTP ${res.status}`);
-
-            const raw = await res.text();
-            if (raw.length > MAX_BODY_BYTES) throw new Error('Bot reply too large');
-            const reply = parseReply(raw, res.headers.get('content-type'));
+            const reply = await callBot(
+                this.options,
+                this.sessionId,
+                text,
+                controller.signal
+            );
 
             if (generation !== this.generation) return;
             this.handler?.content({ type: 'text', token: reply, last: true });
@@ -117,14 +90,11 @@ export class HttpBotResponseService implements ResponseService {
             // Interrupted, superseded or cleaned up: nothing to say.
             if (generation !== this.generation) return;
 
-            const error = timedOut
-                ? new Error(`Bot did not reply within ${this.options.timeoutMs}ms`)
-                : err instanceof Error ? err : new Error(String(err));
+            const error = err instanceof Error ? err : new Error(String(err));
             logError('HttpBot', `${this.logUrl()}: ${error.message}`);
             this.handler?.content({ type: 'text', token: this.options.errorMessage, last: true });
             this.handler?.error(error);
         } finally {
-            clearTimeout(timer);
             if (this.inFlight === controller) this.inFlight = undefined;
         }
     }
