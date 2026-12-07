@@ -115,10 +115,10 @@ describe('AnthropicResponseService', () => {
                 setup: { callSid: 'CA1', from: '+1555' },
                 parameters: { foo: 'bar' },
             });
-            const instructions = (service as any).instructions as string;
-            expect(instructions.startsWith('Test context for conversation')).toBe(true);
-            expect(instructions).toContain('CA1');
-            expect(instructions).toContain('"foo": "bar"');
+            expect((service as any).instructions).toBe('Test context for conversation');
+            const notes = (service as any).callNotes as string;
+            expect(notes).toContain('CA1');
+            expect(notes).toContain('"foo": "bar"');
         });
 
         it('setup swaps in the contextKey override', async () => {
@@ -141,10 +141,11 @@ describe('AnthropicResponseService', () => {
             expect((service as any).instructions).toMatch(/^Test context for conversation/);
         });
 
-        it('status appends to the instructions', async () => {
+        it('status appends to the call notes, not the base', async () => {
             const { service } = setup(registry);
             await service.handleEvent({ type: 'status', status: { callStatus: 'ringing' } });
-            expect((service as any).instructions).toContain('ringing');
+            expect((service as any).callNotes).toContain('ringing');
+            expect((service as any).instructions).not.toContain('ringing');
         });
 
         it('prompt generates a response and records the user turn', async () => {
@@ -212,9 +213,8 @@ describe('AnthropicResponseService', () => {
         it('changeContext swaps the prompt and keeps the handoff summary', async () => {
             const { service } = setup(registry);
             await (service as any).toolContext.changeContext('New prompt', 'caller wants billing');
-            const instructions = (service as any).instructions as string;
-            expect(instructions).toMatch(/^New prompt/);
-            expect(instructions).toContain('Context handoff summary: caller wants billing');
+            expect((service as any).instructions).toBe('New prompt');
+            expect((service as any).callNotes).toBe('Context handoff summary: caller wants billing');
         });
     });
 
@@ -228,6 +228,7 @@ describe('AnthropicResponseService', () => {
             expect(params.system).toEqual([
                 { type: 'text', text: system(), cache_control: { type: 'ephemeral' } },
             ]);
+            expect(params.system).toHaveLength(1);
             expect(params.output_config).toEqual({ effort: 'low' });
             expect(params).not.toHaveProperty('temperature');
         });
@@ -262,6 +263,63 @@ describe('AnthropicResponseService', () => {
             const { service } = setup(registry);
             await service.generateResponse('system', 'note');
             expect((service as any).messages[0]).toEqual({ role: 'user', content: 'System: note' });
+        });
+    });
+
+    describe('system blocks and prompt caching', () => {
+        const blocks = (call: number) => streamMock.mock.calls[call][0].system as any[];
+
+        it('sends an identical cached first block for two calls; call details go in an uncached second', async () => {
+            const a = setup(registry).service;
+            const b = setup(registry).service;
+            await a.handleEvent({ type: 'setup', setup: { callSid: 'CA1' }, parameters: { n: 1 } });
+            await b.handleEvent({ type: 'setup', setup: { callSid: 'CA2' }, parameters: { n: 2 } });
+            await a.generateResponse('user', 'hi');
+            await b.generateResponse('user', 'hi');
+
+            expect(blocks(0)[0]).toEqual({
+                type: 'text',
+                text: 'Test context for conversation',
+                cache_control: { type: 'ephemeral' },
+            });
+            expect(blocks(1)[0]).toEqual(blocks(0)[0]);
+            expect(blocks(0)).toHaveLength(2);
+            expect(blocks(0)[1]).not.toHaveProperty('cache_control');
+            expect(blocks(0)[1].text).toContain('CA1');
+            expect(blocks(1)[1].text).toContain('CA2');
+        });
+
+        it('sends one block when nothing per-call was added', async () => {
+            const { service } = setup(registry);
+            await service.generateResponse('user', 'hi');
+            expect(blocks(0)).toHaveLength(1);
+        });
+
+        it('puts status events and handoff summaries in the second block', async () => {
+            const { service } = setup(registry);
+            await service.handleEvent({ type: 'status', status: { callStatus: 'ringing' } });
+            await (service as any).toolContext.changeContext('New prompt', 'caller wants billing');
+            await service.generateResponse('user', 'hi');
+            expect(blocks(0)[0].text).toBe('New prompt');
+            expect(blocks(0)[1].text).toBe('Context handoff summary: caller wants billing');
+            expect(blocks(0)[1]).not.toHaveProperty('cache_control');
+        });
+
+        it('joins several per-call additions with a blank line', async () => {
+            const { service } = setup(registry);
+            await service.handleEvent({ type: 'status', status: { callStatus: 'ringing' } });
+            await service.handleEvent({ type: 'status', status: { callStatus: 'answered' } });
+            await service.generateResponse('user', 'hi');
+            expect(blocks(0)[1].text).toBe('{"callStatus":"ringing"}\n\n{"callStatus":"answered"}');
+        });
+
+        it('updateContext clears the per-call block', async () => {
+            const { service } = setup(registry, ServerConfig.forTesting(), { support: 'Support prompt' });
+            await service.handleEvent({ type: 'status', status: { callStatus: 'ringing' } });
+            await service.handleEvent({ type: 'context', key: 'support' });
+            await service.generateResponse('user', 'hi');
+            expect(blocks(0)).toHaveLength(1);
+            expect(blocks(0)[0].text).toBe('Support prompt');
         });
     });
 });

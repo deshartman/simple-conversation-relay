@@ -47,8 +47,13 @@ class AnthropicResponseService implements ResponseService {
     protected model: string;
     protected maxTokens: number;
     protected effort: 'low' | 'medium' | 'high';
-    /** Null until loaded: on setup (default or contextKey), or on first use. */
+    /**
+     * The base context. Null until loaded: on setup (default or contextKey), or
+     * on first use. Identical across calls, so it is the cached system block.
+     */
     protected instructions: string | null;
+    /** Per-call text (call details, status, handoff summary): the uncached second block. */
+    protected callNotes = '';
     protected isInterrupted: boolean;
     protected registry: ToolRegistry;
     protected messages: MessageParam[];
@@ -272,7 +277,8 @@ class AnthropicResponseService implements ResponseService {
         try {
             switch (role) {
                 case 'system':
-                    this.instructions = `${await this.loadInstructions()}\n\n${message}`;
+                    await this.loadInstructions();
+                    this.callNotes = this.callNotes ? `${this.callNotes}\n\n${message}` : message;
                     break;
                 case 'user':
                 case 'assistant':
@@ -295,6 +301,7 @@ class AnthropicResponseService implements ResponseService {
             throw new Error('Context must be a non-empty string');
         }
         this.instructions = context;
+        this.callNotes = '';
         this.messages = [];
         this.historyEpoch++;
         logOut('AnthropicResponseService', `Updated context (${context.length} characters)`);
@@ -355,6 +362,8 @@ class AnthropicResponseService implements ResponseService {
 
     /** One iteration per model request; ends when the model stops calling tools. */
     private async runTurn(generation: number): Promise<void> {
+        /** Text emitted across every request of this generation. */
+        let spokenInGeneration = '';
         while (true) {
             // A newer prompt must not request while an earlier turn's tools are
             // still running: their `tool_use` ids are unanswered until then.
@@ -368,13 +377,20 @@ class AnthropicResponseService implements ResponseService {
             const stream = this.client.messages.stream({
                 model: this.model,
                 max_tokens: this.maxTokens,
-                system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
+                // Per-call text goes in a second, uncached block so the base stays cacheable across calls.
+                system: [
+                    { type: 'text', text: system, cache_control: { type: 'ephemeral' } },
+                    ...(this.callNotes ? [{ type: 'text' as const, text: this.callNotes }] : []),
+                ],
                 messages: this.messages,
                 ...(tools.length > 0 ? { tools } : {}),
                 output_config: { effort: this.effort },
             });
             this.activeStream = stream;
             this.spoken = '';
+            // A follow-up request continues the same spoken reply: keep a space
+            // between the filler and what follows.
+            let needsSpace = spokenInGeneration !== '' && !/\s$/.test(spokenInGeneration);
 
             let final;
             try {
@@ -386,10 +402,16 @@ class AnthropicResponseService implements ResponseService {
                         break;
                     }
                     if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
-                        this.spoken += event.delta.text;
+                        let token: string = event.delta.text;
+                        if (needsSpace && token) {
+                            if (!/^\s/.test(token)) token = ` ${token}`;
+                            needsSpace = false;
+                        }
+                        this.spoken += token;
+                        spokenInGeneration += token;
                         this.responseHandler.content({
                             type: 'text',
-                            token: event.delta.text,
+                            token,
                             last: false,
                         } as ContentResponse);
                     }
