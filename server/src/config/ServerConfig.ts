@@ -29,11 +29,11 @@ function parseEffort(raw: string | undefined): 'low' | 'medium' | 'high' {
 }
 
 /** Unset means the default; anything but a positive integer throws, naming the setting. */
-function parsePositiveInt(name: string, raw: string | undefined, fallback: number): number {
+function parsePositiveInt(name: string, raw: string | undefined, fallback: number, max?: number): number {
     if (raw === undefined || raw === '') return fallback;
     const value = Number(raw);
-    if (!Number.isInteger(value) || value <= 0) {
-        throw new Error(`Invalid ${name} '${raw}'. Expected a positive integer`);
+    if (!Number.isInteger(value) || value <= 0 || (max !== undefined && value > max)) {
+        throw new Error(`Invalid ${name} '${raw}'. Expected a positive integer${max !== undefined ? ` up to ${max}` : ''}`);
     }
     return value;
 }
@@ -238,7 +238,7 @@ export class ServerConfig {
 
         // Create config object
         return new ServerConfig({
-            port: parseInt(process.env.PORT || '3000', 10),
+            port: parsePositiveInt('PORT', process.env.PORT, 3000, 65535),
             serverBaseUrl: process.env.SERVER_BASE_URL!,
             nodeEnv,
             responseService,
@@ -268,9 +268,10 @@ export class ServerConfig {
             // Deliberately no default: an absent key must disable the route,
             // not fall back to something guessable.
             outboundApiKey: process.env.OUTBOUND_API_KEY,
-            outboundRateLimitPerMinute: parseInt(
-                process.env.OUTBOUND_RATE_LIMIT_PER_MINUTE || '30',
-                10
+            outboundRateLimitPerMinute: parsePositiveInt(
+                'OUTBOUND_RATE_LIMIT_PER_MINUTE',
+                process.env.OUTBOUND_RATE_LIMIT_PER_MINUTE,
+                30
             ),
             validateWsSignature: process.env.VALIDATE_WS_SIGNATURE !== 'false',
             crSigningAuthToken: process.env.CR_SIGNING_AUTH_TOKEN || process.env.AUTH_TOKEN!,

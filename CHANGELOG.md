@@ -1,5 +1,27 @@
 # Changelog
 
+## Release v4.16.2
+
+### Fixes for OpenAI tool calls, listen mode and config checks
+
+Test suite: **319 -> 335**.
+
+### OpenAI Response Service
+
+- **Fix:** after a tool and its follow-up, the turn ended with two `last: true` frames (one per stream; N+1 for a chain of N tools). The outer stream now leaves the `last: true` to the follow-up.
+- **Fix:** a new prompt or barge-in while a tool was still running:
+  - the tool's `function_call` and output are recorded where the tool was called, before the newer prompt, instead of after it;
+  - the follow-up request for the superseded turn is no longer sent (it was created, then abandoned at its first event);
+  - a tool that resets the history (`change-context`) starts the new history with its `function_call` and output.
+  - A new prompt still doesn't wait for the tool.
+
+### Fixes
+
+- A `say` (the `ask-chatbot` reply) in listen mode is no longer reported as spoken. It returns not applied, with the reason, so the model knows the caller didn't hear it.
+- `PORT` (up to 65535) and `OUTBOUND_RATE_LIMIT_PER_MINUTE` must be positive integers; anything else fails at startup naming the setting. Before, `OUTBOUND_RATE_LIMIT_PER_MINUTE=abc` silently turned the outbound rate limit off, `0` rejected every call, and `PORT=0` listened on a random port.
+- `POST /conversation`'s handling of a `say` moved to `utils/httpSay.ts`, so it is unit-tested. Behaviour is unchanged.
+- `tests/setup.ts` uses `path.isAbsolute` to decide which env files tests may load.
+
 ## Release v4.16.1
 
 ### OpenAI call memory, verbatim chatbot replies, and fixes

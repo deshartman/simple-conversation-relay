@@ -503,6 +503,18 @@ describe('ConversationRelaySession', () => {
             expect(outcome).toMatchObject({ applied: false, terminal: false });
         });
 
+        it('does not report a say action as spoken in listen mode', () => {
+            const { session, sent, responseService } = makeSession({ initialListenMode: true });
+            sessions.push(session);
+
+            const outcome = act(responseService, { type: 'say', text: "Here's your balance." });
+
+            expect(sent).toEqual([]);
+            expect(outcome).toMatchObject({ applied: false, terminal: false });
+            expect(outcome?.spoken).toBeUndefined();
+            expect(outcome?.detail).toBeDefined();
+        });
+
         it('toggles listen mode from an action', () => {
             const { session, responseService } = makeSession({ initialListenMode: false });
             sessions.push(session);
