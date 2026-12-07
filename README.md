@@ -914,7 +914,6 @@ POST /conversation
 interface ConversationRequest {
   sessionId?: string;      // [OPTIONAL] Session ID for continuing conversation
   message: string;         // [REQUIRED] Message to send to OpenAI
-  role?: 'user' | 'system'; // [OPTIONAL] Message role (defaults to 'user')
 }
 ```
 

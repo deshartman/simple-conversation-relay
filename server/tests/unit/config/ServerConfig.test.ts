@@ -35,6 +35,12 @@ describe('ServerConfig', () => {
         delete process.env.TWILIO_VALIDATE_WEBHOOKS;
         delete process.env.OUTBOUND_API_KEY;
         delete process.env.OUTBOUND_RATE_LIMIT_PER_MINUTE;
+        delete process.env.RESPONSE_SERVICE;
+        delete process.env.HTTP_BOT_URL;
+        delete process.env.HTTP_BOT_AUTH_HEADER;
+        delete process.env.HTTP_BOT_API_KEY;
+        delete process.env.HTTP_BOT_TIMEOUT_MS;
+        delete process.env.HTTP_BOT_ERROR_MESSAGE;
     });
 
     describe('fromEnv()', () => {
@@ -217,6 +223,76 @@ describe('ServerConfig', () => {
             process.env.OUTBOUND_RATE_LIMIT_PER_MINUTE = '5';
 
             expect(ServerConfig.fromEnv().outboundRateLimitPerMinute).toBe(5);
+        });
+    });
+
+    describe('Response service selection', () => {
+        const setBase = () => {
+            process.env.NODE_ENV = 'test';
+            process.env.SERVER_BASE_URL = 'example.test';
+            process.env.ACCOUNT_SID = 'AC1';
+            process.env.AUTH_TOKEN = 't';
+            process.env.FROM_NUMBER = '+61400000000';
+        };
+
+        it('defaults to openai and requires OPENAI_API_KEY', () => {
+            setBase();
+            expect(() => ServerConfig.fromEnv()).toThrow(/OPENAI_API_KEY/);
+
+            process.env.OPENAI_API_KEY = 'k';
+            expect(ServerConfig.fromEnv().responseService).toBe('openai');
+        });
+
+        it('throws on an unknown RESPONSE_SERVICE, listing the valid values', () => {
+            setBase();
+            process.env.RESPONSE_SERVICE = 'bogus';
+
+            expect(() => ServerConfig.fromEnv()).toThrow(/Unknown RESPONSE_SERVICE 'bogus'.*openai, anthropic, http/);
+        });
+
+        it('http requires HTTP_BOT_URL but not OPENAI_API_KEY', () => {
+            setBase();
+            process.env.RESPONSE_SERVICE = 'http';
+            expect(() => ServerConfig.fromEnv()).toThrow(/HTTP_BOT_URL/);
+
+            process.env.HTTP_BOT_URL = 'http://localhost:4000/chat';
+            const config = ServerConfig.fromEnv();
+            expect(config.responseService).toBe('http');
+            expect(config.openaiApiKey).toBe('');
+            expect(config.httpBotUrl).toBe('http://localhost:4000/chat');
+        });
+
+        it('is case-insensitive and applies HTTP bot defaults', () => {
+            setBase();
+            process.env.RESPONSE_SERVICE = ' HTTP ';
+            process.env.HTTP_BOT_URL = 'http://localhost:4000/chat';
+            const config = ServerConfig.fromEnv();
+
+            expect(config.responseService).toBe('http');
+            expect(config.httpBotAuthHeader).toBe('Authorization');
+            expect(config.httpBotApiKey).toBeUndefined();
+            expect(config.httpBotTimeoutMs).toBe(8000);
+            expect(config.httpBotErrorMessage).toMatch(/trouble/);
+        });
+
+        it('reads the HTTP bot settings from the environment', () => {
+            setBase();
+            process.env.RESPONSE_SERVICE = 'http';
+            process.env.HTTP_BOT_URL = 'http://localhost:4000/chat';
+            process.env.HTTP_BOT_AUTH_HEADER = 'X-Api-Key';
+            process.env.HTTP_BOT_API_KEY = 'abc';
+            process.env.HTTP_BOT_TIMEOUT_MS = '1500';
+            process.env.HTTP_BOT_ERROR_MESSAGE = 'Oops';
+            const config = ServerConfig.fromEnv();
+
+            expect(config.httpBotAuthHeader).toBe('X-Api-Key');
+            expect(config.httpBotApiKey).toBe('abc');
+            expect(config.httpBotTimeoutMs).toBe(1500);
+            expect(config.httpBotErrorMessage).toBe('Oops');
+        });
+
+        it('forTesting() defaults to openai', () => {
+            expect(ServerConfig.forTesting().responseService).toBe('openai');
         });
     });
 
