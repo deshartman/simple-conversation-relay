@@ -35,7 +35,7 @@ describe('ServerConfig', () => {
         delete process.env.TWILIO_VALIDATE_WEBHOOKS;
         delete process.env.OUTBOUND_API_KEY;
         delete process.env.OUTBOUND_RATE_LIMIT_PER_MINUTE;
-        delete process.env.RESPONSE_SERVICE;
+        delete process.env.RESPONSE_SERVICE_TYPE;
         delete process.env.ANTHROPIC_API_KEY;
         delete process.env.ANTHROPIC_MODEL;
         delete process.env.ANTHROPIC_MAX_TOKENS;
@@ -295,16 +295,16 @@ describe('ServerConfig', () => {
             expect(ServerConfig.fromEnv().responseService).toBe('openai');
         });
 
-        it('throws on an unknown RESPONSE_SERVICE, listing the valid values', () => {
+        it('throws on an unknown RESPONSE_SERVICE_TYPE, listing the valid values', () => {
             setBase();
-            process.env.RESPONSE_SERVICE = 'bogus';
+            process.env.RESPONSE_SERVICE_TYPE = 'bogus';
 
-            expect(() => ServerConfig.fromEnv()).toThrow(/Unknown RESPONSE_SERVICE 'bogus'.*openai, anthropic, http/);
+            expect(() => ServerConfig.fromEnv()).toThrow(/Unknown RESPONSE_SERVICE_TYPE 'bogus'.*openai, anthropic, http/);
         });
 
         it('http requires HTTP_BOT_URL but not OPENAI_API_KEY', () => {
             setBase();
-            process.env.RESPONSE_SERVICE = 'http';
+            process.env.RESPONSE_SERVICE_TYPE = 'http';
             expect(() => ServerConfig.fromEnv()).toThrow(/HTTP_BOT_URL/);
 
             process.env.HTTP_BOT_URL = 'http://localhost:4000/chat';
@@ -316,7 +316,7 @@ describe('ServerConfig', () => {
 
         it('is case-insensitive and applies HTTP bot defaults', () => {
             setBase();
-            process.env.RESPONSE_SERVICE = ' HTTP ';
+            process.env.RESPONSE_SERVICE_TYPE = ' HTTP ';
             process.env.HTTP_BOT_URL = 'http://localhost:4000/chat';
             const config = ServerConfig.fromEnv();
 
@@ -329,7 +329,7 @@ describe('ServerConfig', () => {
 
         it('reads the HTTP bot settings from the environment', () => {
             setBase();
-            process.env.RESPONSE_SERVICE = 'http';
+            process.env.RESPONSE_SERVICE_TYPE = 'http';
             process.env.HTTP_BOT_URL = 'http://localhost:4000/chat';
             process.env.HTTP_BOT_AUTH_HEADER = 'X-Api-Key';
             process.env.HTTP_BOT_API_KEY = 'abc';
@@ -512,7 +512,7 @@ describe('ServerConfig', () => {
 
         it('parseResponseServiceKind rejects an unknown value and lists the valid ones', () => {
             expect(() => parseResponseServiceKind('bogus')).toThrow(
-                "Unknown RESPONSE_SERVICE 'bogus'. Expected one of: openai, anthropic, http"
+                "Unknown RESPONSE_SERVICE_TYPE 'bogus'. Expected one of: openai, anthropic, http"
             );
         });
 
@@ -530,7 +530,7 @@ describe('ServerConfig', () => {
 
         it('anthropic requires ANTHROPIC_API_KEY and not OPENAI_API_KEY', () => {
             setBase();
-            process.env.RESPONSE_SERVICE = 'anthropic';
+            process.env.RESPONSE_SERVICE_TYPE = 'anthropic';
             expect(() => ServerConfig.fromEnv()).toThrow(/ANTHROPIC_API_KEY/);
 
             process.env.ANTHROPIC_API_KEY = 'sk-ant-test';
@@ -543,22 +543,22 @@ describe('ServerConfig', () => {
 
         it('reads anthropicBaseUrl from the environment (e.g. a LiteLLM proxy)', () => {
             setBase();
-            process.env.RESPONSE_SERVICE = 'anthropic';
+            process.env.RESPONSE_SERVICE_TYPE = 'anthropic';
             process.env.ANTHROPIC_API_KEY = 'sk-virtual';
             process.env.ANTHROPIC_BASE_URL = 'https://litellm.example.test';
 
             expect(ServerConfig.fromEnv().anthropicBaseUrl).toBe('https://litellm.example.test');
         });
 
-        it('fails fast on an unknown RESPONSE_SERVICE', () => {
+        it('fails fast on an unknown RESPONSE_SERVICE_TYPE', () => {
             setBase();
-            process.env.RESPONSE_SERVICE = 'bogus';
-            expect(() => ServerConfig.fromEnv()).toThrow(/Unknown RESPONSE_SERVICE 'bogus'/);
+            process.env.RESPONSE_SERVICE_TYPE = 'bogus';
+            expect(() => ServerConfig.fromEnv()).toThrow(/Unknown RESPONSE_SERVICE_TYPE 'bogus'/);
         });
 
         it('applies the Anthropic defaults and honours overrides', () => {
             setBase();
-            process.env.RESPONSE_SERVICE = 'anthropic';
+            process.env.RESPONSE_SERVICE_TYPE = 'anthropic';
             process.env.ANTHROPIC_API_KEY = 'sk-ant-test';
             let config = ServerConfig.fromEnv();
             expect(config.anthropicModel).toBe('claude-sonnet-5-5');
@@ -576,7 +576,7 @@ describe('ServerConfig', () => {
 
         it('rejects an unknown ANTHROPIC_EFFORT', () => {
             setBase();
-            process.env.RESPONSE_SERVICE = 'anthropic';
+            process.env.RESPONSE_SERVICE_TYPE = 'anthropic';
             process.env.ANTHROPIC_API_KEY = 'sk-ant-test';
             process.env.ANTHROPIC_EFFORT = 'extreme';
             expect(() => ServerConfig.fromEnv()).toThrow(/ANTHROPIC_EFFORT/);

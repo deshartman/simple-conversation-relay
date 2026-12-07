@@ -461,16 +461,16 @@ If any required variables are missing, the server will fail fast with a clear er
 
 ### Selecting the Response Service
 
-`RESPONSE_SERVICE` chooses what produces the replies. It applies to both the voice WebSocket and `/conversation`, and an unknown value fails at startup.
+`RESPONSE_SERVICE_TYPE` chooses what produces the replies. It applies to both the voice WebSocket and `/conversation`, and an unknown value fails at startup.
 
-| `RESPONSE_SERVICE` | Backend | Requires |
+| `RESPONSE_SERVICE_TYPE` | Backend | Requires |
 |---|---|---|
 | `openai` (default) | OpenAI Responses API | `OPENAI_API_KEY`, optional `OPENAI_MODEL` |
 | `anthropic` | Anthropic Messages API (Claude) | `ANTHROPIC_API_KEY` |
 | `http` | An existing chatbot over HTTP (no LLM) | `HTTP_BOT_URL` |
 
 ```bash
-RESPONSE_SERVICE=anthropic
+RESPONSE_SERVICE_TYPE=anthropic
 ANTHROPIC_API_KEY=your_anthropic_api_key
 ANTHROPIC_MODEL=claude-sonnet-5-5           # claude-haiku-5-5 for lower latency/cost
 ANTHROPIC_MAX_TOKENS=1024                   # Per-reply cap; voice replies are short
@@ -479,10 +479,10 @@ ANTHROPIC_EFFORT=low                        # low | medium | high; lower = faste
 
 Both services use the same tools, contexts and call handling. With `anthropic` the system prompt is prompt-cached, so a long context pays off after the first turn.
 
-**HTTP bot (`RESPONSE_SERVICE=http`)** speaks the replies of an existing chatbot instead of an LLM's. No OpenAI key is needed. SCR owns no prompt or tools in this mode; the bot keeps its own state, keyed by `sessionId` (the call SID).
+**HTTP bot (`RESPONSE_SERVICE_TYPE=http`)** speaks the replies of an existing chatbot instead of an LLM's. No OpenAI key is needed. SCR owns no prompt or tools in this mode; the bot keeps its own state, keyed by `sessionId` (the call SID).
 
 ```bash
-RESPONSE_SERVICE=http
+RESPONSE_SERVICE_TYPE=http
 HTTP_BOT_URL=https://bot.example.com/chat   # required
 HTTP_BOT_AUTH_HEADER=Authorization          # optional header name (default Authorization)
 HTTP_BOT_API_KEY=                           # optional header value, e.g. "Bearer abc123"
@@ -498,11 +498,11 @@ If you already have a chatbot behind an HTTP endpoint, there are three ways to u
 
 | Option | Settings | Who talks |
 |---|---|---|
-| LLM only | `RESPONSE_SERVICE=openai` or `anthropic` | The LLM answers from its prompt and tools. |
-| LLM + `ask-chatbot` tool | `RESPONSE_SERVICE=openai` or `anthropic`, `CHATBOT_TOOL=true`, `HTTP_BOT_URL=...` | The LLM runs the call and asks the chatbot when the caller needs something it answers, then relays the reply in its own voice. |
-| Raw chatbot | `RESPONSE_SERVICE=http` | No LLM: every caller utterance goes to the chatbot and its reply is spoken as is. |
+| LLM only | `RESPONSE_SERVICE_TYPE=openai` or `anthropic` | The LLM answers from its prompt and tools. |
+| LLM + `ask-chatbot` tool | `RESPONSE_SERVICE_TYPE=openai` or `anthropic`, `CHATBOT_TOOL=true`, `HTTP_BOT_URL=...` | The LLM runs the call and asks the chatbot when the caller needs something it answers, then relays the reply in its own voice. |
+| Raw chatbot | `RESPONSE_SERVICE_TYPE=http` | No LLM: every caller utterance goes to the chatbot and its reply is spoken as is. |
 
-With `CHATBOT_TOOL=true` the LLM gets an `ask-chatbot` tool (`{ message }`). It reuses the `HTTP_BOT_*` settings and the wire format in `server/src/services/httpBot/botContract.ts`; there are no new bot settings. Each call is its own bot conversation: the bot receives the call SID as `sessionId` (a random id for `/conversation`). If the bot times out or returns an error, the tool tells the LLM to apologise and offer a transfer; it never ends the call. The server refuses to start with `CHATBOT_TOOL=true` and no `HTTP_BOT_URL`. With `RESPONSE_SERVICE=http` the flag has no effect (that service ignores tools) and a warning is logged. The bot request is not cancelled on barge-in.
+With `CHATBOT_TOOL=true` the LLM gets an `ask-chatbot` tool (`{ message }`). It reuses the `HTTP_BOT_*` settings and the wire format in `server/src/services/httpBot/botContract.ts`; there are no new bot settings. Each call is its own bot conversation: the bot receives the call SID as `sessionId` (a random id for `/conversation`). If the bot times out or returns an error, the tool tells the LLM to apologise and offer a transfer; it never ends the call. The server refuses to start with `CHATBOT_TOOL=true` and no `HTTP_BOT_URL`. With `RESPONSE_SERVICE_TYPE=http` the flag has no effect (that service ignores tools) and a warning is logged. The bot request is not cancelled on barge-in.
 
 ### Required Twilio Services
 

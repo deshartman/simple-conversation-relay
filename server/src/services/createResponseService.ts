@@ -20,14 +20,14 @@ export function createResponseService(
             return new HttpBotResponseService(httpBotOptions(serverConfig));
         default: {
             const unreachable: never = serverConfig.responseService;
-            throw new Error(`Unknown RESPONSE_SERVICE '${unreachable}'`);
+            throw new Error(`Unknown RESPONSE_SERVICE_TYPE '${unreachable}'`);
         }
     }
 }
 
 function httpBotOptions(serverConfig: ServerConfig): HttpBotOptions {
     if (!serverConfig.httpBotUrl) {
-        throw new Error('HTTP_BOT_URL is required when RESPONSE_SERVICE=http');
+        throw new Error('HTTP_BOT_URL is required when RESPONSE_SERVICE_TYPE=http');
     }
     return {
         url: serverConfig.httpBotUrl,

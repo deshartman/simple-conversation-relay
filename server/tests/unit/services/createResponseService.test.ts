@@ -1,7 +1,7 @@
 /**
  * createResponseService Tests
  *
- * The factory is the only place that maps RESPONSE_SERVICE to a class.
+ * The factory is the only place that maps RESPONSE_SERVICE_TYPE to a class.
  */
 
 import { describe, it, expect, vi } from 'vitest';

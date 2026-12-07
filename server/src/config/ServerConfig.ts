@@ -9,7 +9,7 @@ const RESPONSE_SERVICE_KINDS: readonly ResponseServiceKind[] = ['openai', 'anthr
 export function parseResponseServiceKind(raw: string | undefined): ResponseServiceKind {
     const kind = (raw?.trim().toLowerCase() || 'openai') as ResponseServiceKind;
     if (!RESPONSE_SERVICE_KINDS.includes(kind)) {
-        throw new Error(`Unknown RESPONSE_SERVICE '${raw}'. Expected one of: ${RESPONSE_SERVICE_KINDS.join(', ')}`);
+        throw new Error(`Unknown RESPONSE_SERVICE_TYPE '${raw}'. Expected one of: ${RESPONSE_SERVICE_KINDS.join(', ')}`);
     }
     return kind;
 }
@@ -75,7 +75,7 @@ export class ServerConfig {
     /** Anthropic-compatible endpoint; point at a proxy (e.g. LiteLLM) to use its virtual keys. */
     public readonly anthropicBaseUrl: string;
 
-    // HTTP bot (RESPONSE_SERVICE=http)
+    // HTTP bot (RESPONSE_SERVICE_TYPE=http)
     public readonly httpBotUrl?: string;
     public readonly httpBotAuthHeader?: string;
     public readonly httpBotApiKey?: string;
@@ -193,10 +193,10 @@ export class ServerConfig {
         logOut('ServerConfig', `Loading configuration from ${envFile} (NODE_ENV=${nodeEnv})`);
 
         // Validate required variables
-        const responseService = parseResponseServiceKind(process.env.RESPONSE_SERVICE);
+        const responseService = parseResponseServiceKind(process.env.RESPONSE_SERVICE_TYPE);
         const chatbotTool = process.env.CHATBOT_TOOL === 'true';
         if (chatbotTool && responseService === 'http') {
-            logOut('ServerConfig', 'WARNING: CHATBOT_TOOL has no effect with RESPONSE_SERVICE=http (that service ignores tools)');
+            logOut('ServerConfig', 'WARNING: CHATBOT_TOOL has no effect with RESPONSE_SERVICE_TYPE=http (that service ignores tools)');
         }
         const required = [
             'SERVER_BASE_URL',

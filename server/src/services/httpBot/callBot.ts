@@ -1,7 +1,7 @@
 /**
  * callBot — one HTTP round trip to the chatbot: build the request, send it
  * with auth and a timeout, check status and size, parse the reply. Shared by
- * `HttpBotResponseService` (RESPONSE_SERVICE=http) and the `ask-chatbot` tool.
+ * `HttpBotResponseService` (RESPONSE_SERVICE_TYPE=http) and the `ask-chatbot` tool.
  * The wire format itself stays in `botContract.ts`.
  */
 

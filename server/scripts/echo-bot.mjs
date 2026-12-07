@@ -1,4 +1,4 @@
-// Dev-only echo bot for trying RESPONSE_SERVICE=http without a real chatbot.
+// Dev-only echo bot for trying RESPONSE_SERVICE_TYPE=http without a real chatbot.
 //   node scripts/echo-bot.mjs            (listens on :4000, or $PORT)
 // Replies { text: "You said: <text>" }. Text containing "slow" waits 15s
 // (to test the timeout and barge-in). Set BOT_KEY to require that
