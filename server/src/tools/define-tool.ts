@@ -50,6 +50,8 @@ export type ToolResult = ToolResultBase & Record<string, unknown>;
  * the `action` they return.
  */
 export interface ToolContext {
+    /** The call SID, or a per-service UUID when there is no call (`/conversation`). */
+    readonly sessionId: string;
     /** Replace the system prompt, keeping a summary so the model has continuity. */
     changeContext(context: string, handoffSummary: string): Promise<void>;
 }

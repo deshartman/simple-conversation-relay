@@ -33,6 +33,15 @@ export function setMode(m: LatencyMode): void {
     current = m;
 }
 
+/** Appended when a filler may already have been spoken (latency mode != none). */
+const FILLER_NOTE =
+    "A brief acknowledgment may already have been spoken to the caller; do not open your reply with another acknowledgment such as 'let me check'.";
+
+/** The LLM's instructions for this request: with the filler note unless the mode is none. */
+export function withFillerNote(instructions: string): string {
+    return getMode() === 'none' ? instructions : `${instructions}\n\n${FILLER_NOTE}`;
+}
+
 export const MAX_LLM_DELAY_MS = 20000;
 
 export function isValidDelayMs(x: unknown): x is number {
