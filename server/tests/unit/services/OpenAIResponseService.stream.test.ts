@@ -200,6 +200,43 @@ describe('OpenAIResponseService — stream handling', () => {
         });
     });
 
+    describe('one last:true per turn', () => {
+        const lastCount = (flags: boolean[]) => flags.filter(Boolean).length;
+
+        it('sends one after a non-terminal tool and its follow-up', async () => {
+            createMock
+                .mockReturnValueOnce(fakeStream(toolCallEvents('set-listen-mode')))
+                .mockReturnValueOnce(fakeStream(textEvents('Done.')));
+            const { service, lastFlags } = makeService(registry);
+
+            await service.generateResponse('user', 'hello');
+
+            expect(lastCount(lastFlags)).toBe(1);
+        });
+
+        it('sends one when a follow-up calls another tool', async () => {
+            createMock
+                .mockReturnValueOnce(fakeStream(toolCallEvents('set-listen-mode')))
+                .mockReturnValueOnce(fakeStream(toolCallEvents('set-listen-mode')))
+                .mockReturnValueOnce(fakeStream(textEvents('Done.')));
+            const { service, lastFlags } = makeService(registry);
+
+            await service.generateResponse('user', 'hello');
+
+            expect(createMock).toHaveBeenCalledTimes(3);
+            expect(lastCount(lastFlags)).toBe(1);
+        });
+
+        it('sends one after a terminal tool', async () => {
+            createMock.mockReturnValueOnce(fakeStream(toolCallEvents('end-call')));
+            const { service, lastFlags } = makeService(registry);
+
+            await service.generateResponse('user', 'bye');
+
+            expect(lastCount(lastFlags)).toBe(1);
+        });
+    });
+
     describe('the model is told what the transport did', () => {
         it('reports a dropped action as a failure in the function output', async () => {
             createMock

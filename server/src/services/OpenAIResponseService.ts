@@ -314,6 +314,8 @@ class OpenAIResponseService implements ResponseService {
 
     private async processStream(stream: any, generation: number): Promise<void> {
         let currentToolCall: ResponsesAPIToolCall | null = null;
+        // The follow-up stream sends the turn's `last: true`; this one must not.
+        let followedUp = false;
         if (generation === this.generation && !this.isInterrupted) {
             this.spoken = '';
             this.streamingGeneration = generation;
@@ -433,6 +435,7 @@ class OpenAIResponseService implements ResponseService {
                                         ...this.reasoning(),
                                     });
                                     await this.processStream(followUpStream, generation);
+                                    followedUp = true;
                                 }
                             } else {
                                 logError('OpenAIResponseService', 'Tool execution returned null');
@@ -448,7 +451,7 @@ class OpenAIResponseService implements ResponseService {
                     break;
 
                 case 'response.completed':
-                    if (!currentToolCall) {
+                    if (!currentToolCall && !followedUp) {
                         this.responseHandler.content({
                             type: 'text',
                             token: '',
