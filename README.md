@@ -454,10 +454,27 @@ FROM_NUMBER=your_twilio_phone_number        # Twilio phone number for calls/SMS
 
 **Validation:**
 The server validates all required environment variables on startup:
-- `PORT`, `SERVER_BASE_URL`, `OPENAI_API_KEY`
+- `PORT`, `SERVER_BASE_URL`, plus `OPENAI_API_KEY` (or `HTTP_BOT_URL` when `RESPONSE_SERVICE=http`)
 - `ACCOUNT_SID`, `AUTH_TOKEN`, `FROM_NUMBER`
 
 If any required variables are missing, the server will fail fast with a clear error message listing all missing variables.
+
+### Selecting the Response Service
+
+`RESPONSE_SERVICE` chooses what produces the replies: `openai` (default) or `http`. An unknown value stops the server at startup. (`anthropic` is accepted but not available in this build.)
+
+**HTTP bot (`RESPONSE_SERVICE=http`)** speaks the replies of an existing chatbot instead of an LLM's. No OpenAI key is needed. SCR owns no prompt or tools in this mode; the bot keeps its own state, keyed by `sessionId` (the call SID).
+
+```bash
+RESPONSE_SERVICE=http
+HTTP_BOT_URL=https://bot.example.com/chat   # required
+HTTP_BOT_AUTH_HEADER=Authorization          # optional header name (default Authorization)
+HTTP_BOT_API_KEY=                           # optional header value, e.g. "Bearer abc123"
+HTTP_BOT_TIMEOUT_MS=8000                    # per-request timeout
+HTTP_BOT_ERROR_MESSAGE=Sorry, I'm having trouble right now. Please try again.
+```
+
+For each thing the caller says, SCR sends `POST HTTP_BOT_URL` with `{ "sessionId": "CA123...", "text": "..." }` and speaks the `{ "text": "..." }` reply (a `text/plain` body also works). The wire format lives in `server/src/services/httpBot/botContract.ts`; edit it to match your bot. If the caller interrupts, the request is abandoned and a late reply is not spoken. On a timeout, non-2xx or unusable reply, `HTTP_BOT_ERROR_MESSAGE` is spoken; there are no retries. The bot cannot end the call or send digits. To try it locally, run `node server/scripts/echo-bot.mjs` (listens on port 4000) and set `HTTP_BOT_URL=http://localhost:4000/chat`.
 
 ### Required Twilio Services
 
@@ -985,8 +1002,7 @@ exports.handler = async function(context, event, callback) {
     // Prepare request payload
     const payload = {
       message: messageBody,
-      sessionId: sessionId,
-      role: 'user'
+      sessionId: sessionId
     };
 
     // Make request to conversation endpoint

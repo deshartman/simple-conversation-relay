@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### HTTP bot ResponseService
+
+A "no-LLM" ResponseService: set `RESPONSE_SERVICE=http` and SCR POSTs each caller utterance to `HTTP_BOT_URL` (`{sessionId, text}`) and speaks the `{text}` reply. See README, "Selecting the Response Service".
+
+- `RESPONSE_SERVICE` (`openai` default, `anthropic`, `http`) selects the service through `createResponseService`; an unknown value fails at startup. `OPENAI_API_KEY` is required only for `openai`.
+- Barge-in aborts the in-flight bot request; failures speak `HTTP_BOT_ERROR_MESSAGE` and never end the call. No retries.
+- `server/scripts/echo-bot.mjs` is a local test bot.
+- **Changed:** `POST /conversation` no longer takes `role`; a `role` in the body is ignored and the message is always a user prompt.
+
 ## Release v4.14.0
 
 ### Transport / ResponseService Separation
