@@ -37,7 +37,9 @@ function setup(respondLines: object[] = [{ token: 'Hi' }, { token: ' there' }, {
     const toolResults: any[] = [];
     service.createResponseHandler({
         content: r => content.push({ token: r.token, last: r.last }),
-        toolResult: e => toolResults.push(e),
+        toolResult: e => {
+            toolResults.push(e);
+        },
         error: () => {},
         callSid: () => {},
     });
