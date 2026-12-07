@@ -21,6 +21,8 @@ export const REQUIRED_ENV_BY_SERVICE: Record<ResponseServiceKind, string[]> = {
     http: ['HTTP_BOT_URL'],             // owned by this branch
 };
 
+export const DEFAULT_OPENAI_BASE_URL = 'https://api.openai.com/v1';
+
 /** `reasoning.effort` values accepted by the OpenAI Responses API. */
 const OPENAI_EFFORTS = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh'] as const;
 export type OpenAIEffort = (typeof OPENAI_EFFORTS)[number];
@@ -55,6 +57,8 @@ export class ServerConfig {
     public readonly openaiApiKey: string;
     public readonly openaiModel: string;
     public readonly openaiEffort?: OpenAIEffort;
+    /** OpenAI-compatible endpoint; point at a proxy (e.g. LiteLLM) to use its virtual keys. */
+    public readonly openaiBaseUrl: string;
 
     // HTTP bot (RESPONSE_SERVICE=http)
     public readonly httpBotUrl?: string;
@@ -104,6 +108,7 @@ export class ServerConfig {
         httpBotTimeoutMs: number;
         httpBotErrorMessage: string;
         openaiEffort?: OpenAIEffort;
+        openaiBaseUrl: string;
         twilioAccountSid: string;
         twilioAuthToken: string;
         twilioFromNumber: string;
@@ -126,6 +131,7 @@ export class ServerConfig {
         this.httpBotTimeoutMs = data.httpBotTimeoutMs;
         this.httpBotErrorMessage = data.httpBotErrorMessage;
         this.openaiEffort = data.openaiEffort;
+        this.openaiBaseUrl = data.openaiBaseUrl;
         this.twilioAccountSid = data.twilioAccountSid;
         this.twilioAuthToken = data.twilioAuthToken;
         this.twilioFromNumber = data.twilioFromNumber;
@@ -186,6 +192,7 @@ export class ServerConfig {
             httpBotErrorMessage:
                 process.env.HTTP_BOT_ERROR_MESSAGE || "Sorry, I'm having trouble right now. Please try again.",
             openaiEffort: parseOpenAIEffort(process.env.OPENAI_EFFORT),
+            openaiBaseUrl: process.env.OPENAI_BASE_URL || DEFAULT_OPENAI_BASE_URL,
             twilioAccountSid: process.env.ACCOUNT_SID!,
             twilioAuthToken: process.env.AUTH_TOKEN!,
             twilioFromNumber: process.env.FROM_NUMBER!,
@@ -216,6 +223,7 @@ export class ServerConfig {
             responseService: 'openai',
             openaiApiKey: 'test-openai-key',
             openaiModel: 'gpt-4o',
+            openaiBaseUrl: DEFAULT_OPENAI_BASE_URL,
             httpBotTimeoutMs: 8000,
             httpBotErrorMessage: "Sorry, I'm having trouble right now. Please try again.",
             twilioAccountSid: 'test-twilio-sid',

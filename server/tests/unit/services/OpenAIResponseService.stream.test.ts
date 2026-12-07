@@ -19,11 +19,14 @@ import { ServerConfig } from '../../../src/config/ServerConfig.js';
 import { ToolRegistry } from '../../../src/tools/tool-registry.js';
 import { defineTool } from '../../../src/tools/define-tool.js';
 
-const { createMock } = vi.hoisted(() => ({ createMock: vi.fn() }));
+const { createMock, ctorMock } = vi.hoisted(() => ({ createMock: vi.fn(), ctorMock: vi.fn() }));
 
 vi.mock('openai', () => {
     class MockOpenAI {
         responses = { create: (...args: any[]) => createMock(...args) };
+        constructor(options?: unknown) {
+            ctorMock(options);
+        }
     }
     return { default: MockOpenAI };
 });
@@ -102,6 +105,17 @@ describe('OpenAIResponseService — reasoning effort', () => {
     it('sends reasoning.effort when configured', async () => {
         const request = await run(ServerConfig.forTesting({ openaiEffort: 'low' }));
         expect(request.reasoning).toEqual({ effort: 'low' });
+    });
+
+    it('creates the client against the configured base URL', () => {
+        ctorMock.mockReset();
+        const contexts = { get: async () => null, getDefault: async () => 'ctx' };
+        new OpenAIResponseService(
+            contexts,
+            new ToolRegistry(),
+            ServerConfig.forTesting({ openaiBaseUrl: 'https://litellm.example.test/v1' })
+        );
+        expect(ctorMock).toHaveBeenCalledWith({ baseURL: 'https://litellm.example.test/v1' });
     });
 
     it('omits reasoning when unset, so non-reasoning models keep working', async () => {

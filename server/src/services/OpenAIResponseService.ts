@@ -74,7 +74,7 @@ class OpenAIResponseService implements ResponseService {
         config: ServerConfig
     ) {
         this.contexts = contexts;
-        this.openai = new OpenAI();
+        this.openai = new OpenAI({ baseURL: config.openaiBaseUrl });
         this.model = config.openaiModel;
         this.effort = config.openaiEffort;
         this.currentResponseId = null;
