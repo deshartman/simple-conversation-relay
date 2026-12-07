@@ -26,6 +26,7 @@ import { ContextStore, ContextNotFoundError } from './services/ContextStore.js';
 import { ServerConfig } from './config/ServerConfig.js';
 import type { SessionData } from './interfaces/ConversationRelay.js';
 import { buildDefaultRegistry, ToolRegistry } from './tools/index.js';
+import { sayForHttpReply } from './utils/httpSay.js';
 import { IncomingFrameSchema, type OutgoingFrame } from './types/crelay.js';
 import {
     createOutboundAuth,
@@ -507,10 +508,10 @@ app.post('/conversation', async (req: express.Request, res: express.Response) =>
                 logOut('Server', `/conversation: Tool executed: ${toolResultEvent.toolType}`);
                 // No call here, so nothing speaks a `say`: put it in the reply,
                 // as the transport would on a call.
-                const action = toolResultEvent.toolData?.action;
-                if (action?.type === 'say' && action.text.trim()) {
-                    accumulatedResponse += ` ${action.text}`;
-                    return { applied: true, terminal: false, spoken: true };
+                const say = sayForHttpReply(toolResultEvent.toolData?.action);
+                if (say) {
+                    accumulatedResponse += say.append;
+                    return say.outcome;
                 }
             },
             error: error => {
