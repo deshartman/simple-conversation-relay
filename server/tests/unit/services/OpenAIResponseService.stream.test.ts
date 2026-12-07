@@ -406,6 +406,60 @@ describe('OpenAIResponseService — assistant turns in history', () => {
         expect(assistantTexts(inputs[1])).toEqual([]);
     });
 
+    describe('retract', () => {
+        it('keeps the earlier reply, drops the unanswered prompt and records nothing from the stale stream', async () => {
+            const slow = gated([], [{ type: 'response.output_text.delta', delta: 'stale' }, { type: 'response.completed' }]);
+            setup(fakeStream(textEvents('reply one')), slow.stream, fakeStream(textEvents('merged answer')));
+            const { service } = makeService(registry);
+
+            await service.generateResponse('user', 'one');
+            const second = service.handleEvent({ type: 'prompt', text: 'two' });
+            await slow.paused;
+            await service.handleEvent({ type: 'retract' });
+            slow.release();
+            await second;
+            await service.handleEvent({ type: 'prompt', text: 'two and three' });
+
+            expect(inputs[2]).toEqual([
+                { role: 'user', content: 'one' },
+                { role: 'assistant', content: 'reply one' },
+                { role: 'user', content: 'two and three' },
+            ]);
+        });
+
+        it('records a partial answer that was already streamed and does not pop the prompt', async () => {
+            const slow = gated(['Partial']);
+            setup(slow.stream, fakeStream(textEvents('ok')));
+            const { service } = makeService(registry);
+
+            const first = service.handleEvent({ type: 'prompt', text: 'q' });
+            await slow.paused;
+            await service.handleEvent({ type: 'retract' });
+            slow.release();
+            await first;
+            await service.handleEvent({ type: 'prompt', text: 'next' });
+
+            expect(inputs[1]).toEqual([
+                { role: 'user', content: 'q' },
+                { role: 'assistant', content: 'Partial' },
+                { role: 'user', content: 'next' },
+            ]);
+        });
+
+        it('pops nothing when the last message is an assistant reply', async () => {
+            setup(fakeStream(textEvents('reply one')));
+            const { service } = makeService(registry);
+
+            await service.generateResponse('user', 'one');
+            await service.handleEvent({ type: 'retract' });
+
+            expect((service as any).inputMessages).toEqual([
+                { role: 'user', content: 'one' },
+                { role: 'assistant', content: 'reply one' },
+            ]);
+        });
+    });
+
     describe('interrupt', () => {
         it('records only what the caller heard', async () => {
             const slow = gated(['Hello there, how are you today?']);

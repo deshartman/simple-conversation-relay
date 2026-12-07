@@ -279,6 +279,8 @@ class OpenAIResponseService implements ResponseService {
      */
     retractUnanswered(): void {
         this.generation++;
+        // Records a partial answer if one was streamed; the check below then skips.
+        this.abortActiveStream();
         const last = this.inputMessages[this.inputMessages.length - 1] as { role?: string } | undefined;
         if (last?.role === 'user') {
             this.inputMessages.pop();
