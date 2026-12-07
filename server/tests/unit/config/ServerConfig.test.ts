@@ -368,6 +368,8 @@ describe('ServerConfig', () => {
 
     describe('response service selection', () => {
         const setBase = () => {
+            // NODE_ENV=test makes fromEnv() load `.env`, not the developer's real `.env.dev`.
+            process.env.NODE_ENV = 'test';
             process.env.SERVER_BASE_URL = 'http://test.localhost:4000';
             process.env.ACCOUNT_SID = 'ACtest';
             process.env.AUTH_TOKEN = 'token';
