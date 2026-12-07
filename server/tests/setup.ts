@@ -4,6 +4,7 @@
  */
 
 import { beforeEach, afterEach, vi } from 'vitest';
+import path from 'node:path';
 
 // ServerConfig.fromEnv() loads `.env.<NODE_ENV>` by relative path, and several
 // tests leave NODE_ENV unset or 'dev', so they would read the developer's real
@@ -12,7 +13,7 @@ import { beforeEach, afterEach, vi } from 'vitest';
 vi.mock('dotenv', async (importOriginal) => {
     const actual = await importOriginal<typeof import('dotenv')>();
     const config: typeof actual.config = (options) =>
-        options?.path && !String(options.path).startsWith('/')
+        options?.path && !path.isAbsolute(String(options.path))
             ? { parsed: {} }
             : actual.config(options);
     return { ...actual, default: { ...actual, config }, config };
