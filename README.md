@@ -454,10 +454,29 @@ FROM_NUMBER=your_twilio_phone_number        # Twilio phone number for calls/SMS
 
 **Validation:**
 The server validates all required environment variables on startup:
-- `PORT`, `SERVER_BASE_URL`, `OPENAI_API_KEY`
-- `ACCOUNT_SID`, `AUTH_TOKEN`, `FROM_NUMBER`
+- `SERVER_BASE_URL`, `ACCOUNT_SID`, `AUTH_TOKEN`, `FROM_NUMBER`
+- The key for the selected response service (see below): `OPENAI_API_KEY` or `ANTHROPIC_API_KEY`
 
 If any required variables are missing, the server will fail fast with a clear error message listing all missing variables.
+
+### Selecting the Response Service
+
+`RESPONSE_SERVICE` chooses which LLM answers the call. It applies to both the voice WebSocket and `/conversation`, and an unknown value fails at startup.
+
+| `RESPONSE_SERVICE` | Backend | Requires |
+|---|---|---|
+| `openai` (default) | OpenAI Responses API | `OPENAI_API_KEY`, optional `OPENAI_MODEL` |
+| `anthropic` | Anthropic Messages API (Claude) | `ANTHROPIC_API_KEY` |
+
+```bash
+RESPONSE_SERVICE=anthropic
+ANTHROPIC_API_KEY=your_anthropic_api_key
+ANTHROPIC_MODEL=claude-sonnet-5-5           # claude-haiku-5-5 for lower latency/cost
+ANTHROPIC_MAX_TOKENS=1024                   # Per-reply cap; voice replies are short
+ANTHROPIC_EFFORT=low                        # low | medium | high; lower = faster first token
+```
+
+Both services use the same tools, contexts and call handling. With `anthropic` the system prompt is prompt-cached, so a long context pays off after the first turn.
 
 ### Required Twilio Services
 
@@ -914,7 +933,6 @@ POST /conversation
 interface ConversationRequest {
   sessionId?: string;      // [OPTIONAL] Session ID for continuing conversation
   message: string;         // [REQUIRED] Message to send to OpenAI
-  role?: 'user' | 'system'; // [OPTIONAL] Message role (defaults to 'user')
 }
 ```
 

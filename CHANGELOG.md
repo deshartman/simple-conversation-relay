@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased
+
+### Anthropic Response Service
+
+`RESPONSE_SERVICE=anthropic` runs the call on Claude (`@anthropic-ai/sdk`) instead of OpenAI. Same tools, contexts, tool outcomes, barge-in and cancel-previous behaviour as `OpenAIResponseService`.
+
+Test suite: **170 -> 224**.
+
+#### 🏗️ Architecture
+
+- `AnthropicResponseService` streams the Messages API. One loop per model request; tool inputs run only after the turn completes, and every `tool_use` is answered in a single `tool_result` message (unknown or failing tools answer with `is_error`).
+- Assistant turns are recorded in history. On barge-in the turn is recorded as what the caller heard (`heard`, else what was streamed); a barge-in during a tool lets it finish and be recorded, then skips the follow-up.
+- A terminal tool still emits the final `last: true` token, after its result, so the deferred `end` frame flushes.
+- `createResponseService` picks the service from `RESPONSE_SERVICE` (`openai` default, `anthropic`; `http` is reserved and not available in this build). `OPENAI_API_KEY` is required only for `openai`; `anthropic` requires `ANTHROPIC_API_KEY`.
+- `ToolRegistry.listForAnthropic()`.
+- Defaults: model `claude-sonnet-5-5`, `ANTHROPIC_MAX_TOKENS=1024`, `ANTHROPIC_EFFORT=low`, system prompt cached.
+
+#### ⚠️ Breaking changes
+- `POST /conversation` no longer accepts `role`; it is ignored and every message is a user prompt (previously `role: 'system'` became a `System: ...` user message).
+
 ## Release v4.14.0
 
 ### Transport / ResponseService Separation
