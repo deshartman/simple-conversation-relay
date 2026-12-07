@@ -364,107 +364,132 @@ class AnthropicResponseService implements ResponseService {
     private async runTurn(generation: number): Promise<void> {
         /** Text emitted across every request of this generation. */
         let spokenInGeneration = '';
-        while (true) {
-            // A newer prompt must not request while an earlier turn's tools are
-            // still running: their `tool_use` ids are unanswered until then.
-            await this.toolsSettled;
-            const system = await this.loadInstructions();
-            // Between-turn check: a barge-in or newer prompt may land while a
-            // tool ran or the instructions loaded.
-            if (this.isStale(generation)) return;
+        /** True once this turn has sent its single `last: true`. */
+        let lastSent = false;
+        /** True once a tool round has run: a deferred `end` frame may be waiting for `last: true`. */
+        let toolsRan = false;
+        // One `last: true` per turn. A superseded turn leaves it to the newer one.
+        const endTurn = () => {
+            if (lastSent || generation !== this.generation) return;
+            lastSent = true;
+            this.responseHandler.content({ type: 'text', token: '', last: true } as ContentResponse);
+        };
+        try {
+            while (true) {
+                // A newer prompt must not request while an earlier turn's tools are
+                // still running: their `tool_use` ids are unanswered until then.
+                await this.toolsSettled;
+                const system = await this.loadInstructions();
+                // Between-turn check: a barge-in or newer prompt may land while a
+                // tool ran or the instructions loaded.
+                if (this.isStale(generation)) return;
 
-            const tools = this.registry.listForAnthropic();
-            const stream = this.client.messages.stream({
-                model: this.model,
-                max_tokens: this.maxTokens,
-                // Per-call text goes in a second, uncached block so the base stays cacheable across calls.
-                system: [
-                    { type: 'text', text: system, cache_control: { type: 'ephemeral' } },
-                    ...(this.callNotes ? [{ type: 'text' as const, text: this.callNotes }] : []),
-                ],
-                messages: this.messages,
-                ...(tools.length > 0 ? { tools } : {}),
-                output_config: { effort: this.effort },
-            });
-            this.activeStream = stream;
-            this.spoken = '';
-            // A follow-up request continues the same spoken reply: keep a space
-            // between the filler and what follows.
-            let needsSpace = spokenInGeneration !== '' && !/\s$/.test(spokenInGeneration);
+                const tools = this.registry.listForAnthropic();
+                const stream = this.client.messages.stream({
+                    model: this.model,
+                    max_tokens: this.maxTokens,
+                    // Per-call text goes in a second, uncached block so the base stays cacheable across calls.
+                    system: [
+                        { type: 'text', text: system, cache_control: { type: 'ephemeral' } },
+                        ...(this.callNotes ? [{ type: 'text' as const, text: this.callNotes }] : []),
+                    ],
+                    messages: this.messages,
+                    ...(tools.length > 0 ? { tools } : {}),
+                    output_config: { effort: this.effort },
+                });
+                this.activeStream = stream;
+                this.spoken = '';
+                // A follow-up request continues the same spoken reply: keep a space
+                // between the filler and what follows.
+                let needsSpace = spokenInGeneration !== '' && !/\s$/.test(spokenInGeneration);
 
-            let final;
-            try {
-                for await (const event of stream) {
-                    if (this.isStale(generation)) {
-                        // Abandon: a barge-in or a newer prompt. Both record the
-                        // partial turn themselves, in `abortActiveStream`.
-                        stream.abort();
-                        break;
-                    }
-                    if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
-                        let token: string = event.delta.text;
-                        if (needsSpace && token) {
-                            if (!/^\s/.test(token)) token = ` ${token}`;
-                            needsSpace = false;
+                let final;
+                try {
+                    for await (const event of stream) {
+                        if (this.isStale(generation)) {
+                            // Abandon: a barge-in or a newer prompt. Both record the
+                            // partial turn themselves, in `abortActiveStream`.
+                            stream.abort();
+                            break;
                         }
-                        this.spoken += token;
-                        spokenInGeneration += token;
-                        this.responseHandler.content({
-                            type: 'text',
-                            token,
-                            last: false,
-                        } as ContentResponse);
+                        if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
+                            let token: string = event.delta.text;
+                            if (needsSpace && token) {
+                                if (!/^\s/.test(token)) token = ` ${token}`;
+                                needsSpace = false;
+                            }
+                            this.spoken += token;
+                            spokenInGeneration += token;
+                            this.responseHandler.content({
+                                type: 'text',
+                                token,
+                                last: false,
+                            } as ContentResponse);
+                        }
                     }
+                    final = await stream.finalMessage();
+                } catch (error) {
+                    if (error instanceof Anthropic.APIUserAbortError) return;
+                    throw error;
                 }
-                final = await stream.finalMessage();
-            } catch (error) {
-                if (error instanceof Anthropic.APIUserAbortError) return;
-                throw error;
-            }
-            if (this.activeStream !== stream) return;
-            this.activeStream = undefined;
-            this.spoken = '';
+                if (this.activeStream !== stream) return;
+                this.activeStream = undefined;
+                this.spoken = '';
 
-            logOut(
-                'AnthropicResponseService',
-                `stop_reason=${final.stop_reason} cache_read=${final.usage?.cache_read_input_tokens ?? 0}`
-            );
+                logOut(
+                    'AnthropicResponseService',
+                    `stop_reason=${final.stop_reason} cache_read=${final.usage?.cache_read_input_tokens ?? 0}`
+                );
 
-            // Pushed unchanged: thinking blocks, if any, must round-trip with tool use.
-            if (final.content.length > 0) this.messages.push({ role: 'assistant', content: final.content });
-            const resultsAt = this.messages.length;
+                // Pushed unchanged: thinking blocks, if any, must round-trip with tool use.
+                if (final.content.length > 0) this.messages.push({ role: 'assistant', content: final.content });
+                const resultsAt = this.messages.length;
 
-            if (final.stop_reason !== 'tool_use') {
-                if (final.stop_reason === 'max_tokens' || final.stop_reason === 'refusal') {
-                    logError('AnthropicResponseService', `Turn ended with stop_reason=${final.stop_reason}`);
+                if (final.stop_reason !== 'tool_use') {
+                    if (final.stop_reason === 'max_tokens' || final.stop_reason === 'refusal') {
+                        logError('AnthropicResponseService', `Turn ended with stop_reason=${final.stop_reason}`);
+                    }
+                    lastSent = true;
+                    this.responseHandler.content({ type: 'text', token: '', last: true } as ContentResponse);
+                    return;
                 }
-                this.responseHandler.content({ type: 'text', token: '', last: true } as ContentResponse);
-                return;
-            }
 
-            const uses = final.content.filter((b): b is ToolUseBlock => b.type === 'tool_use');
-            const toolRun = this.runTools(uses, resultsAt);
-            this.toolsSettled = toolRun;
-            const executed = await toolRun;
+                const uses = final.content.filter((b): b is ToolUseBlock => b.type === 'tool_use');
+                const toolRun = this.runTools(uses, resultsAt);
+                this.toolsSettled = toolRun;
+                const executed = await toolRun;
 
-            // `last: true` goes out only now, after `toolResult` has run.
-            // The session stashes a terminal tool's `end` frame in `toolResult`
-            // and flushes it inside `sendText(last: true)`; emitting this before
-            // the tool ran would strand the frame and the call would never hang
-            // up. A superseded turn leaves it to the newer one.
-            if (generation === this.generation) {
-                this.responseHandler.content({ type: 'text', token: '', last: true } as ContentResponse);
-            }
+                toolsRan = true;
 
-            // A terminal tool has nothing left to say: a follow-up would speak a
-            // second farewell. A barge-in during the tool lets it finish and be
-            // recorded (it has side effects) but nothing more is spoken. The
-            // same goes for a tool whose answer the transport already spoke.
-            if (executed.some(e => e.outcome?.terminal === true || e.outcome?.spoken === true)) {
-                logOut('AnthropicResponseService', 'Terminal or spoken tool — skipping follow-up generation');
-                return;
+                // `last: true` goes out only after `toolResult` has run. The session
+                // stashes a terminal tool's `end` frame in `toolResult` and flushes
+                // it inside `sendText(last: true)`; emitting it before the tool ran
+                // would strand the frame and the call would never hang up.
+                //
+                // Exactly one `last: true` per turn. When a follow-up request will
+                // follow, it owns the turn's `last: true`; otherwise it goes out here.
+                //  - A `spoken` outcome (the transport already said the answer) never
+                //    gets a follow-up.
+                //  - A terminal tool has nothing left to say: a follow-up would speak
+                //    a second farewell.
+                //  - A barge-in during the tool lets it finish and be recorded (it has
+                //    side effects) but nothing more is requested or spoken.
+                const spokenOutcome = executed.some(e => e.outcome?.spoken === true);
+                const terminal = executed.some(e => e.outcome?.terminal === true);
+                if (spokenOutcome || terminal) {
+                    logOut('AnthropicResponseService', 'Terminal or spoken tool — skipping follow-up generation');
+                    endTurn();
+                    return;
+                }
+                if (this.isStale(generation)) {
+                    endTurn();
+                    return;
+                }
             }
-            if (this.isStale(generation)) return;
+        } catch (error) {
+            // A follow-up that failed must not strand a deferred `end` frame.
+            if (toolsRan) endTurn();
+            throw error;
         }
     }
 
