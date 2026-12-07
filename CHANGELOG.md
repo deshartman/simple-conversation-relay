@@ -6,7 +6,7 @@
 
 - New `ask-chatbot` LLM tool (`{ message }`): the LLM asks the HTTP chatbot and relays the reply. Registered whenever `HTTP_BOT_URL` is set (with `RESPONSE_SERVICE_TYPE=openai` or `anthropic`); the prompt decides when the LLM uses it. Reuses `HTTP_BOT_*`. Failures return a message telling the LLM to apologise and offer a transfer; the handler never throws.
 - `ToolContext.sessionId`: the call SID, or a per-service UUID for `/conversation`. Set by both the OpenAI and Anthropic services; the tool sends it to the bot.
-- The bot HTTP call (auth, timeout, size limit, abort) is now one function, `callBot`, shared by `HttpBotResponseService` and the tool. No behaviour change for `RESPONSE_SERVICE_TYPE=http`.
+- The bot HTTP call (auth, timeout, size limit, abort) is one service, `HttpBotService` (`server/src/services/HttpBotService.ts`, which also holds the wire format), shared by `HttpBotResponseService` and the tool. No behaviour change for `RESPONSE_SERVICE_TYPE=http`.
 
 ### Anthropic Response Service
 

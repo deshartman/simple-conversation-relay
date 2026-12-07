@@ -1,12 +1,12 @@
 /**
  * ask-chatbot tool — lets the LLM put a question to the business's existing
  * chatbot over HTTP and relay the answer. Registered whenever HTTP_BOT_URL is
- * set; uses the HTTP_BOT_* settings. The HTTP call itself is `callBot`, shared
+ * set; uses the HTTP_BOT_* settings. The HTTP call itself is `HttpBotService`, shared
  * with `HttpBotResponseService`.
  */
 
 import type { ServerConfig } from '../../config/ServerConfig.js';
-import { callBot } from '../../services/httpBot/callBot.js';
+import { HttpBotService } from '../../services/HttpBotService.js';
 import { logOut, logError } from '../../utils/logger.js';
 import { defineTool, type ConversationRelayTool } from '../define-tool.js';
 
@@ -29,6 +29,13 @@ export function createAskChatbotTool(
 ): ConversationRelayTool<AskChatbotArgs, AskChatbotResult> {
     const url = config.httpBotUrl;
     if (!url) throw new Error('HTTP_BOT_URL is required for the ask-chatbot tool');
+    const bot = new HttpBotService({
+        url,
+        authHeaderName: config.httpBotAuthHeader,
+        authHeaderValue: config.httpBotApiKey,
+        timeoutMs: config.httpBotTimeoutMs,
+        fetchImpl,
+    });
 
     return defineTool<AskChatbotArgs, AskChatbotResult>({
         name: 'ask-chatbot',
@@ -50,17 +57,7 @@ export function createAskChatbotTool(
         handler: async (args, ctx) => {
             try {
                 logOut('AskChatbot', `Asking bot (session ${ctx.sessionId})`);
-                const reply = await callBot(
-                    {
-                        url,
-                        authHeaderName: config.httpBotAuthHeader,
-                        authHeaderValue: config.httpBotApiKey,
-                        timeoutMs: config.httpBotTimeoutMs,
-                        fetchImpl,
-                    },
-                    ctx.sessionId,
-                    args.message
-                );
+                const reply = await bot.ask(ctx.sessionId, args.message);
                 return { success: true, message: reply };
             } catch (error) {
                 logError(
