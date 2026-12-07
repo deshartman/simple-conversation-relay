@@ -13,12 +13,21 @@ Test suite: **170 -> 224**.
 - `AnthropicResponseService` streams the Messages API. One loop per model request; tool inputs run only after the turn completes, and every `tool_use` is answered in a single `tool_result` message (unknown or failing tools answer with `is_error`).
 - Assistant turns are recorded in history. On barge-in the turn is recorded as what the caller heard (`heard`, else what was streamed); a barge-in during a tool lets it finish and be recorded, then skips the follow-up.
 - A terminal tool still emits the final `last: true` token, after its result, so the deferred `end` frame flushes.
-- `createResponseService` picks the service from `RESPONSE_SERVICE` (`openai` default, `anthropic`; `http` is reserved and not available in this build). `OPENAI_API_KEY` is required only for `openai`; `anthropic` requires `ANTHROPIC_API_KEY`.
+- `createResponseService` picks the service from `RESPONSE_SERVICE` (`openai` default, `anthropic`, `http`). `OPENAI_API_KEY` is required only for `openai`; `anthropic` requires `ANTHROPIC_API_KEY`.
 - `ToolRegistry.listForAnthropic()`.
 - Defaults: model `claude-sonnet-5-5`, `ANTHROPIC_MAX_TOKENS=1024`, `ANTHROPIC_EFFORT=low`, system prompt cached.
 
 #### ⚠️ Breaking changes
 - `POST /conversation` no longer accepts `role`; it is ignored and every message is a user prompt (previously `role: 'system'` became a `System: ...` user message).
+
+### HTTP bot ResponseService
+
+A "no-LLM" ResponseService: set `RESPONSE_SERVICE=http` and SCR POSTs each caller utterance to `HTTP_BOT_URL` (`{sessionId, text}`) and speaks the `{text}` reply. See README, "Selecting the Response Service".
+
+- `RESPONSE_SERVICE` (`openai` default, `anthropic`, `http`) selects the service through `createResponseService`; an unknown value fails at startup. `OPENAI_API_KEY` is required only for `openai`.
+- Barge-in aborts the in-flight bot request; failures speak `HTTP_BOT_ERROR_MESSAGE` and never end the call. No retries.
+- `server/scripts/echo-bot.mjs` is a local test bot.
+- **Changed:** `POST /conversation` no longer takes `role`; a `role` in the body is ignored and the message is always a user prompt.
 
 ## Release v4.14.0
 

@@ -1,5 +1,12 @@
+/**
+ * createResponseService Tests
+ *
+ * The factory is the only place that maps RESPONSE_SERVICE to a class.
+ */
+
 import { describe, it, expect, vi } from 'vitest';
 import { createResponseService } from '../../../src/services/createResponseService.js';
+import { HttpBotResponseService } from '../../../src/services/HttpBotResponseService.js';
 import { OpenAIResponseService } from '../../../src/services/OpenAIResponseService.js';
 import { AnthropicResponseService } from '../../../src/services/AnthropicResponseService.js';
 import { ServerConfig } from '../../../src/config/ServerConfig.js';
@@ -13,24 +20,40 @@ vi.mock('@anthropic-ai/sdk', () => ({
     },
 }));
 
-const contexts = { get: async () => null, getDefault: async () => 'ctx' };
-const create = (responseService: ServerConfig['responseService']) =>
-    createResponseService(contexts, new ToolRegistry(), ServerConfig.forTesting({ responseService }));
+const contexts = {
+    get: vi.fn(async () => null),
+    getDefault: vi.fn(async () => 'ctx'),
+};
 
 describe('createResponseService', () => {
-    it('returns the OpenAI service for openai', () => {
-        expect(create('openai')).toBeInstanceOf(OpenAIResponseService);
+    it('builds an OpenAIResponseService for openai', () => {
+        const service = createResponseService(contexts, new ToolRegistry(), ServerConfig.forTesting());
+
+        expect(service).toBeInstanceOf(OpenAIResponseService);
     });
 
-    it('returns the Anthropic service for anthropic', () => {
-        expect(create('anthropic')).toBeInstanceOf(AnthropicResponseService);
+    it('builds an AnthropicResponseService for anthropic', () => {
+        const config = ServerConfig.forTesting({ responseService: 'anthropic' });
+
+        expect(createResponseService(contexts, new ToolRegistry(), config)).toBeInstanceOf(AnthropicResponseService);
     });
 
-    it('throws for http until it ships in this build', () => {
-        expect(() => create('http')).toThrow("RESPONSE_SERVICE 'http' is not available in this build");
+    it('builds an HttpBotResponseService for http', () => {
+        const config = ServerConfig.forTesting({ responseService: 'http', httpBotUrl: 'http://bot.test/chat' });
+        const service = createResponseService(contexts, new ToolRegistry(), config);
+
+        expect(service).toBeInstanceOf(HttpBotResponseService);
     });
 
-    it('rejects an unknown kind', () => {
-        expect(() => create('bogus' as any)).toThrow("Unknown RESPONSE_SERVICE 'bogus'");
+    it('rejects http without HTTP_BOT_URL', () => {
+        const config = ServerConfig.forTesting({ responseService: 'http' });
+
+        expect(() => createResponseService(contexts, new ToolRegistry(), config)).toThrow(/HTTP_BOT_URL/);
+    });
+
+    it('throws for an unknown kind', () => {
+        const config = ServerConfig.forTesting({ responseService: 'bogus' as any });
+
+        expect(() => createResponseService(contexts, new ToolRegistry(), config)).toThrow(/bogus/);
     });
 });
