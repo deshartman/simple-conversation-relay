@@ -4,7 +4,7 @@
 
 ### Low-latency acknowledgement and Handler
 
-Removes dead air between the caller finishing and the LLM speaking. Test bed only; every setting is in memory. Tests: **296 passing**, 1 known `ServerConfig` failure (empty `OUTBOUND_API_KEY=` in `.env`).
+Removes dead air between the caller finishing and the LLM speaking. Test bed only; every setting is in memory. Tests: **462 passing** (with v4.16.0 merged).
 
 #### ✨ Features
 
