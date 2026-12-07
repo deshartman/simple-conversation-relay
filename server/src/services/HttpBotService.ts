@@ -54,6 +54,35 @@ export function parseReply(body: string, contentType: string | null): string {
     throw new Error(`Unusable bot reply (content-type '${contentType ?? ''}')`);
 }
 
+/**
+ * Reads the body as text but stops, and cancels the stream, once it passes
+ * MAX_BODY_BYTES, so an oversized reply is never fully buffered. Counts bytes,
+ * not UTF-16 code units.
+ */
+async function readBoundedText(res: Response): Promise<string> {
+    const declared = Number(res.headers.get('content-length'));
+    if (declared > MAX_BODY_BYTES) {
+        await res.body?.cancel();
+        throw new Error('Bot reply too large');
+    }
+    if (!res.body) return '';
+
+    const reader = res.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        total += value.byteLength;
+        if (total > MAX_BODY_BYTES) {
+            await reader.cancel();
+            throw new Error('Bot reply too large');
+        }
+        chunks.push(value);
+    }
+    return Buffer.concat(chunks).toString('utf8');
+}
+
 // --- Transport -------------------------------------------------------------
 
 export class HttpBotService {
@@ -89,8 +118,7 @@ export class HttpBotService {
             });
             if (!res.ok) throw new Error(`Bot returned HTTP ${res.status}`);
 
-            const raw = await res.text();
-            if (raw.length > MAX_BODY_BYTES) throw new Error('Bot reply too large');
+            const raw = await readBoundedText(res);
             return parseReply(raw, res.headers.get('content-type'));
         } catch (err) {
             if (timedOut) throw new Error(`Bot did not reply within ${this.options.timeoutMs}ms`);

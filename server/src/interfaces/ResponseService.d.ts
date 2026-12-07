@@ -69,7 +69,8 @@ export type CallAction =
     | { type: 'play'; source: string; loop?: number; interruptible?: boolean; preemptible?: boolean }
     | { type: 'language'; ttsLanguage?: string; transcriptionLanguage?: string }
     | { type: 'listenMode'; enabled: boolean }
-    | { type: 'silence'; enabled: boolean };
+    | { type: 'silence'; enabled: boolean }
+    | { type: 'say'; text: string };
 
 /** What the transport did with a requested action. */
 export interface ActionOutcome {
@@ -77,6 +78,12 @@ export interface ActionOutcome {
     applied: boolean;
     /** True when the action ends the call — nothing more should be said. */
     terminal: boolean;
+    /**
+     * True when the transport has already spoken this tool's answer to the
+     * caller, so the service must not generate a follow-up (the model's filler
+     * was already said).
+     */
+    spoken?: boolean;
     /** Why it wasn't applied, or what was substituted. */
     detail?: string;
 }
