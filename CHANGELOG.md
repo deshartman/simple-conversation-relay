@@ -1,5 +1,40 @@
 # Changelog
 
+## Unreleased
+
+### Chatbot as a tool
+
+- New `ask-chatbot` LLM tool (`{ message }`): the LLM asks the HTTP chatbot and relays the reply. Registered whenever `HTTP_BOT_URL` is set (with `RESPONSE_SERVICE_TYPE=openai` or `anthropic`); the prompt decides when the LLM uses it. Reuses `HTTP_BOT_*`. Failures return a message telling the LLM to apologise and offer a transfer; the handler never throws.
+- `ToolContext.sessionId`: the call SID, or a per-service UUID for `/conversation`. Set by both the OpenAI and Anthropic services; the tool sends it to the bot.
+- The bot HTTP call (auth, timeout, size limit, abort) is now one function, `callBot`, shared by `HttpBotResponseService` and the tool. No behaviour change for `RESPONSE_SERVICE_TYPE=http`.
+
+### Anthropic Response Service
+
+`RESPONSE_SERVICE_TYPE=anthropic` runs the call on Claude (`@anthropic-ai/sdk`) instead of OpenAI. Same tools, contexts, tool outcomes, barge-in and cancel-previous behaviour as `OpenAIResponseService`.
+
+Test suite: **170 -> 224**.
+
+#### 🏗️ Architecture
+
+- `AnthropicResponseService` streams the Messages API. One loop per model request; tool inputs run only after the turn completes, and every `tool_use` is answered in a single `tool_result` message (unknown or failing tools answer with `is_error`).
+- Assistant turns are recorded in history. On barge-in the turn is recorded as what the caller heard (`heard`, else what was streamed); a barge-in during a tool lets it finish and be recorded, then skips the follow-up.
+- A terminal tool still emits the final `last: true` token, after its result, so the deferred `end` frame flushes.
+- `createResponseService` picks the service from `RESPONSE_SERVICE_TYPE` (`openai` default, `anthropic`, `http`). `OPENAI_API_KEY` is required only for `openai`; `anthropic` requires `ANTHROPIC_API_KEY`.
+- `ToolRegistry.listForAnthropic()`.
+- Defaults: model `claude-sonnet-5-5`, `ANTHROPIC_MAX_TOKENS=1024`, `ANTHROPIC_EFFORT=low`, system prompt cached.
+
+#### ⚠️ Breaking changes
+- `POST /conversation` no longer accepts `role`; it is ignored and every message is a user prompt (previously `role: 'system'` became a `System: ...` user message).
+
+### HTTP bot ResponseService
+
+A "no-LLM" ResponseService: set `RESPONSE_SERVICE_TYPE=http` and SCR POSTs each caller utterance to `HTTP_BOT_URL` (`{sessionId, text}`) and speaks the `{text}` reply. See README, "Selecting the Response Service".
+
+- `RESPONSE_SERVICE_TYPE` (`openai` default, `anthropic`, `http`) selects the service through `createResponseService`; an unknown value fails at startup. `OPENAI_API_KEY` is required only for `openai`.
+- Barge-in aborts the in-flight bot request; failures speak `HTTP_BOT_ERROR_MESSAGE` and never end the call. No retries.
+- `server/scripts/echo-bot.mjs` is a local test bot.
+- **Changed:** `POST /conversation` no longer takes `role`; a `role` in the body is ignored and the message is always a user prompt.
+
 ## Release v4.14.0
 
 ### Transport / ResponseService Separation

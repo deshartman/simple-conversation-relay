@@ -30,7 +30,7 @@ import type {
     CallEvent,
     ActionOutcome,
 } from '../interfaces/ResponseService.js';
-import type { ServerConfig } from '../config/ServerConfig.js';
+import type { ServerConfig, OpenAIEffort } from '../config/ServerConfig.js';
 import type { ToolRegistry } from '../tools/tool-registry.js';
 import type { ToolContext } from '../tools/define-tool.js';
 import { ContextNotFoundError, type ContextSource } from './ContextStore.js';
@@ -48,6 +48,8 @@ interface ResponsesAPIToolCall {
 class OpenAIResponseService implements ResponseService {
     protected openai: OpenAI;
     protected model: string;
+    /** Sent as `reasoning.effort` only when set; non-reasoning models reject it. */
+    protected effort?: OpenAIEffort;
     protected currentResponseId: string | null;
     /** Null until loaded: on setup (default or contextKey), or on first use. */
     protected instructions: string | null;
@@ -63,6 +65,8 @@ class OpenAIResponseService implements ResponseService {
      */
     protected generation = 0;
     private responseHandler!: ResponseHandler;
+    /** callSid once `setup` arrives; /conversation has no setup, so start with a unique id. */
+    private sessionId: string = crypto.randomUUID();
 
     /** Where this service reads its prompt from; nothing is loaded until needed. */
     private readonly contexts: ContextSource;
@@ -72,8 +76,9 @@ class OpenAIResponseService implements ResponseService {
         config: ServerConfig
     ) {
         this.contexts = contexts;
-        this.openai = new OpenAI();
+        this.openai = new OpenAI({ baseURL: config.openaiBaseUrl });
         this.model = config.openaiModel;
+        this.effort = config.openaiEffort;
         this.currentResponseId = null;
         this.instructions = null;
         this.isInterrupted = false;
@@ -93,6 +98,7 @@ class OpenAIResponseService implements ResponseService {
     async handleEvent(event: CallEvent): Promise<void> {
         switch (event.type) {
             case 'setup': {
+                if (event.setup.callSid) this.sessionId = event.setup.callSid;
                 // Per-call context selection. Without this the active context is
                 // global, so an outbound campaign prompt would also be served to
                 // inbound callers.
@@ -149,12 +155,15 @@ class OpenAIResponseService implements ResponseService {
      * What tools may do to this conversation. Same object for the voice path
      * and /conversation, so a tool works identically with or without a call.
      */
-    private readonly toolContext: ToolContext = {
-        changeContext: async (context, handoffSummary) => {
-            await this.updateContext(context);
-            await this.insertMessage('system', `Context handoff summary: ${handoffSummary}`);
-        },
-    };
+    private get toolContext(): ToolContext {
+        return {
+            sessionId: this.sessionId,
+            changeContext: async (context, handoffSummary) => {
+                await this.updateContext(context);
+                await this.insertMessage('system', `Context handoff summary: ${handoffSummary}`);
+            },
+        };
+    }
 
     /**
      * Execute a tool call via the registry. Notifies
@@ -365,6 +374,7 @@ class OpenAIResponseService implements ResponseService {
                                             tools.length > 0 ? (tools as unknown as any) : undefined,
                                         stream: true,
                                         instructions: await this.loadInstructions(),
+                                        ...this.reasoning(),
                                     });
                                     await this.processStream(followUpStream, generation);
                                 }
@@ -407,6 +417,11 @@ class OpenAIResponseService implements ResponseService {
         }
     }
 
+    /** The `reasoning` request field, or nothing when OPENAI_EFFORT is unset. */
+    private reasoning(): { reasoning?: { effort: OpenAIEffort } } {
+        return this.effort ? { reasoning: { effort: this.effort } } : {};
+    }
+
     /** The current instructions, loading the default context on first use. */
     private async loadInstructions(): Promise<string> {
         if (this.instructions === null) this.instructions = await this.contexts.getDefault();
@@ -432,6 +447,7 @@ class OpenAIResponseService implements ResponseService {
                 stream: true,
                 tools: tools.length > 0 ? (tools as unknown as any) : undefined,
                 instructions: await this.loadInstructions(),
+                ...this.reasoning(),
             });
 
             await this.processStream(stream, generation);
