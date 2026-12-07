@@ -584,6 +584,92 @@ describe('OpenAIResponseService — assistant turns in history', () => {
         });
     });
 
+    describe('a tool that outlives its turn', () => {
+        const tick = () => new Promise(r => setTimeout(r, 0));
+        const roles = (input: any[]) => input.map(m => m.role ?? m.type);
+
+        /** A tool that parks until released; `onRun` runs once it resolves. */
+        const gatedTool = (onRun?: (service: any) => Promise<void>) => {
+            let release!: () => void;
+            const gate = new Promise<void>(r => (release = r));
+            let service: any;
+            const tool = defineTool<any, any>({
+                name: 'slow',
+                description: 'slow',
+                parameters: { type: 'object', properties: {}, required: [] },
+                handler: async () => {
+                    await gate;
+                    await onRun?.(service);
+                    return { success: true, message: 'slow done' };
+                },
+            });
+            return { tool, release, bind: (s: any) => (service = s) };
+        };
+
+        it('puts the pair before a prompt that arrived while the tool ran, with no abandoned follow-up', async () => {
+            const slow = gatedTool();
+            registry.register(slow.tool as any);
+            setup(fakeStream(toolCallEvents('slow')), fakeStream(textEvents('Answer.')), fakeStream(textEvents('ok')));
+            const { service, lastFlags } = makeService(registry);
+
+            const p1 = service.generateResponse('user', 'one');
+            await tick();
+            const p2 = service.generateResponse('user', 'two');
+            await tick();
+            slow.release();
+            await Promise.all([p1, p2]);
+
+            // Request 0 is prompt 1, request 1 is prompt 2; the stale follow-up never ran.
+            expect(createMock).toHaveBeenCalledTimes(2);
+            expect(lastFlags.filter(Boolean)).toHaveLength(1);
+
+            await service.generateResponse('user', 'three');
+            const roleList = roles(inputs[2]);
+            expect(roleList.slice(0, 4)).toEqual(['user', 'function_call', 'function_call_output', 'user']);
+            expect(inputs[2][3].content).toBe('two');
+        });
+
+        it('records the pair but makes no follow-up after an interrupt', async () => {
+            const slow = gatedTool();
+            registry.register(slow.tool as any);
+            setup(fakeStream(toolCallEvents('slow')), fakeStream(textEvents('Never spoken.')), fakeStream(textEvents('Next.')));
+            const { service, tokens, lastFlags } = makeService(registry);
+
+            const p1 = service.generateResponse('user', 'one');
+            await tick();
+            service.interrupt();
+            slow.release();
+            await p1;
+
+            expect(createMock).toHaveBeenCalledTimes(1);
+            expect(tokens).toEqual([]);
+            expect(lastFlags).not.toContain(true);
+
+            await service.generateResponse('user', 'again');
+            expect(roles(inputs[1])).toEqual(['user', 'function_call', 'function_call_output', 'user']);
+        });
+
+        it('starts the new history with the pair when the tool reset the history', async () => {
+            const slow = gatedTool(s => s.updateContext('fresh context'));
+            registry.register(slow.tool as any);
+            setup(fakeStream(toolCallEvents('slow')), fakeStream(textEvents('Hi.')), fakeStream(textEvents('ok')));
+            const { service } = makeService(registry);
+            slow.bind(service);
+
+            const p1 = service.generateResponse('user', 'one');
+            await tick();
+            slow.release();
+            await p1;
+            await service.generateResponse('user', 'next');
+
+            // The follow-up after the reset sees only the pair, not prompt 'one'.
+            expect(roles(inputs[1])).toEqual(['function_call', 'function_call_output']);
+            const last = inputs[inputs.length - 1];
+            expect(roles(last)).toEqual(['function_call', 'function_call_output', 'assistant', 'user']);
+            expect(last[last.length - 1]).toEqual({ role: 'user', content: 'next' });
+        });
+    });
+
     describe('filler spacing', () => {
         it('separates a follow-up from the filler that precedes it', async () => {
             setup(
