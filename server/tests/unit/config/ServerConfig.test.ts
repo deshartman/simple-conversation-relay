@@ -358,6 +358,33 @@ describe('ServerConfig', () => {
         it('forTesting() defaults to openai', () => {
             expect(ServerConfig.forTesting().responseService).toBe('openai');
         });
+
+        it.each(['HTTP_BOT_TIMEOUT_MS', 'ANTHROPIC_MAX_TOKENS'])('%s rejects non-positive-integer values', (name) => {
+            setBase();
+            process.env.OPENAI_API_KEY = 'k';
+            for (const bad of ['abc', '0', '-5', '1.5', '10ms']) {
+                process.env[name] = bad;
+                expect(() => ServerConfig.fromEnv()).toThrow(new RegExp(`Invalid ${name} '${bad}'`));
+            }
+        });
+
+        it('applies the defaults when HTTP_BOT_TIMEOUT_MS and ANTHROPIC_MAX_TOKENS are unset or empty', () => {
+            setBase();
+            process.env.OPENAI_API_KEY = 'k';
+            process.env.HTTP_BOT_TIMEOUT_MS = '';
+            const config = ServerConfig.fromEnv();
+
+            expect(config.httpBotTimeoutMs).toBe(8000);
+            expect(config.anthropicMaxTokens).toBe(1024);
+        });
+
+        it('reads ANTHROPIC_MAX_TOKENS from the environment', () => {
+            setBase();
+            process.env.OPENAI_API_KEY = 'k';
+            process.env.ANTHROPIC_MAX_TOKENS = '2048';
+
+            expect(ServerConfig.fromEnv().anthropicMaxTokens).toBe(2048);
+        });
     });
 
     describe('forTesting()', () => {

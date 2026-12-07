@@ -511,6 +511,13 @@ app.post('/conversation', async (req: express.Request, res: express.Response) =>
             },
             toolResult: toolResultEvent => {
                 logOut('Server', `/conversation: Tool executed: ${toolResultEvent.toolType}`);
+                // No call here, so nothing speaks a `say`: put it in the reply,
+                // as the transport would on a call.
+                const action = toolResultEvent.toolData?.action;
+                if (action?.type === 'say' && action.text.trim()) {
+                    accumulatedResponse += ` ${action.text}`;
+                    return { applied: true, terminal: false, spoken: true };
+                }
             },
             error: error => {
                 logError('Server', `/conversation: Error: ${error.message}`);

@@ -17,40 +17,54 @@
 > webhook signature validation, and authenticated outbound calling.
 >
 > Moving from v3.0 to v4.x is not a drop-in upgrade — the architecture changed
-> substantially. See the [CHANGELOG](./CHANGELOG.md) for the full v4.0 → v4.14 history.
+> substantially. See the [CHANGELOG](./CHANGELOG.md) for the full v4.0 → v4.16 history.
 
 ---
 
 This is a reference implementation aimed at introducing the key concepts of Conversation Relay. The key here is to ensure it is a workable environment that can be used to understand the basic concepts of Conversation Relay. It is intentionally simple and only the minimum has been done to ensure the understanding is focussed on the core concepts.
 
-## Release v4.14.0 - Transport / ResponseService Separation
+## Release v4.16.0 - OpenAI Call Memory, Verbatim Chatbot Replies
 
-`ConversationRelaySession` (the transport) now owns everything that is ConversationRelay protocol; the ResponseService owns everything that is conversation content. Test suite 121 → 170.
+Fixes and hardening on top of v4.15. Test suite 285 → 319.
 
-**🏗️ Architecture:**
-- **Call events**: the session sends `setup`, `prompt`, `dtmf`, `interrupt`, `status` and `context` events through `ResponseService.handleEvent()`. It no longer writes prompt text. DTMF is passed on instead of dropped.
-- **Contexts belong to the service**: the transport loads none. `OpenAIResponseService` reads its prompt from `ContextStore` (`server/assets/<key>.md`), including a per-call `customParameters.contextKey`.
-- **Call actions**: tools in `tools/cr/` only *request* an action (`endCall`, `sendDigits`, `play`, `language`, `listenMode`, `silence`); only the transport builds CR frames. `toolResult` returns an `ActionOutcome`, so the model learns when an action was dropped or substituted. LLM-only tools live in `tools/llm/`.
-- **Silence policy stays in the transport**; a service may only reword reminders (`silenceReminder`).
-- **Languages come from the call's TwiML** (`crLanguages` / `crTtsLanguage` parameters), falling back to `serverConfig.json`.
+**🧠 OpenAI remembers what it said:** `OpenAIResponseService` now records its own replies, so the model can see what it told the caller earlier in the call. On barge-in only what the caller heard is recorded; a superseded reply is recorded as far as it streamed; a half-streamed tool call is never recorded. History stays in the server (no `previous_response_id`), so it works through proxies such as LiteLLM.
 
-**🔒 Security:** the `/conversation-relay` WebSocket upgrade now checks `X-Twilio-Signature`, following `TWILIO_VALIDATE_WEBHOOKS`.
+**🗣️ Chatbot replies are spoken word for word:** the `ask-chatbot` tool's answer is spoken to the caller exactly as the chatbot wrote it, by a new `say` call action, instead of being paraphrased by the LLM. The LLM says a short filler, then the reply is spoken and no follow-up is generated.
 
-**🐛 Fixes:** a `switch-language` call with an undeclared code (e.g. `en-GB`) was rejected by Twilio and left the call unresponsive. The code is now mapped to a declared one by primary tag (`en-GB` → `en-AU`), or the action is dropped and the model told.
+**🔧 Fixes:**
+- The filler and the reply no longer run together ("check.Here's").
+- Anthropic: per-call details go in a second, uncached system block, so the prompt cache now works across calls.
+- `HTTP_BOT_TIMEOUT_MS` and `ANTHROPIC_MAX_TOKENS` must be positive integers; anything else fails at startup.
+- The chatbot's 64 KB reply limit counts bytes and stops reading once it is exceeded.
+- Tests no longer read your real `server/.env.dev`.
 
-**⚠️ Breaking changes:**
-- **Twilio Sync asset loading removed**: `"file"` is the only `assetLoaderType`.
-- **`activeContextKey` removed** from `serverConfig.json`. Choose a prompt per call with the `contextKey` parameter; the default is `defaultContext.md`.
-- **Tool results** return `action` instead of `outgoingMessage` / `listenMode` / `silenceEnabled`; tool handlers take `(args, ctx)` and no longer see the session.
+## Release v4.15.0 - Anthropic, HTTP Chatbot and the Chatbot Tool
+
+Choose what answers the call with `RESPONSE_SERVICE_TYPE`. Test suite 170 → 285.
+
+**🧩 Response services:**
+- **`openai`** (default): unchanged, plus `OPENAI_EFFORT` (reasoning effort for gpt-5.x) and `OPENAI_BASE_URL`.
+- **`anthropic`**: Claude through the Messages API, with the same tools, contexts, tool outcomes and barge-in handling as OpenAI. Set `ANTHROPIC_API_KEY`; optionally `ANTHROPIC_MODEL` (default `claude-sonnet-5-5`), `ANTHROPIC_EFFORT` and `ANTHROPIC_BASE_URL`.
+- **`http`**: no LLM. Each caller utterance is POSTed to `HTTP_BOT_URL` as `{sessionId, text}`, and the `{text}` reply is spoken. `server/scripts/echo-bot.mjs` is a local test bot.
+
+**🛠️ Chatbot as a tool:** with `openai` or `anthropic`, setting `HTTP_BOT_URL` also registers an `ask-chatbot` tool. The LLM fronts the call and asks the bot when your prompt says to.
+
+**🔀 Proxies:** `OPENAI_BASE_URL` and `ANTHROPIC_BASE_URL` default to the public APIs. Point them at a proxy such as LiteLLM and put its virtual key in the matching API key.
+
+**⚠️ Breaking change:** `POST /conversation` no longer takes `role`; every message is a user prompt.
 
 **🧪 Testing:**
-- `npm test` - Run full test suite (183 tests)
-- `npm run typecheck` - Type-check `src/**` *and* test files (tests were previously unchecked)
+- `npm test` - Run full test suite (285 tests)
+- `npm run typecheck` - Type-check `src/**` and test files
 - `npm run test:watch` - Watch mode
 - `npm run test:ui` - Interactive UI
 - `npm run test:coverage` - Coverage report
 
-See the [CHANGELOG.md](./CHANGELOG.md) for detailed release history.
+See the [CHANGELOG](./CHANGELOG.md#release-v4150) for details, and "Selecting the Response Service" below.
+
+## Release v4.14.0 - Transport / ResponseService Separation
+
+The transport (`ConversationRelaySession`) owns the ConversationRelay protocol; the ResponseService owns the conversation content: call events through `handleEvent()`, contexts loaded by the service, and tools that request call actions instead of building frames. Full notes in the [CHANGELOG](./CHANGELOG.md#release-v4140).
 
 ## Release v4.13.0 - Outbound Readiness + Automatic Language Detection
 
@@ -500,10 +514,10 @@ If you already have a chatbot behind an HTTP endpoint, there are three ways to u
 | Option | Settings | Who talks |
 |---|---|---|
 | LLM only | `RESPONSE_SERVICE_TYPE=openai` or `anthropic`, no `HTTP_BOT_URL` | The LLM answers from its prompt and tools. |
-| LLM + `ask-chatbot` tool | `RESPONSE_SERVICE_TYPE=openai` or `anthropic`, `HTTP_BOT_URL=...` | The LLM runs the call and asks the chatbot when the caller needs something it answers, then relays the reply in its own voice. |
+| LLM + `ask-chatbot` tool | `RESPONSE_SERVICE_TYPE=openai` or `anthropic`, `HTTP_BOT_URL=...` | The LLM runs the call and asks the chatbot when the caller needs something it answers, then the chatbot's reply is spoken to the caller word for word. |
 | Raw chatbot | `RESPONSE_SERVICE_TYPE=http` | No LLM: every caller utterance goes to the chatbot and its reply is spoken as is. |
 
-Whenever `HTTP_BOT_URL` is set, the LLM gets an `ask-chatbot` tool (`{ message }`). It reuses the `HTTP_BOT_*` settings and the wire format in `server/src/services/HttpBotService.ts` (`buildRequest` / `parseReply`); there are no new bot settings. Each call is its own bot conversation: the bot receives the call SID as `sessionId` (a random id for `/conversation`). If the bot times out or returns an error, the tool tells the LLM to apologise and offer a transfer; it never ends the call. Your prompt decides when the LLM uses it, so say in the context what the chatbot is for. With `RESPONSE_SERVICE_TYPE=http` the tool is irrelevant: that service has no LLM. The bot request is not cancelled on barge-in.
+Whenever `HTTP_BOT_URL` is set, the LLM gets an `ask-chatbot` tool (`{ message }`). It reuses the `HTTP_BOT_*` settings and the wire format in `server/src/services/HttpBotService.ts` (`buildRequest` / `parseReply`); there are no new bot settings. Each call is its own bot conversation: the bot receives the call SID as `sessionId` (a random id for `/conversation`). The bot's reply is spoken to the caller exactly as written (a `say` call action), so the LLM only adds a short filler before it. If the bot times out or returns an error, the tool tells the LLM to apologise and offer a transfer; it never ends the call. Your prompt decides when the LLM uses it, so say in the context what the chatbot is for. With `RESPONSE_SERVICE_TYPE=http` the tool is irrelevant: that service has no LLM. The bot request is not cancelled on barge-in.
 
 ### Required Twilio Services
 

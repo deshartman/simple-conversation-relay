@@ -483,6 +483,26 @@ describe('ConversationRelaySession', () => {
             expect(sent[1]).toEqual({ type: 'end', handoffData: '{"conversationId":"c1"}' });
         });
 
+        it('speaks a say action verbatim as a non-final text frame and reports it spoken', () => {
+            const { session, sent, responseService } = makeSession({ initialListenMode: false });
+            sessions.push(session);
+
+            const outcome = act(responseService, { type: 'say', text: "Here's your balance." });
+
+            expect(sent).toEqual([{ type: 'text', token: " Here's your balance.", last: false }]);
+            expect(outcome).toEqual({ applied: true, terminal: false, spoken: true });
+        });
+
+        it('does not apply a say action with empty text', () => {
+            const { session, sent, responseService } = makeSession({ initialListenMode: false });
+            sessions.push(session);
+
+            const outcome = act(responseService, { type: 'say', text: '  ' });
+
+            expect(sent).toEqual([]);
+            expect(outcome).toMatchObject({ applied: false, terminal: false });
+        });
+
         it('toggles listen mode from an action', () => {
             const { session, responseService } = makeSession({ initialListenMode: false });
             sessions.push(session);

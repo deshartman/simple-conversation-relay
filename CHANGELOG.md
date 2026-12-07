@@ -1,6 +1,47 @@
 # Changelog
 
-## Unreleased
+## Release v4.16.0
+
+### OpenAI call memory, verbatim chatbot replies, and fixes
+
+Test suite: **285 -> 319**.
+
+### OpenAI Response Service
+
+- **Fix:** `OpenAIResponseService` never recorded its own replies in `inputMessages`, so within a call the model could not see what it had said. Each finished assistant turn is now recorded, as in the Anthropic service:
+  - barge-in records what the caller heard (`heard`, else what was streamed), synchronously, before any following prompt;
+  - cancel-previous records the superseded reply as streamed, before the new prompt;
+  - text spoken before a tool call is recorded ahead of the `function_call` and its output; a partial tool call is never recorded or executed;
+  - `heard` that repeats text already recorded this turn (the pre-tool filler) is recorded only from where it differs.
+- History stays client-side: no `previous_response_id`/`store`, so it works through a proxy (LiteLLM) and barge-in can trim to what was heard.
+
+### Chatbot replies spoken verbatim
+
+- New call action `{ type: 'say', text }`: the transport speaks the text as-is (`last: false`, with a leading space). New `ActionOutcome.spoken`: the services skip the follow-up generation, as for a terminal tool, and still send the final `last: true`.
+- `ask-chatbot` returns its reply as a `say` action, so the caller hears the chatbot's answer word for word. The function output tells the LLM what was said. Failures are unchanged.
+- `POST /conversation` appends a `say` text to the reply, matching a call.
+
+### Fixes
+
+- Filler and reply no longer run together ("let me check.Here's"): the first token of a follow-up request gets a leading space when needed (OpenAI and Anthropic).
+- Anthropic prompt caching across calls: the base context is the cached system block; per-call text (call details, status, handoff summary) goes in a second, uncached block.
+- `HTTP_BOT_TIMEOUT_MS` and `ANTHROPIC_MAX_TOKENS` are validated: unset uses the default, anything other than a positive integer fails at startup naming the setting.
+- `HttpBotService` 64 KB reply limit: rejects an oversized `Content-Length` up front, counts bytes rather than UTF-16 units, and cancels the read once the limit is passed instead of buffering the whole body.
+- Tests are hermetic: `tests/setup.ts` stops `ServerConfig.fromEnv()` loading a real `server/.env.dev` (14 tests depended on it).
+
+## Release v4.15.0
+
+### Response services: Anthropic, HTTP chatbot, and the chatbot tool
+
+`RESPONSE_SERVICE_TYPE` picks what answers the call: `openai` (default), `anthropic` (Claude), or `http` (a no-LLM chatbot over HTTP). With an LLM, setting `HTTP_BOT_URL` also gives it an `ask-chatbot` tool.
+
+Test suite: **170 -> 285**.
+
+### Configuration
+
+- `RESPONSE_SERVICE_TYPE`: `openai` | `anthropic` | `http`. Unset means `openai`; an unknown value fails at startup. Each service requires only its own key or URL.
+- `OPENAI_EFFORT` (`none|minimal|low|medium|high|xhigh`): reasoning effort, sent only when set. Leave it empty for non-reasoning models (e.g. `gpt-4o`), which reject it. `.env.example` now defaults to `gpt-5.6` with `low`.
+- `OPENAI_BASE_URL` (default `https://api.openai.com/v1`) and `ANTHROPIC_BASE_URL` (default `https://api.anthropic.com`): point either service at a proxy such as LiteLLM, with its virtual key in the API key variable. An OpenAI proxy must serve the Responses API.
 
 ### SIMPLE-TAC joins the response-service switch
 
@@ -16,8 +57,6 @@
 ### Anthropic Response Service
 
 `RESPONSE_SERVICE_TYPE=anthropic` runs the call on Claude (`@anthropic-ai/sdk`) instead of OpenAI. Same tools, contexts, tool outcomes, barge-in and cancel-previous behaviour as `OpenAIResponseService`.
-
-Test suite: **170 -> 224**.
 
 #### 🏗️ Architecture
 

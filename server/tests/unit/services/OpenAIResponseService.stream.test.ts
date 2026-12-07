@@ -172,6 +172,20 @@ describe('OpenAIResponseService — stream handling', () => {
             expect(createMock).toHaveBeenCalledTimes(1);
         });
 
+        it('does not generate again after a tool whose answer was already spoken', async () => {
+            createMock.mockReturnValueOnce(fakeStream(toolCallEvents('set-listen-mode')));
+            const { service, lastFlags } = makeService(registry);
+            (service as any).responseHandler.toolResult = () => ({ applied: true, terminal: false, spoken: true });
+
+            await service.generateResponse('user', 'balance?');
+
+            expect(createMock).toHaveBeenCalledTimes(1);
+            expect(lastFlags).toContain(true);
+            // The tool's output stays in history for the next prompt.
+            const outputs = (service as any).inputMessages.filter((m: any) => m.type === 'function_call_output');
+            expect(outputs).toHaveLength(1);
+        });
+
         it('DOES generate a follow-up after a non-terminal tool', async () => {
             createMock
                 .mockReturnValueOnce(fakeStream(toolCallEvents('set-listen-mode')))
@@ -263,3 +277,315 @@ describe('OpenAIResponseService — stream handling', () => {
         });
     });
 });
+
+describe('OpenAIResponseService — assistant turns in history', () => {
+    let registry: ToolRegistry;
+    /** Snapshot of each request's `input`; the service mutates one array in place. */
+    let inputs: any[][];
+
+    /** Streams `tokens`, then parks until released; `paused` resolves once parked. */
+    const gated = (tokens: string[], rest: any[] = [{ type: 'response.completed' }]) => {
+        let release!: () => void;
+        let parked!: () => void;
+        const gate = new Promise<void>(resolve => (release = resolve));
+        const paused = new Promise<void>(resolve => (parked = resolve));
+        const stream = {
+            async *[Symbol.asyncIterator]() {
+                for (const t of tokens) yield { type: 'response.output_text.delta', delta: t };
+                parked();
+                await gate;
+                yield* rest;
+            },
+        };
+        return { stream, paused, release };
+    };
+
+    const assistantTexts = (input: any[]) =>
+        input.filter(m => m.role === 'assistant').map(m => m.content);
+
+    beforeEach(() => {
+        createMock.mockReset();
+        inputs = [];
+        registry = new ToolRegistry();
+        registry.register(terminalTool as any).register(plainTool as any);
+    });
+
+    /** Serves `streams` in order, snapshotting each request's input. */
+    const setup = (...streams: any[]) => {
+        createMock.mockReset();
+        inputs = [];
+        let i = 0;
+        createMock.mockImplementation(async (req: any) => {
+            inputs.push(structuredClone(req.input));
+            return streams[i++];
+        });
+    };
+
+    it('includes the previous reply in the next request', async () => {
+        setup(fakeStream(textEvents('Hi ', 'there.')), fakeStream(textEvents('ok')));
+        const { service } = makeService(registry);
+
+        await service.generateResponse('user', 'hello');
+        await service.generateResponse('user', 'again');
+
+        expect(inputs[1]).toEqual([
+            { role: 'user', content: 'hello' },
+            { role: 'assistant', content: 'Hi there.' },
+            { role: 'user', content: 'again' },
+        ]);
+    });
+
+    it('does not record an empty reply', async () => {
+        setup(fakeStream(textEvents()), fakeStream(textEvents('ok')));
+        const { service } = makeService(registry);
+
+        await service.generateResponse('user', 'hello');
+        await service.generateResponse('user', 'again');
+
+        expect(assistantTexts(inputs[1])).toEqual([]);
+    });
+
+    describe('interrupt', () => {
+        it('records only what the caller heard', async () => {
+            const slow = gated(['Hello there, how are you today?']);
+            setup(slow.stream, fakeStream(textEvents('ok')));
+            const { service } = makeService(registry);
+
+            const first = service.generateResponse('user', 'hi');
+            await slow.paused;
+            await service.handleEvent({ type: 'interrupt', heard: 'Hello there' } as any);
+            slow.release();
+            await first;
+            await service.generateResponse('user', 'next');
+
+            expect(inputs[1]).toEqual([
+                { role: 'user', content: 'hi' },
+                { role: 'assistant', content: 'Hello there' },
+                { role: 'user', content: 'next' },
+            ]);
+        });
+
+        it('falls back to what was streamed when heard is unknown', async () => {
+            const slow = gated(['Hello ', 'there']);
+            setup(slow.stream, fakeStream(textEvents('ok')));
+            const { service } = makeService(registry);
+
+            const first = service.generateResponse('user', 'hi');
+            await slow.paused;
+            await service.handleEvent({ type: 'interrupt' } as any);
+            slow.release();
+            await first;
+            await service.generateResponse('user', 'next');
+
+            expect(assistantTexts(inputs[1])).toEqual(['Hello there']);
+        });
+
+        it('does not record the interrupted turn twice or after the stream resumes', async () => {
+            const slow = gated(['Hello'], textEvents(' more'));
+            setup(slow.stream, fakeStream(textEvents('ok')));
+            const { service } = makeService(registry);
+
+            const first = service.generateResponse('user', 'hi');
+            await slow.paused;
+            service.interrupt('Hello');
+            service.interrupt('Hello');
+            slow.release();
+            await first;
+            await service.generateResponse('user', 'next');
+
+            expect(assistantTexts(inputs[1])).toEqual(['Hello']);
+        });
+    });
+
+    describe('cancel-previous', () => {
+        it('records the superseded partial before the new prompt, and nothing more', async () => {
+            const slow = gated(['stale-first'], textEvents('stale-second'));
+            setup(slow.stream, fakeStream(textEvents('fresh')), fakeStream(textEvents('ok')));
+            const { service } = makeService(registry);
+
+            const first = service.generateResponse('user', 'first prompt');
+            await slow.paused;
+            await service.generateResponse('user', 'second prompt');
+            slow.release();
+            await first;
+            await service.generateResponse('user', 'third prompt');
+
+            expect(inputs[1]).toEqual([
+                { role: 'user', content: 'first prompt' },
+                { role: 'assistant', content: 'stale-first' },
+                { role: 'user', content: 'second prompt' },
+            ]);
+            expect(inputs[2]).toEqual([
+                { role: 'user', content: 'first prompt' },
+                { role: 'assistant', content: 'stale-first' },
+                { role: 'user', content: 'second prompt' },
+                { role: 'assistant', content: 'fresh' },
+                { role: 'user', content: 'third prompt' },
+            ]);
+        });
+    });
+
+    describe('tool calls', () => {
+        it('orders user, assistant text, function_call, output, then records the follow-up', async () => {
+            setup(
+                fakeStream([
+                    { type: 'response.output_text.delta', delta: 'One moment.' },
+                    ...toolCallEvents('set-listen-mode'),
+                ]),
+                fakeStream(textEvents("Here's the answer.")),
+                fakeStream(textEvents('ok'))
+            );
+            const { service } = makeService(registry);
+
+            await service.generateResponse('user', 'check');
+            await service.generateResponse('user', 'thanks');
+
+            expect(inputs[1].map((m: any) => m.role ?? m.type)).toEqual([
+                'user',
+                'assistant',
+                'function_call',
+                'function_call_output',
+            ]);
+            expect(inputs[1][1].content).toBe('One moment.');
+            expect(inputs[2].map((m: any) => m.role ?? m.type)).toEqual([
+                'user',
+                'assistant',
+                'function_call',
+                'function_call_output',
+                'assistant',
+                'user',
+            ]);
+            expect(inputs[2][4].content).toBe(" Here's the answer.");
+        });
+
+        it('never records or executes a partial tool call', async () => {
+            const handler = vi.fn(() => ({ success: true, message: 'ok' }));
+            registry.register(
+                defineTool<any, any>({
+                    name: 'lookup',
+                    description: 'x',
+                    parameters: { type: 'object', properties: {}, required: [] },
+                    handler,
+                }) as any
+            );
+            const slow = gated(['Checking.'], [
+                {
+                    type: 'response.output_item.added',
+                    item: { type: 'function_call', id: 'fc_1', call_id: 'call_1', name: 'lookup', arguments: '{}' },
+                },
+                { type: 'response.function_call_arguments.done' },
+                { type: 'response.completed' },
+            ]);
+            setup(slow.stream, fakeStream(textEvents('ok')));
+            const { service } = makeService(registry);
+
+            const first = service.generateResponse('user', 'go');
+            await slow.paused;
+            service.interrupt('Checking.');
+            slow.release();
+            await first;
+            await service.generateResponse('user', 'next');
+
+            expect(handler).not.toHaveBeenCalled();
+            expect(inputs[1]).toEqual([
+                { role: 'user', content: 'go' },
+                { role: 'assistant', content: 'Checking.' },
+                { role: 'user', content: 'next' },
+            ]);
+        });
+
+        it('keeps the tool and records only the unrecorded remainder of heard after an interrupt in the follow-up', async () => {
+            const followUp = gated(["Here's the ", 'answer.']);
+            setup(
+                fakeStream([
+                    { type: 'response.output_text.delta', delta: 'One moment.' },
+                    ...toolCallEvents('set-listen-mode'),
+                ]),
+                followUp.stream,
+                fakeStream(textEvents('ok'))
+            );
+            const { service } = makeService(registry);
+
+            const first = service.generateResponse('user', 'check');
+            await followUp.paused;
+            await service.handleEvent({ type: 'interrupt', heard: "One moment. Here's the" } as any);
+            followUp.release();
+            await first;
+            await service.generateResponse('user', 'next');
+
+            expect(inputs[2].map((m: any) => m.role ?? m.type)).toEqual([
+                'user',
+                'assistant',
+                'function_call',
+                'function_call_output',
+                'assistant',
+                'user',
+            ]);
+            expect(inputs[2][4].content).toBe("Here's the");
+        });
+
+        it('drops a heard that is entirely already-recorded text', async () => {
+            const followUp = gated(['More.']);
+            setup(
+                fakeStream([
+                    { type: 'response.output_text.delta', delta: 'One moment.' },
+                    ...toolCallEvents('set-listen-mode'),
+                ]),
+                followUp.stream,
+                fakeStream(textEvents('ok'))
+            );
+            const { service } = makeService(registry);
+
+            const first = service.generateResponse('user', 'check');
+            await followUp.paused;
+            service.interrupt('One moment.');
+            followUp.release();
+            await first;
+            await service.generateResponse('user', 'next');
+
+            expect(assistantTexts(inputs[2])).toEqual(['One moment.']);
+        });
+    });
+
+    describe('filler spacing', () => {
+        it('separates a follow-up from the filler that precedes it', async () => {
+            setup(
+                fakeStream([
+                    { type: 'response.output_text.delta', delta: 'Let me check.' },
+                    ...toolCallEvents('set-listen-mode'),
+                ]),
+                fakeStream(textEvents("Here's", ' it.'))
+            );
+            const { service, tokens } = makeService(registry);
+
+            await service.generateResponse('user', 'check');
+
+            expect(tokens.join('')).toBe("Let me check. Here's it.");
+        });
+
+        it('adds no space when the filler already ends in whitespace or the follow-up starts with one', async () => {
+            setup(
+                fakeStream([
+                    { type: 'response.output_text.delta', delta: 'Checking. ' },
+                    ...toolCallEvents('set-listen-mode'),
+                ]),
+                fakeStream(textEvents('Done.'))
+            );
+            const { service, tokens } = makeService(registry);
+            await service.generateResponse('user', 'a');
+            expect(tokens.join('')).toBe('Checking. Done.');
+
+            setup(
+                fakeStream([
+                    { type: 'response.output_text.delta', delta: 'Checking.' },
+                    ...toolCallEvents('set-listen-mode'),
+                ]),
+                fakeStream(textEvents(' Done.'))
+            );
+            tokens.length = 0;
+            await service.generateResponse('user', 'b');
+            expect(tokens.join('')).toBe('Checking. Done.');
+        });
+    });
+});
+
