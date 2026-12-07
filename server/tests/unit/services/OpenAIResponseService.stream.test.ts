@@ -87,6 +87,29 @@ const plainTool = defineTool<any, any>({
     handler: () => ({ success: true, message: 'ok', action: { type: 'listenMode', enabled: false } }),
 });
 
+describe('OpenAIResponseService — reasoning effort', () => {
+    beforeEach(() => createMock.mockReset());
+
+    const run = async (config: ServerConfig) => {
+        createMock.mockResolvedValue(fakeStream(textEvents('hi')));
+        const contexts = { get: async () => null, getDefault: async () => 'ctx' };
+        const service = new OpenAIResponseService(contexts, new ToolRegistry(), config);
+        service.createResponseHandler({ content: () => {}, toolResult: () => {}, error: () => {}, callSid: () => {} });
+        await service.handleEvent({ type: 'prompt', text: 'hello' });
+        return createMock.mock.calls[0][0];
+    };
+
+    it('sends reasoning.effort when configured', async () => {
+        const request = await run(ServerConfig.forTesting({ openaiEffort: 'low' }));
+        expect(request.reasoning).toEqual({ effort: 'low' });
+    });
+
+    it('omits reasoning when unset, so non-reasoning models keep working', async () => {
+        const request = await run(ServerConfig.forTesting());
+        expect(request).not.toHaveProperty('reasoning');
+    });
+});
+
 describe('OpenAIResponseService — stream handling', () => {
     let registry: ToolRegistry;
 

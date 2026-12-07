@@ -21,6 +21,19 @@ export const REQUIRED_ENV_BY_SERVICE: Record<ResponseServiceKind, string[]> = {
     http: ['HTTP_BOT_URL'],             // owned by this branch
 };
 
+/** `reasoning.effort` values accepted by the OpenAI Responses API. */
+const OPENAI_EFFORTS = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh'] as const;
+export type OpenAIEffort = (typeof OPENAI_EFFORTS)[number];
+
+/** Unset means "don't send it" (non-reasoning models reject the parameter). */
+function parseOpenAIEffort(raw: string | undefined): OpenAIEffort | undefined {
+    if (!raw) return undefined;
+    if (!(OPENAI_EFFORTS as readonly string[]).includes(raw)) {
+        throw new Error(`Unknown OPENAI_EFFORT '${raw}'. Expected one of: ${OPENAI_EFFORTS.join(', ')}`);
+    }
+    return raw as OpenAIEffort;
+}
+
 /**
  * Centralized server configuration
  * Loads and validates all environment variables at startup
@@ -41,6 +54,7 @@ export class ServerConfig {
     // OpenAI
     public readonly openaiApiKey: string;
     public readonly openaiModel: string;
+    public readonly openaiEffort?: OpenAIEffort;
 
     // HTTP bot (RESPONSE_SERVICE=http)
     public readonly httpBotUrl?: string;
@@ -89,6 +103,7 @@ export class ServerConfig {
         httpBotApiKey?: string;
         httpBotTimeoutMs: number;
         httpBotErrorMessage: string;
+        openaiEffort?: OpenAIEffort;
         twilioAccountSid: string;
         twilioAuthToken: string;
         twilioFromNumber: string;
@@ -110,6 +125,7 @@ export class ServerConfig {
         this.httpBotApiKey = data.httpBotApiKey;
         this.httpBotTimeoutMs = data.httpBotTimeoutMs;
         this.httpBotErrorMessage = data.httpBotErrorMessage;
+        this.openaiEffort = data.openaiEffort;
         this.twilioAccountSid = data.twilioAccountSid;
         this.twilioAuthToken = data.twilioAuthToken;
         this.twilioFromNumber = data.twilioFromNumber;
@@ -169,6 +185,7 @@ export class ServerConfig {
             httpBotTimeoutMs: parseInt(process.env.HTTP_BOT_TIMEOUT_MS || '8000', 10),
             httpBotErrorMessage:
                 process.env.HTTP_BOT_ERROR_MESSAGE || "Sorry, I'm having trouble right now. Please try again.",
+            openaiEffort: parseOpenAIEffort(process.env.OPENAI_EFFORT),
             twilioAccountSid: process.env.ACCOUNT_SID!,
             twilioAuthToken: process.env.AUTH_TOKEN!,
             twilioFromNumber: process.env.FROM_NUMBER!,
