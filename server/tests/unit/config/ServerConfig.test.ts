@@ -9,7 +9,7 @@
  */
 
 import { describe, it, expect, beforeEach } from 'vitest';
-import { ServerConfig } from '../../../src/config/ServerConfig.js';
+import { ServerConfig, parseResponseServiceKind, REQUIRED_ENV_BY_SERVICE } from '../../../src/config/ServerConfig.js';
 import { config as loadDotenv } from 'dotenv';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -35,6 +35,11 @@ describe('ServerConfig', () => {
         delete process.env.TWILIO_VALIDATE_WEBHOOKS;
         delete process.env.OUTBOUND_API_KEY;
         delete process.env.OUTBOUND_RATE_LIMIT_PER_MINUTE;
+        delete process.env.RESPONSE_SERVICE;
+        delete process.env.ANTHROPIC_API_KEY;
+        delete process.env.ANTHROPIC_MODEL;
+        delete process.env.ANTHROPIC_MAX_TOKENS;
+        delete process.env.ANTHROPIC_EFFORT;
     });
 
     describe('fromEnv()', () => {
@@ -326,6 +331,92 @@ describe('ServerConfig', () => {
             const config = ServerConfig.fromEnv();
 
             expect(config.nodeEnv).toBe('staging');
+        });
+    });
+
+    describe('response service selection', () => {
+        const setBase = () => {
+            process.env.SERVER_BASE_URL = 'http://test.localhost:4000';
+            process.env.ACCOUNT_SID = 'ACtest';
+            process.env.AUTH_TOKEN = 'token';
+            process.env.FROM_NUMBER = '+15555551234';
+        };
+
+        it('parseResponseServiceKind defaults to openai and accepts each kind', () => {
+            expect(parseResponseServiceKind(undefined)).toBe('openai');
+            expect(parseResponseServiceKind('')).toBe('openai');
+            expect(parseResponseServiceKind('anthropic')).toBe('anthropic');
+            expect(parseResponseServiceKind('http')).toBe('http');
+        });
+
+        it('parseResponseServiceKind rejects an unknown value and lists the valid ones', () => {
+            expect(() => parseResponseServiceKind('bogus')).toThrow(
+                "Unknown RESPONSE_SERVICE 'bogus' (valid: openai, anthropic, http)"
+            );
+        });
+
+        it('declares the required env vars per service', () => {
+            expect(REQUIRED_ENV_BY_SERVICE.openai).toEqual(['OPENAI_API_KEY']);
+            expect(REQUIRED_ENV_BY_SERVICE.anthropic).toEqual(['ANTHROPIC_API_KEY']);
+        });
+
+        it('defaults to openai, which still requires OPENAI_API_KEY', () => {
+            setBase();
+            expect(() => ServerConfig.fromEnv()).toThrow(/OPENAI_API_KEY/);
+            process.env.OPENAI_API_KEY = 'sk-test';
+            expect(ServerConfig.fromEnv().responseService).toBe('openai');
+        });
+
+        it('anthropic requires ANTHROPIC_API_KEY and not OPENAI_API_KEY', () => {
+            setBase();
+            process.env.RESPONSE_SERVICE = 'anthropic';
+            expect(() => ServerConfig.fromEnv()).toThrow(/ANTHROPIC_API_KEY/);
+
+            process.env.ANTHROPIC_API_KEY = 'sk-ant-test';
+            const config = ServerConfig.fromEnv();
+            expect(config.responseService).toBe('anthropic');
+            expect(config.anthropicApiKey).toBe('sk-ant-test');
+            expect(config.openaiApiKey).toBe('');
+        });
+
+        it('fails fast on an unknown RESPONSE_SERVICE', () => {
+            setBase();
+            process.env.RESPONSE_SERVICE = 'bogus';
+            expect(() => ServerConfig.fromEnv()).toThrow(/Unknown RESPONSE_SERVICE 'bogus'/);
+        });
+
+        it('applies the Anthropic defaults and honours overrides', () => {
+            setBase();
+            process.env.RESPONSE_SERVICE = 'anthropic';
+            process.env.ANTHROPIC_API_KEY = 'sk-ant-test';
+            let config = ServerConfig.fromEnv();
+            expect(config.anthropicModel).toBe('claude-sonnet-5-5');
+            expect(config.anthropicMaxTokens).toBe(1024);
+            expect(config.anthropicEffort).toBe('low');
+
+            process.env.ANTHROPIC_MODEL = 'claude-haiku-5-5';
+            process.env.ANTHROPIC_MAX_TOKENS = '400';
+            process.env.ANTHROPIC_EFFORT = 'medium';
+            config = ServerConfig.fromEnv();
+            expect(config.anthropicModel).toBe('claude-haiku-5-5');
+            expect(config.anthropicMaxTokens).toBe(400);
+            expect(config.anthropicEffort).toBe('medium');
+        });
+
+        it('rejects an unknown ANTHROPIC_EFFORT', () => {
+            setBase();
+            process.env.RESPONSE_SERVICE = 'anthropic';
+            process.env.ANTHROPIC_API_KEY = 'sk-ant-test';
+            process.env.ANTHROPIC_EFFORT = 'extreme';
+            expect(() => ServerConfig.fromEnv()).toThrow(/ANTHROPIC_EFFORT/);
+        });
+
+        it('forTesting() includes the response service fields', () => {
+            const config = ServerConfig.forTesting();
+            expect(config.responseService).toBe('openai');
+            expect(config.anthropicApiKey).toBe('test-anthropic-key');
+            expect(config.anthropicModel).toBe('claude-sonnet-5-5');
+            expect(config.anthropicMaxTokens).toBe(1024);
         });
     });
 

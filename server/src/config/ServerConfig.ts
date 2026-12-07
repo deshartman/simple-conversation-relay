@@ -1,6 +1,26 @@
 import { config as loadDotenv } from 'dotenv';
 import { logOut } from '../utils/logger.js';
 
+export type ResponseServiceKind = 'openai' | 'anthropic' | 'http';
+
+export function parseResponseServiceKind(raw: string | undefined): ResponseServiceKind {
+    const kind = raw || 'openai';
+    if (kind === 'openai' || kind === 'anthropic' || kind === 'http') return kind;
+    throw new Error(`Unknown RESPONSE_SERVICE '${raw}' (valid: openai, anthropic, http)`);
+}
+
+export const REQUIRED_ENV_BY_SERVICE: Record<ResponseServiceKind, string[]> = {
+    openai: ['OPENAI_API_KEY'],
+    anthropic: ['ANTHROPIC_API_KEY'],
+    http: ['HTTP_BOT_URL'],
+};
+
+function parseEffort(raw: string | undefined): 'low' | 'medium' | 'high' {
+    const effort = raw || 'low';
+    if (effort === 'low' || effort === 'medium' || effort === 'high') return effort;
+    throw new Error(`Unknown ANTHROPIC_EFFORT '${raw}' (valid: low, medium, high)`);
+}
+
 /**
  * Centralized server configuration
  * Loads and validates all environment variables at startup
@@ -15,9 +35,18 @@ export class ServerConfig {
     public readonly serverBaseUrl: string;
     public readonly nodeEnv: string;
 
+    // Response service
+    public readonly responseService: ResponseServiceKind;
+
     // OpenAI
     public readonly openaiApiKey: string;
     public readonly openaiModel: string;
+
+    // Anthropic
+    public readonly anthropicApiKey?: string;
+    public readonly anthropicModel: string;
+    public readonly anthropicMaxTokens: number;
+    public readonly anthropicEffort: 'low' | 'medium' | 'high';
 
     // Twilio
     public readonly twilioAccountSid: string;
@@ -51,8 +80,13 @@ export class ServerConfig {
         port: number;
         serverBaseUrl: string;
         nodeEnv: string;
+        responseService: ResponseServiceKind;
         openaiApiKey: string;
         openaiModel: string;
+        anthropicApiKey?: string;
+        anthropicModel: string;
+        anthropicMaxTokens: number;
+        anthropicEffort: 'low' | 'medium' | 'high';
         twilioAccountSid: string;
         twilioAuthToken: string;
         twilioFromNumber: string;
@@ -66,8 +100,13 @@ export class ServerConfig {
         this.port = data.port;
         this.serverBaseUrl = data.serverBaseUrl;
         this.nodeEnv = data.nodeEnv;
+        this.responseService = data.responseService;
         this.openaiApiKey = data.openaiApiKey;
         this.openaiModel = data.openaiModel;
+        this.anthropicApiKey = data.anthropicApiKey;
+        this.anthropicModel = data.anthropicModel;
+        this.anthropicMaxTokens = data.anthropicMaxTokens;
+        this.anthropicEffort = data.anthropicEffort;
         this.twilioAccountSid = data.twilioAccountSid;
         this.twilioAuthToken = data.twilioAuthToken;
         this.twilioFromNumber = data.twilioFromNumber;
@@ -98,13 +137,15 @@ export class ServerConfig {
         loadDotenv({ path: envFile });
         logOut('ServerConfig', `Loading configuration from ${envFile} (NODE_ENV=${nodeEnv})`);
 
+        const responseService = parseResponseServiceKind(process.env.RESPONSE_SERVICE);
+
         // Validate required variables
         const required = [
             'SERVER_BASE_URL',
-            'OPENAI_API_KEY',
             'ACCOUNT_SID',
             'AUTH_TOKEN',
-            'FROM_NUMBER'
+            'FROM_NUMBER',
+            ...REQUIRED_ENV_BY_SERVICE[responseService]
         ];
 
         const missing = required.filter(key => !process.env[key]);
@@ -117,8 +158,13 @@ export class ServerConfig {
             port: parseInt(process.env.PORT || '3000', 10),
             serverBaseUrl: process.env.SERVER_BASE_URL!,
             nodeEnv,
-            openaiApiKey: process.env.OPENAI_API_KEY!,
+            responseService,
+            openaiApiKey: process.env.OPENAI_API_KEY ?? '',
             openaiModel: process.env.OPENAI_MODEL || 'gpt-4o',
+            anthropicApiKey: process.env.ANTHROPIC_API_KEY,
+            anthropicModel: process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5',
+            anthropicMaxTokens: parseInt(process.env.ANTHROPIC_MAX_TOKENS || '1024', 10),
+            anthropicEffort: parseEffort(process.env.ANTHROPIC_EFFORT),
             twilioAccountSid: process.env.ACCOUNT_SID!,
             twilioAuthToken: process.env.AUTH_TOKEN!,
             twilioFromNumber: process.env.FROM_NUMBER!,
@@ -146,8 +192,13 @@ export class ServerConfig {
             port: 3000,
             serverBaseUrl: 'http://localhost:3000',
             nodeEnv: 'test',
+            responseService: 'openai',
             openaiApiKey: 'test-openai-key',
             openaiModel: 'gpt-4o',
+            anthropicApiKey: 'test-anthropic-key',
+            anthropicModel: 'claude-sonnet-5-5',
+            anthropicMaxTokens: 1024,
+            anthropicEffort: 'low',
             twilioAccountSid: 'test-twilio-sid',
             twilioAuthToken: 'test-twilio-token',
             twilioFromNumber: '+15555555555',
