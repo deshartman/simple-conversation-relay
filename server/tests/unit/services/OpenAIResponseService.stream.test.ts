@@ -13,12 +13,13 @@
  *      the same handler — their tokens interleaved mid-sentence on the wire.
  */
 
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { OpenAIResponseService } from '../../../src/services/OpenAIResponseService.js';
 import { ServerConfig } from '../../../src/config/ServerConfig.js';
 import { ToolRegistry } from '../../../src/tools/tool-registry.js';
 import { defineTool } from '../../../src/tools/define-tool.js';
 import { logOut } from '../../../src/utils/logger.js';
+import { getMode, setMode, type LatencyMode } from '../../../src/latency/mode.js';
 
 vi.mock('../../../src/utils/logger.js', async (orig) => ({ ...(await orig<any>()), logOut: vi.fn(), logError: vi.fn() }));
 
@@ -457,6 +458,47 @@ describe('OpenAIResponseService — assistant turns in history', () => {
                 { role: 'user', content: 'one' },
                 { role: 'assistant', content: 'reply one' },
             ]);
+        });
+    });
+
+    describe('filler note in instructions', () => {
+        const NOTE = 'A brief acknowledgment may already have been spoken';
+        const count = (text: string) => text.split(NOTE).length - 1;
+        let savedMode: LatencyMode;
+        beforeEach(() => { savedMode = getMode(); });
+        afterEach(() => setMode(savedMode));
+
+        const instructionsAfterEvents = async (mode: LatencyMode) => {
+            setMode(mode);
+            createMock.mockReset();
+            const seen: string[] = [];
+            createMock.mockImplementation(async (req: any) => {
+                seen.push(req.instructions);
+                return fakeStream(textEvents('ok'));
+            });
+            const { service } = makeService(registry);
+            await service.handleEvent({ type: 'setup', setup: { callSid: 'CA1' }, parameters: {} } as any);
+            await service.handleEvent({ type: 'status', status: { a: 1 } } as any);
+            await service.handleEvent({ type: 'status', status: { b: 2 } } as any);
+            await service.generateResponse('user', 'hi');
+            return { seen, service };
+        };
+
+        it('appears once per request with a filler mode on', async () => {
+            const { seen } = await instructionsAfterEvents('jev');
+            expect(count(seen[0])).toBe(1);
+        });
+
+        it('is absent with mode none, and never stored in the instructions', async () => {
+            const { seen, service } = await instructionsAfterEvents('jev');
+            setMode('none');
+            createMock.mockImplementation(async (req: any) => {
+                seen.push(req.instructions);
+                return fakeStream(textEvents('ok'));
+            });
+            await service.generateResponse('user', 'again');
+            expect(count(seen[1])).toBe(0);
+            expect(count((service as any).instructions)).toBe(0);
         });
     });
 

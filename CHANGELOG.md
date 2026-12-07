@@ -34,6 +34,9 @@ Removes dead air between the caller finishing and the LLM speaking. Test bed onl
 - **Pending answer started while the caller was still talking** (call {UK_NATIONAL_INSURANCE_NUMBER}). Fixed by the take-back; confirmed on CAd4bda9, where the taken-back question and the next piece became one prompt and one answer (CAdb229c showed the merge of three pieces).
 - **Take-back wait too short.** Now at least `LATENCY_TAKEBACK_WAIT_MS` (4000): the caller's words arrived ~3 s after the interrupt.
 - **Filler budget too tight.** 350 -> 400 ms: the first Jev match took 354 ms even when warm.
+- **OpenAI retract with assistant turns.** `retractUnanswered()` now aborts the active stream, so a partial answer already streamed is recorded and its prompt is not popped out from under it.
+- **HTTP bot saw the first piece twice after a retract.** The merged prompt now sends only what was added to the retracted piece.
+- **OpenAI filler note repeated.** The note was baked into the stored instructions by every setup/status/handoff event and survived a switch to mode `none`; it is now added once per request.
 
 #### ⚠️ Notes
 - The hold clip uses the ConversationAgent project's `typing.mp3`, which has no recorded licence. Confirm before anything leaves the test bed.

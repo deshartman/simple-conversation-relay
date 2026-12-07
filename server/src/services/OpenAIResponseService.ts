@@ -453,7 +453,7 @@ class OpenAIResponseService implements ResponseService {
                                         tools:
                                             tools.length > 0 ? (tools as unknown as any) : undefined,
                                         stream: true,
-                                        instructions: await this.loadInstructions(),
+                                        instructions: withFillerNote(await this.loadInstructions()),
                                         ...this.reasoning(),
                                     });
                                     await this.processStream(followUpStream, generation);
@@ -510,10 +510,10 @@ class OpenAIResponseService implements ResponseService {
         return this.effort ? { reasoning: { effort: this.effort } } : {};
     }
 
-    /** The current instructions, loading the default context on first use. */
+    /** The stored instructions (without the filler note, which is added per request), loading the default context on first use. */
     private async loadInstructions(): Promise<string> {
         if (this.instructions === null) this.instructions = await this.contexts.getDefault();
-        return withFillerNote(this.instructions);
+        return this.instructions;
     }
 
     async generateResponse(role: 'user' | 'system' = 'user', prompt: string): Promise<void> {
@@ -539,7 +539,7 @@ class OpenAIResponseService implements ResponseService {
                 input: this.inputMessages,
                 stream: true,
                 tools: tools.length > 0 ? (tools as unknown as any) : undefined,
-                instructions: await this.loadInstructions(),
+                instructions: withFillerNote(await this.loadInstructions()),
                 ...this.reasoning(),
             });
 
