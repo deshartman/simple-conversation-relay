@@ -74,7 +74,12 @@ class AnthropicResponseService implements ResponseService {
         config: ServerConfig
     ) {
         this.contexts = contexts;
-        this.client = new Anthropic({ apiKey: config.anthropicApiKey, maxRetries: 1, timeout: 30_000 });
+        this.client = new Anthropic({
+            apiKey: config.anthropicApiKey,
+            baseURL: config.anthropicBaseUrl,
+            maxRetries: 1,
+            timeout: 30_000,
+        });
         this.model = config.anthropicModel;
         this.maxTokens = config.anthropicMaxTokens;
         this.effort = config.anthropicEffort;

@@ -22,6 +22,7 @@ function parseEffort(raw: string | undefined): 'low' | 'medium' | 'high' {
 }
 
 export const DEFAULT_OPENAI_BASE_URL = 'https://api.openai.com/v1';
+export const DEFAULT_ANTHROPIC_BASE_URL = 'https://api.anthropic.com';
 
 /** `reasoning.effort` values accepted by the OpenAI Responses API. */
 const OPENAI_EFFORTS = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh'] as const;
@@ -65,6 +66,8 @@ export class ServerConfig {
     public readonly anthropicModel: string;
     public readonly anthropicMaxTokens: number;
     public readonly anthropicEffort: 'low' | 'medium' | 'high';
+    /** Anthropic-compatible endpoint; point at a proxy (e.g. LiteLLM) to use its virtual keys. */
+    public readonly anthropicBaseUrl: string;
 
     // Twilio
     public readonly twilioAccountSid: string;
@@ -105,6 +108,7 @@ export class ServerConfig {
         anthropicModel: string;
         anthropicMaxTokens: number;
         anthropicEffort: 'low' | 'medium' | 'high';
+        anthropicBaseUrl: string;
         openaiEffort?: OpenAIEffort;
         openaiBaseUrl: string;
         twilioAccountSid: string;
@@ -127,6 +131,7 @@ export class ServerConfig {
         this.anthropicModel = data.anthropicModel;
         this.anthropicMaxTokens = data.anthropicMaxTokens;
         this.anthropicEffort = data.anthropicEffort;
+        this.anthropicBaseUrl = data.anthropicBaseUrl;
         this.openaiEffort = data.openaiEffort;
         this.openaiBaseUrl = data.openaiBaseUrl;
         this.twilioAccountSid = data.twilioAccountSid;
@@ -187,6 +192,7 @@ export class ServerConfig {
             anthropicModel: process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5',
             anthropicMaxTokens: parseInt(process.env.ANTHROPIC_MAX_TOKENS || '1024', 10),
             anthropicEffort: parseEffort(process.env.ANTHROPIC_EFFORT),
+            anthropicBaseUrl: process.env.ANTHROPIC_BASE_URL || DEFAULT_ANTHROPIC_BASE_URL,
             openaiEffort: parseOpenAIEffort(process.env.OPENAI_EFFORT),
             openaiBaseUrl: process.env.OPENAI_BASE_URL || DEFAULT_OPENAI_BASE_URL,
             twilioAccountSid: process.env.ACCOUNT_SID!,
@@ -223,6 +229,7 @@ export class ServerConfig {
             anthropicModel: 'claude-sonnet-5-5',
             anthropicMaxTokens: 1024,
             anthropicEffort: 'low',
+            anthropicBaseUrl: DEFAULT_ANTHROPIC_BASE_URL,
             openaiBaseUrl: DEFAULT_OPENAI_BASE_URL,
             twilioAccountSid: 'test-twilio-sid',
             twilioAuthToken: 'test-twilio-token',

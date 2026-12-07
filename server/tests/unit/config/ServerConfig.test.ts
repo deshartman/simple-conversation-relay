@@ -40,6 +40,7 @@ describe('ServerConfig', () => {
         delete process.env.ANTHROPIC_MODEL;
         delete process.env.ANTHROPIC_MAX_TOKENS;
         delete process.env.ANTHROPIC_EFFORT;
+        delete process.env.ANTHROPIC_BASE_URL;
         delete process.env.OPENAI_EFFORT;
         delete process.env.OPENAI_BASE_URL;
     });
@@ -425,6 +426,16 @@ describe('ServerConfig', () => {
             expect(config.responseService).toBe('anthropic');
             expect(config.anthropicApiKey).toBe('sk-ant-test');
             expect(config.openaiApiKey).toBe('');
+            expect(config.anthropicBaseUrl).toBe('https://api.anthropic.com');
+        });
+
+        it('reads anthropicBaseUrl from the environment (e.g. a LiteLLM proxy)', () => {
+            setBase();
+            process.env.RESPONSE_SERVICE = 'anthropic';
+            process.env.ANTHROPIC_API_KEY = 'sk-virtual';
+            process.env.ANTHROPIC_BASE_URL = 'https://litellm.example.test';
+
+            expect(ServerConfig.fromEnv().anthropicBaseUrl).toBe('https://litellm.example.test');
         });
 
         it('fails fast on an unknown RESPONSE_SERVICE', () => {

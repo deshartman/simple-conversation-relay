@@ -14,13 +14,17 @@ import { ToolRegistry } from '../../../src/tools/tool-registry.js';
 import { defineTool } from '../../../src/tools/define-tool.js';
 import { ContextNotFoundError } from '../../../src/services/ContextStore.js';
 
-const { streamMock, MockAnthropic } = vi.hoisted(() => {
+const { streamMock, ctorMock, MockAnthropic } = vi.hoisted(() => {
+    const ctorMock = vi.fn();
     class MockAnthropic {
         static APIUserAbortError = class extends Error {};
         static APIError = class extends Error {};
         messages = { stream: (...args: any[]) => streamMock(...args) };
+        constructor(options?: unknown) {
+            ctorMock(options);
+        }
     }
-    return { streamMock: vi.fn(), MockAnthropic };
+    return { streamMock: vi.fn(), ctorMock, MockAnthropic };
 });
 
 vi.mock('@anthropic-ai/sdk', () => ({ default: MockAnthropic }));
@@ -85,6 +89,14 @@ describe('AnthropicResponseService', () => {
             expect((service as any).model).toBe('claude-haiku-5-5');
             expect((service as any).maxTokens).toBe(400);
             expect((service as any).effort).toBe('medium');
+        });
+
+        it('creates the client against the configured base URL', () => {
+            ctorMock.mockReset();
+            setup(registry, ServerConfig.forTesting({ anthropicBaseUrl: 'https://litellm.example.test' }));
+            expect(ctorMock).toHaveBeenCalledWith(
+                expect.objectContaining({ baseURL: 'https://litellm.example.test' })
+            );
         });
 
         it('loads no context until needed and retains the registry', () => {
