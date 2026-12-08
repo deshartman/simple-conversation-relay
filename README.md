@@ -198,8 +198,8 @@ The model can call these. They are written in Rust under `server/src/tools/` (`c
 | `POST /handoff` | Conversation Relay's action URL when a session ends (live-agent handoff, end of call). Signature-checked. |
 | `POST /twilioStatusCallback` | Call status callbacks. Signature-checked. |
 | `POST /outboundCall` | Starts an outbound call. Needs `Authorization: Bearer <OUTBOUND_API_KEY>`. |
-| `POST /conversation` | Text chat over the same service, contexts and tools. |
-| `POST /updateResponseService` | Swaps the context of an active call. |
+| `POST /conversation` | Text chat over the same service, contexts and tools. Needs `Authorization: Bearer <OUTBOUND_API_KEY>` when that key is set. |
+| `POST /updateResponseService` | Swaps the context of an active call. Needs `Authorization: Bearer <OUTBOUND_API_KEY>` when that key is set. |
 
 ### Outbound calls
 
@@ -236,7 +236,7 @@ curl -X POST http://localhost:3000/conversation \
   -d '{"sessionId": "550e8400-...", "message": "Tell me more"}'
 ```
 
-`message` is required; `sessionId` is optional and continues a conversation. A Twilio Function can bridge SMS to this endpoint by posting the sender's number (digits only) as `sessionId` and the SMS body as `message`, then replying with `response`. Voice sessions and chat sessions are independent.
+When `OUTBOUND_API_KEY` is set, add `-H "Authorization: Bearer $OUTBOUND_API_KEY"` to these requests. A chat session idle for 30 minutes is dropped. `message` is required; `sessionId` is optional and continues a conversation. A Twilio Function can bridge SMS to this endpoint by posting the sender's number (digits only) as `sessionId` and the SMS body as `message`, then replying with `response`. Voice sessions and chat sessions are independent.
 
 ## Tests
 

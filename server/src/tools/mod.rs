@@ -173,7 +173,9 @@ mod tests {
     }
 
     fn contexts(files: &[&str]) -> Arc<ContextStore> {
-        let dir = std::env::temp_dir().join(format!("tools-reg-{}-{}", std::process::id(), files.join("-")));
+        static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!("tools-reg-{}-{}-{}", std::process::id(), n, files.join("-")));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         for f in files {

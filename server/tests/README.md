@@ -26,7 +26,9 @@ There is no `cargo nextest` setup; plain `cargo test` is what the project uses. 
 | `harness_unit` | `tests/harness_unit.rs` (12) | The harness itself: fixtures are consistent and free of secrets, the fakes behave as scripted. |
 | `capture_llm` | `examples/capture_llm.rs` (4, run as a test target) | The helper that captures real LLM streams into `fixtures/sse/`. |
 
-Soak and fuzz tests (many concurrent calls against fakes, random frames into the reader) are being added by a separate piece of work. They run under the same `cargo test`; this file doesn't describe them yet.
+| `deviations` | `tests/deviations.rs` (9) | The v5 deviations from v4.16.4: bearer guard on `/conversation` and `/updateResponseService` when `OUTBOUND_API_KEY` is set, the 30 min `/conversation` session TTL, the 20 s LLM idle timeout, the 2 s cap on server retry delays. No recording was edited; see `tests/fixtures/recordings/DEVIATIONS.md`. |
+| `soak` | `tests/soak.rs` (1) | 100 concurrent calls against a fake HTTP bot, two rounds: every turn gets exactly one `last:true`, and after hang-up the session registry, `callReference` map and per-call tasks are back to where they started. |
+| `fuzz` | `tests/fuzz.rs` (2) | Random frames: the frame parser never panics, and a live `/conversation-relay` socket fed junk before and after `setup` stays open and still answers a valid `prompt`. For a longer run: `PROPTEST_CASES=2000 cargo test --test fuzz`. |
 
 The counts are from the Phase 8c tree and will drift. Trust `cargo test`.
 

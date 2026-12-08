@@ -1,14 +1,18 @@
 # Changelog
 
-## [Unreleased]
+## Release v5.0.0 - Rust rewrite
 
-### v5.0.0 deviations from v4.16.4 (Rust port)
-
-- `POST /updateResponseService` now requires `Authorization: Bearer <OUTBOUND_API_KEY>` when that key is set; with no key it is open as before.
-- `POST /conversation` has the same bearer guard when the key is set, and a `/conversation` session idle for 30 minutes is dropped (every use refreshes it).
-- LLM streams (OpenAI and Anthropic) fail after 20 s with no data and reach the handler `error` path; v4 could hang the turn.
-- A server-requested retry delay above 2 s is ignored on both LLM clients and the computed backoff is used (v4 honoured hours).
-- The OpenAI wait for response headers is 30 s, not the SDK's 10 minutes.
+- Rust rewrite of the server. Parity with v4.16.4: same env vars, same `server/assets/` files, same routes and wire behaviour, checked by replaying 453 recordings of the Node server. The Node server and the TypeScript tests are removed.
+- The three API crates (`conversation-relay-kit`, `responses-stream`, `claude-messages-stream`) live in-repo under `crates/` as path dependencies.
+- Graceful shutdown: SIGINT/SIGTERM stop the server cleanly (Node had no shutdown handler).
+- Logging uses `tracing` with a `call_sid` field on per-call lines (the text differs from Node's).
+- Skills (`add-tool`, `add-context`, `edit-server-config`), README and test docs rewritten for Rust.
+- Deviations from v4.16.4, covered by new tests in `server/tests/deviations.rs`; no recording was edited (the replay runner adds a fake bearer header):
+  - `POST /updateResponseService` now requires `Authorization: Bearer <OUTBOUND_API_KEY>` when that key is set; with no key it is open as before.
+  - `POST /conversation` has the same bearer guard when the key is set, and a `/conversation` session idle for 30 minutes is dropped (every use refreshes it).
+  - LLM streams (OpenAI and Anthropic) fail after 20 s with no data and reach the handler `error` path; v4 could hang the turn.
+  - A server-requested retry delay above 2 s is ignored on both LLM clients and the computed backoff is used (v4 honoured hours).
+  - The OpenAI wait for response headers is 30 s, not the SDK's 10 minutes.
 
 ## Release v4.16.4
 

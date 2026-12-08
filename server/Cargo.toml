@@ -14,9 +14,8 @@ path = "src/lib.rs"
 name = "simple-conversation-relay"
 path = "src/main.rs"
 
-# The three API crates are local path dependencies for now: there are no git tags yet (the plan's
-# `git = ..., tag = ...` form comes with the tags, before the v5.0.0 release). Only `src/adapters/`
-# imports them (tests/boundaries.rs). The two LLM crates are declared for Phases 5 and 7.
+# The three API crates live in this repo under `crates/` and are path dependencies. Only `src/adapters/`
+# imports them (tests/boundaries.rs).
 [dependencies]
 conversation-relay-kit = { path = "../crates/conversation-relay-kit", default-features = false, features = ["rest", "twiml", "signature", "relay", "rustls"] }
 responses-stream = { path = "../crates/responses-stream" }

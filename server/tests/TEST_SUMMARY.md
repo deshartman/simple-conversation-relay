@@ -1,14 +1,17 @@
 # Test Suite Summary
 
-A snapshot of `cargo test` (from `server/`) at the Phase 8c tree. Counts drift as tests are added; `tests/README.md` explains the suites and how to run them.
+A snapshot of `cargo test` (from `server/`) at the Phase 8d tree. Counts drift as tests are added; `tests/README.md` explains the suites and how to run them.
 
 ```
 unittests src/lib.rs        329 passed
 unittests src/main.rs         0
 tests/boundaries.rs           2 passed
+tests/deviations.rs           9 passed
+tests/fuzz.rs                 2 passed
 tests/harness_unit.rs        12 passed
 tests/replay.rs             450 passed, 3 ignored (453 recorded scenarios)
 tests/sessions.rs             1 passed
+tests/soak.rs                 1 passed
 tests/startup.rs             13 passed
 examples/capture_llm.rs       4 passed
 doc-tests                     0
@@ -55,7 +58,11 @@ The 3 ignored scenarios have recordings containing V8 error text that Rust can't
 - `harness_unit`: fixtures consistent and secret-free, fakes behave as scripted.
 
 ### Soak and fuzz
-Soak and fuzz tests are being added by a separate unit of work and are not part of this snapshot.
+- `tests/soak.rs` (1): 100 concurrent calls against a fake HTTP bot, two rounds. Every turn gets exactly one `last:true`; afterwards the session registry, `callReference` map and per-call tasks are back to where they started.
+- `tests/fuzz.rs` (2): the frame parser never panics on random text, and a live `/conversation-relay` socket fed random junk before and after `setup` stays open and still answers a valid `prompt`. Longer run: `PROPTEST_CASES=2000 cargo test --test fuzz`.
+
+### Deviations
+- `tests/deviations.rs` (9): the bearer guard on `/conversation` and `/updateResponseService` when `OUTBOUND_API_KEY` is set, the 30 min `/conversation` TTL, the 20 s LLM idle timeout and the 2 s retry-delay cap. No recording was edited; the replay runner adds a fake bearer header (`fixtures/recordings/DEVIATIONS.md`).
 
 ## Not covered by `cargo test`
 - Calls to the real Twilio, OpenAI or Anthropic APIs. Everything uses loopback fakes. Real behaviour is checked by a manual test call.
