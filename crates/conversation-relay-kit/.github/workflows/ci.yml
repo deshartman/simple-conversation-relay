@@ -42,6 +42,7 @@ jobs:
       - uses: actions/checkout@v4.2.2
       - uses: dtolnay/rust-toolchain@stable
       - run: cargo test --all-features
+      - run: cargo build --examples --all-features
       - run: cargo test
       - run: cargo test --no-default-features --features twiml
       - run: cargo test --no-default-features --features signature

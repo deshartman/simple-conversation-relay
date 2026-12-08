@@ -89,3 +89,15 @@ required-features = ["rest"]
 [[test]]
 name = "axum_signature"
 required-features = ["axum"]
+
+[[example]]
+name = "create_call"
+required-features = ["rest", "twiml"]
+
+[[example]]
+name = "validate_webhook"
+required-features = ["signature"]
+
+[[example]]
+name = "relay_frames"
+required-features = ["relay"]
