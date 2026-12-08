@@ -4,10 +4,12 @@
 
 ## Setup (once)
 
-    uv venv --python 3.12 <LowLatencyReaction>/.laya-venv
-    uv pip install --python <LowLatencyReaction>/.laya-venv/bin/python "laya[serve]"
+    uv venv --python 3.12 <repo-parent>/.laya-venv
+    uv pip install --python <repo-parent>/.laya-venv/bin/python "laya[serve]"
 
-The venv lives outside the repo at `LowLatencyReaction/.laya-venv` (override with `LAYA_VENV`).
+The venv lives outside the repo, in the folder above it, at `<repo-parent>/.laya-venv` (override with `LAYA_VENV`).
+The tested pins (`laya==0.5.2`, `vegaml==0.18.0`) no longer install, so a fresh install resolves newer versions.
+If you copy an existing venv instead, rewrite its absolute paths; a path with a space needs `/bin/sh` exec trampolines in `bin/`.
 Weights come from the Hugging Face cache, `~/.cache/huggingface/hub/models--convaiinnovations--laya`
 (`start.sh` runs with `HF_HUB_OFFLINE=1`, `USE_TF=0`).
 

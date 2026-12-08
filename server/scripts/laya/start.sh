@@ -3,7 +3,7 @@
 #   LAYA_CHECKPOINT=base|typed-decisions   (default base)
 #   LAYA_PORT=8000                         (use 8001 to run the second checkpoint alongside)
 #   LAYA_DEVICE=mps|cpu|cuda               (default mps; measured faster than cpu here)
-#   LAYA_VENV=<venv dir>                   (default: <LowLatencyReaction>/.laya-venv)
+#   LAYA_VENV=<venv dir>                   (default: <repo-parent>/.laya-venv)
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 venv="${LAYA_VENV:-$here/../../../../.laya-venv}"
