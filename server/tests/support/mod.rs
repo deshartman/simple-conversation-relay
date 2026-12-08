@@ -8,6 +8,7 @@ pub mod compare;
 pub mod fakes;
 pub mod node;
 pub mod runner;
+pub mod rust;
 pub mod scenario;
 pub mod signer;
 pub mod streams;

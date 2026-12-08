@@ -1877,6 +1877,7 @@ dependencies = [
  "hyper",
  "hyper-util",
  "libtest-mimic",
+ "percent-encoding",
  "rcgen",
  "regex",
  "reqwest",

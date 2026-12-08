@@ -1,7 +1,12 @@
 //! Server-owned Twilio ports: REST, signature validation, and the shapes that cross them. The logic of `TwilioService`
-//! (TwiML building, outbound calls) arrives in Phase 2; the kit is only touched in `adapters/twilio/`.
+//! (TwiML building, outbound calls) is in `connect`; the kit is only touched in `adapters/twilio/`.
 use async_trait::async_trait;
 use serde_json::Value;
+
+pub mod connect;
+pub mod status;
+
+pub use connect::{ConnectSpec, LanguageSpec, build_connect_spec, connect_conversation_relay, make_outbound_call};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct CallRequest {

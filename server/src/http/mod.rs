@@ -1,2 +1,7 @@
-//! HTTP: the request guards (Twilio signature, outbound). Routing, body parsing and the WebSocket upgrade are Phase 2.
+//! HTTP: Express-compatible routing, body parsing, guards and error pages, plus the WebSocket upgrade.
+pub mod body;
 pub mod guards;
+pub mod routes;
+pub mod ws;
+
+pub use routes::build_app;
