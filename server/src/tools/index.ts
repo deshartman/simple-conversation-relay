@@ -1,9 +1,9 @@
 /**
  * buildDefaultRegistry — called once at server startup to produce the
  * ToolRegistry that every OpenAIResponseService will share. Registers
- * all 9 tools defined under `server/src/tools/`, with Phase 1 IoC factory
+ * the tools defined under `server/src/tools/`, with Phase 1 IoC factory
  * invocation for the two tools that require dependencies (`send-sms`,
- * `change-context`).
+ * `change-context`). `change-context` and `ask-chatbot` are conditional.
  */
 
 import type { ServerConfig } from '../config/ServerConfig.js';
@@ -32,8 +32,12 @@ export function buildDefaultRegistry(
         .register(switchLanguageTool)
         .register(setListenModeTool)
         .register(setSilenceDetectionTool)
-        .register(createSendSMSTool(config))
-        .register(createChangeContextTool(contexts));
+        .register(createSendSMSTool(config));
+
+    // Offered only when there is a context besides the default to switch to.
+    if ((contexts.listKeys?.().length ?? 0) > 1) {
+        registry.register(createChangeContextTool(contexts));
+    }
 
     // Offered whenever there is a bot to ask; the prompt decides when to use it.
     if (config.httpBotUrl) registry.register(createAskChatbotTool(config));

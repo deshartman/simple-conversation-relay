@@ -55,4 +55,19 @@ describe('ContextStore', () => {
             "Default context 'missing' not found"
         );
     });
+
+    describe('listKeys', () => {
+        it('lists the .md keys, sorted, skipping bad names and other files', async () => {
+            await writeFile(join(dir, 'alpha.md'), 'A');
+            await writeFile(join(dir, 'bad name.md'), 'B');
+            await writeFile(join(dir, 'notes.txt'), 'N');
+            const store = new ContextStore({ dir });
+            expect(store.listKeys()).toEqual(['alpha', 'campaign', 'defaultContext']);
+        });
+
+        it('returns an empty list when the directory is missing', () => {
+            const store = new ContextStore({ dir: join(dir, 'missing') });
+            expect(store.listKeys()).toEqual([]);
+        });
+    });
 });
