@@ -56,6 +56,13 @@ describe('ContextStore', () => {
         );
     });
 
+    it('uses a configured default key (AssetLoader.initialContext) instead of defaultContext', async () => {
+        await writeFile(join(dir, 'sales.md'), 'Sales prompt');
+        expect(await new ContextStore({ dir, defaultKey: 'sales' }).getDefault()).toBe('Sales prompt');
+        // undefined (setting absent) keeps the built-in default
+        expect(await new ContextStore({ dir, defaultKey: undefined }).getDefault()).toBe('Default prompt');
+    });
+
     describe('listKeys', () => {
         it('lists the .md keys, sorted, skipping bad names and other files', async () => {
             await writeFile(join(dir, 'alpha.md'), 'A');

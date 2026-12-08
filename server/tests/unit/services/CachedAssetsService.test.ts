@@ -87,4 +87,35 @@ describe('CachedAssetsService', () => {
             expect((service as any).config.twilioAccountSid).toBe('AC-test');
         });
     });
+
+    describe('getInitialContextKey (AssetLoader.initialContext)', () => {
+        const withAssetLoader = (assetLoader: Record<string, unknown> | undefined) => {
+            const svc = new CachedAssetsService(ServerConfig.forTesting());
+            (svc as any).cache = {
+                serverConfig: { AssetLoader: assetLoader },
+                conversationRelayConfig: {},
+                languages: new Map(),
+            };
+            (svc as any).isInitialized = true;
+            (svc as any).assetLoader = {};
+            return svc;
+        };
+
+        it('returns the configured key, trimmed', () => {
+            expect(withAssetLoader({ assetLoaderType: 'file', initialContext: ' sales ' }).getInitialContextKey()).toBe('sales');
+        });
+
+        it('is undefined when unset, empty or not a string, so the built-in default applies', () => {
+            expect(withAssetLoader({ assetLoaderType: 'file' }).getInitialContextKey()).toBeUndefined();
+            expect(withAssetLoader({ assetLoaderType: 'file', initialContext: '' }).getInitialContextKey()).toBeUndefined();
+            expect(withAssetLoader({ assetLoaderType: 'file', initialContext: 42 }).getInitialContextKey()).toBeUndefined();
+            expect(withAssetLoader(undefined).getInitialContextKey()).toBeUndefined();
+        });
+
+        it('reads the shipped serverConfig.json as defaultContext', async () => {
+            const svc = new CachedAssetsService(ServerConfig.forTesting());
+            await svc.initialize();
+            expect(svc.getInitialContextKey()).toBe('defaultContext');
+        });
+    });
 });

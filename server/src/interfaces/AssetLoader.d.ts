@@ -23,6 +23,11 @@ export interface ServerConfig {
         /** @deprecated v4.12: tools are registered in code; this field is ignored. */
         activeManifestKey?: string;
         assetLoaderType: AssetLoaderConfig;
+        /**
+         * The context (`assets/<key>.md`) every call starts on. Default `defaultContext`.
+         * A per-call `contextKey` still overrides it.
+         */
+        initialContext?: string;
     };
     Server: {
         ListenMode: {
