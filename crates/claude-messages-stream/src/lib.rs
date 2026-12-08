@@ -1,14 +1,13 @@
-pub fn add(left: u64, right: u64) -> u64 {
-    left + right
-}
+//! Unofficial streaming client for the Anthropic Messages API.
+//!
+//! Unofficial community crate. Not affiliated with, endorsed by, or sponsored
+//! by Anthropic, PBC.
+#![forbid(unsafe_code)]
+#![warn(missing_docs)]
+#![allow(clippy::result_large_err)]
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+pub mod error;
+pub mod sse;
 
-    #[test]
-    fn it_works() {
-        let result = add(2, 2);
-        assert_eq!(result, 4);
-    }
-}
+pub use error::{ApiErrorBody, Error, TimeoutKind};
+pub use sse::{RawFrame, SseParser};
