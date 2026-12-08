@@ -1,0 +1,20 @@
+{
+  "id": "routes_connect_get",
+  "family": "routes",
+  "description": "GET on a POST-only route: Express 404",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "http",
+      "name": "connect",
+      "method": "GET",
+      "path": "/connectConversationRelay"
+    }
+  ]
+}

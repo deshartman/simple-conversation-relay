@@ -1,0 +1,44 @@
+{
+  "id": "ws_setup_without_call_sid",
+  "family": "ws",
+  "description": "no callSid: session works, nothing registered",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "ws_connect",
+      "conn": "c",
+      "path": "/conversation-relay"
+    },
+    {
+      "kind": "ws_send",
+      "conn": "c",
+      "frame": {
+        "type": "setup"
+      }
+    },
+    {
+      "kind": "ws_send",
+      "conn": "c",
+      "frame": {
+        "type": "prompt",
+        "voicePrompt": "hello",
+        "lang": "en-US",
+        "last": true
+      }
+    },
+    {
+      "kind": "ws_expect",
+      "conn": "c",
+      "until": {
+        "type": "text",
+        "last": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "id": "twiml_duplicate_language_codes",
+  "family": "twiml",
+  "description": "duplicate language codes: the later one wins in the map",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "config": "tw_duplicate_language_codes",
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "http",
+      "name": "connect",
+      "method": "POST",
+      "path": "/connectConversationRelay",
+      "body": {
+        "form": [
+          [
+            "CallSid",
+            "CA0001"
+          ]
+        ]
+      }
+    }
+  ]
+}

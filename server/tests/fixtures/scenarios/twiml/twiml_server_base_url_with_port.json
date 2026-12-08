@@ -1,0 +1,29 @@
+{
+  "id": "twiml_server_base_url_with_port",
+  "family": "twiml",
+  "description": "SERVER_BASE_URL is a bare host; a port is used as given",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "SERVER_BASE_URL": "scr.example.test:8443",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "http",
+      "name": "connect",
+      "method": "POST",
+      "path": "/connectConversationRelay",
+      "body": {
+        "form": [
+          [
+            "CallSid",
+            "CA0001"
+          ]
+        ]
+      }
+    }
+  ]
+}

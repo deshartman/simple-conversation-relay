@@ -1,0 +1,107 @@
+{
+  "id": "openai_stream_empty_turn",
+  "family": "openai",
+  "description": "no output at all: one empty last frame",
+  "service": "openai",
+  "env": {
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {
+    "openai": [
+      {
+        "status": 200,
+        "items": [
+          {
+            "event": "response.created",
+            "data": {
+              "response": {
+                "id": "resp_001",
+                "object": "response",
+                "created_at": 1700000000,
+                "status": "in_progress",
+                "model": "gpt-4o",
+                "output": []
+              },
+              "type": "response.created",
+              "sequence_number": 0
+            }
+          },
+          {
+            "event": "response.in_progress",
+            "data": {
+              "response": {
+                "id": "resp_001",
+                "object": "response",
+                "created_at": 1700000000,
+                "status": "in_progress",
+                "model": "gpt-4o",
+                "output": []
+              },
+              "type": "response.in_progress",
+              "sequence_number": 1
+            }
+          },
+          {
+            "event": "response.completed",
+            "data": {
+              "response": {
+                "id": "resp_001",
+                "object": "response",
+                "status": "completed",
+                "model": "gpt-4o",
+                "output": [],
+                "usage": {
+                  "input_tokens": 10,
+                  "output_tokens": 5,
+                  "total_tokens": 15
+                }
+              },
+              "type": "response.completed",
+              "sequence_number": 2
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "ws_connect",
+      "conn": "c",
+      "path": "/conversation-relay"
+    },
+    {
+      "kind": "ws_send",
+      "conn": "c",
+      "frame": {
+        "type": "setup",
+        "sessionId": "VXCA0001",
+        "callSid": "CA0001",
+        "from": "+61400000001",
+        "to": "+61400000002",
+        "direction": "inbound",
+        "callStatus": "RINGING",
+        "accountSid": "AC00000000000000000000000000000001"
+      }
+    },
+    {
+      "kind": "ws_send",
+      "conn": "c",
+      "frame": {
+        "type": "prompt",
+        "voicePrompt": "hi",
+        "lang": "en-US",
+        "last": true
+      }
+    },
+    {
+      "kind": "ws_expect",
+      "conn": "c",
+      "until": {
+        "type": "text",
+        "last": true
+      }
+    }
+  ]
+}

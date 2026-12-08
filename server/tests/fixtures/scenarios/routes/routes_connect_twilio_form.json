@@ -1,0 +1,48 @@
+{
+  "id": "routes_connect_twilio_form",
+  "family": "routes",
+  "description": "a typical Twilio voice webhook body",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "http",
+      "name": "connect",
+      "method": "POST",
+      "path": "/connectConversationRelay",
+      "body": {
+        "form": [
+          [
+            "CallSid",
+            "CA0001"
+          ],
+          [
+            "AccountSid",
+            "AC00000000000000000000000000000001"
+          ],
+          [
+            "From",
+            "+61400000001"
+          ],
+          [
+            "To",
+            "+61400000002"
+          ],
+          [
+            "CallStatus",
+            "ringing"
+          ],
+          [
+            "Direction",
+            "inbound"
+          ]
+        ]
+      }
+    }
+  ]
+}

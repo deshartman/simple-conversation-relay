@@ -1,0 +1,30 @@
+{
+  "id": "auth_handoff_signed_for_connect",
+  "family": "auth",
+  "description": "signature for the other route",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}"
+  },
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "http",
+      "name": "handoff",
+      "method": "POST",
+      "path": "/handoff",
+      "body": {
+        "form": [
+          [
+            "HandoffData",
+            "{\"reasonCode\":\"live-agent-handoff\"}"
+          ]
+        ]
+      },
+      "sign": {
+        "path_and_query": "/connectConversationRelay"
+      }
+    }
+  ]
+}

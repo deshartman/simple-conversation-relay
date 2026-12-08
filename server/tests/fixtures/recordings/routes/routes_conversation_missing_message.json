@@ -1,0 +1,35 @@
+{
+  "scenario": "routes_conversation_missing_message",
+  "recorded_with": "main@0f3ae67 (v4.16.4), node v22.23.4, twilio 6.0.2, openai 6.37.0, @anthropic-ai/sdk 1.17.0, express 5.2.1, express-ws 5.0.2",
+  "transcript": {
+    "id": "routes_conversation_missing_message",
+    "service": "http",
+    "startup": {
+      "started": true,
+      "port_offset": 0
+    },
+    "http": [
+      {
+        "name": "conv",
+        "status": 400,
+        "headers": {
+          "connection": "keep-alive",
+          "content-length": "47",
+          "content-type": "application/json; charset=utf-8",
+          "date": "Tue, 08 Dec 2026 06:47:03 GMT",
+          "etag": "W/\"2f-F/GubYTl9TZN0/zfbMYkGvVRJQc\"",
+          "keep-alive": "timeout=5",
+          "x-powered-by": "Express"
+        },
+        "body": "{\"success\":false,\"error\":\"Message is required\"}"
+      }
+    ],
+    "ws": {},
+    "llm": {},
+    "bot": [],
+    "twilio": {
+      "requests": [],
+      "refused_connects": []
+    }
+  }
+}

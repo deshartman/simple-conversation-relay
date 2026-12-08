@@ -1,0 +1,32 @@
+{
+  "id": "routes_conversation_bot_error",
+  "family": "routes",
+  "description": "bot 500: error path is a 500 response? or the error text",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {},
+  "bot": [
+    {
+      "status": 500,
+      "content_type": "application/json",
+      "body": "{}"
+    }
+  ],
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "http",
+      "name": "conv",
+      "method": "POST",
+      "path": "/conversation",
+      "body": {
+        "json": {
+          "message": "hi"
+        }
+      }
+    }
+  ]
+}

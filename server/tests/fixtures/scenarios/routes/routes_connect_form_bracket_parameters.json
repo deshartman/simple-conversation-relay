@@ -1,0 +1,32 @@
+{
+  "id": "routes_connect_form_bracket_parameters",
+  "family": "routes",
+  "description": "form body parameters[k]=v (extended urlencoded parser)",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "http",
+      "name": "connect",
+      "method": "POST",
+      "path": "/connectConversationRelay",
+      "body": {
+        "form": [
+          [
+            "parameters[callReference]",
+            "ref-2"
+          ],
+          [
+            "parameters[firstname]",
+            "Ada"
+          ]
+        ]
+      }
+    }
+  ]
+}

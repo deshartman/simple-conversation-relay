@@ -1,0 +1,29 @@
+{
+  "id": "twiml_language_partial",
+  "family": "twiml",
+  "description": "Language elements with missing or extra attributes and one without a code",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "config": "tw_language_partial",
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "http",
+      "name": "connect",
+      "method": "POST",
+      "path": "/connectConversationRelay",
+      "body": {
+        "form": [
+          [
+            "CallSid",
+            "CA0001"
+          ]
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,78 @@
+{
+  "ConversationRelay": {
+    "Configuration": {
+      "voice": "IKne3meq5aSn9XLyUdCD",
+      "ttsProvider": "ElevenLabs",
+      "welcomeGreeting": "Hello there! How can I assist you with Conversation Relay today?",
+      "dtmfDetection": true,
+      "ttsLanguage": "multi",
+      "languages": [
+        {
+          "code": "en-AU",
+          "ttsProvider": "ElevenLabs",
+          "voice": "IKne3meq5aSn9XLyUdCD",
+          "transcriptionProvider": "Deepgram",
+          "speechModel": "nova-3-general"
+        },
+        {
+          "code": "en-NZ",
+          "ttsProvider": "ElevenLabs",
+          "voice": "VEWZvLXUrFL3O7dUnBSW",
+          "transcriptionProvider": "Deepgram",
+          "speechModel": "nova-3-general"
+        },
+        {
+          "code": "fr-FR",
+          "ttsProvider": "ElevenLabs",
+          "voice": "IKne3meq5aSn9XLyUdCD",
+          "transcriptionProvider": "Deepgram",
+          "speechModel": "nova-3-general"
+        },
+        {
+          "code": "es-ES",
+          "ttsProvider": "ElevenLabs",
+          "voice": "IKne3meq5aSn9XLyUdCD",
+          "transcriptionProvider": "Deepgram",
+          "speechModel": "nova-3-general"
+        }
+      ],
+      "parameters": [
+        {
+          "name": "callReference",
+          "value": ""
+        }
+      ],
+      "speechModel": "nova-3-general",
+      "welcomeGreetingInterruptible": "any",
+      "transcriptionLanguage": "multi",
+      "hints": "",
+      "interruptible": "any",
+      "interruptSensitivity": "medium",
+      "transcriptionProvider": "Deepgram",
+      "partialPrompts": false,
+      "profanityFilter": false,
+      "reportInputDuringAgentSpeech": false,
+      "preemptible": false,
+      "debug": "",
+      "elevenlabsTextNormalization": "",
+      "intelligenceService": ""
+    },
+    "SilenceDetection": {
+      "enabled": true,
+      "secondsThreshold": 20,
+      "messages": [
+        "Still there?",
+        "Just checking you are still there?"
+      ]
+    }
+  },
+  "AssetLoader": {
+    "assetLoaderType": "file",
+    "initialContext": "defaultContext"
+  },
+  "Server": {
+    "ListenMode": {
+      "enabled": false
+    }
+  }
+}

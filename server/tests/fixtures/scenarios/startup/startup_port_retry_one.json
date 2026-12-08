@@ -1,0 +1,21 @@
+{
+  "id": "startup_port_retry_one",
+  "family": "startup",
+  "description": "the first port is taken: the server binds the next one",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {},
+  "twilio": {},
+  "occupy_ports": 1,
+  "steps": [
+    {
+      "kind": "http",
+      "name": "root",
+      "method": "GET",
+      "path": "/"
+    }
+  ]
+}

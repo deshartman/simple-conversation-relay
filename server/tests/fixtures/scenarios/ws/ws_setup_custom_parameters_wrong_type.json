@@ -1,0 +1,76 @@
+{
+  "id": "ws_setup_custom_parameters_wrong_type",
+  "family": "ws",
+  "description": "customParameters with a non-string value fails validation: no session",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "ws_connect",
+      "conn": "c",
+      "path": "/conversation-relay"
+    },
+    {
+      "kind": "ws_send",
+      "conn": "c",
+      "frame": {
+        "type": "setup",
+        "callSid": "CA0001",
+        "customParameters": {
+          "a": 1
+        }
+      }
+    },
+    {
+      "kind": "ws_send",
+      "conn": "c",
+      "frame": {
+        "type": "prompt",
+        "voicePrompt": "hi",
+        "lang": "en-US",
+        "last": true
+      }
+    },
+    {
+      "kind": "wait_idle",
+      "ms": 200
+    },
+    {
+      "kind": "ws_send",
+      "conn": "c",
+      "frame": {
+        "type": "setup",
+        "sessionId": "VXCA0001",
+        "callSid": "CA0001",
+        "from": "+61400000001",
+        "to": "+61400000002",
+        "direction": "inbound",
+        "callStatus": "RINGING",
+        "accountSid": "AC00000000000000000000000000000001"
+      }
+    },
+    {
+      "kind": "ws_send",
+      "conn": "c",
+      "frame": {
+        "type": "prompt",
+        "voicePrompt": "hello",
+        "lang": "en-US",
+        "last": true
+      }
+    },
+    {
+      "kind": "ws_expect",
+      "conn": "c",
+      "until": {
+        "type": "text",
+        "last": true
+      }
+    }
+  ]
+}

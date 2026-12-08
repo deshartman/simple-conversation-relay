@@ -1,0 +1,28 @@
+{
+  "id": "routes_unknown_post",
+  "family": "routes",
+  "description": "unknown POST route",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "http",
+      "name": "nope",
+      "method": "POST",
+      "path": "/nope",
+      "body": {
+        "form": [
+          [
+            "a",
+            "b"
+          ]
+        ]
+      }
+    }
+  ]
+}

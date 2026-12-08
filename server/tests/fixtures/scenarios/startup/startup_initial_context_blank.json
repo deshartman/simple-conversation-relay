@@ -1,0 +1,21 @@
+{
+  "id": "startup_initial_context_blank",
+  "family": "startup",
+  "description": "a blank initialContext falls back to defaultContext",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "config": "initial_context_blank",
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "http",
+      "name": "root",
+      "method": "GET",
+      "path": "/"
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "id": "twiml_interrupt_none",
+  "family": "twiml",
+  "description": "interruptible none",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "config": "tw_interrupt_none",
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "http",
+      "name": "connect",
+      "method": "POST",
+      "path": "/connectConversationRelay",
+      "body": {
+        "form": [
+          [
+            "CallSid",
+            "CA0001"
+          ]
+        ]
+      }
+    }
+  ]
+}

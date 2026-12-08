@@ -1,0 +1,43 @@
+{
+  "id": "anthropic_conversation_llm_error",
+  "family": "anthropic",
+  "description": "the LLM fails: 500 with the message",
+  "service": "anthropic",
+  "env": {
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {
+    "anthropic": [
+      {
+        "status": 400,
+        "headers": [
+          [
+            "retry-after-ms",
+            "10"
+          ]
+        ],
+        "body": {
+          "type": "error",
+          "error": {
+            "type": "invalid_request_error",
+            "message": "scripted failure"
+          }
+        }
+      }
+    ]
+  },
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "http",
+      "name": "conv",
+      "method": "POST",
+      "path": "/conversation",
+      "body": {
+        "json": {
+          "message": "hi"
+        }
+      }
+    }
+  ]
+}

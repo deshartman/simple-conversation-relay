@@ -1,0 +1,33 @@
+{
+  "id": "outbound_phone_not_e164",
+  "family": "outbound",
+  "description": "400 when phoneNumber is not E.164",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "http",
+      "name": "c",
+      "method": "POST",
+      "path": "/outboundCall",
+      "headers": [
+        [
+          "authorization",
+          "Bearer fake-outbound-key"
+        ]
+      ],
+      "body": {
+        "json": {
+          "properties": {
+            "phoneNumber": "0400000002"
+          }
+        }
+      }
+    }
+  ]
+}

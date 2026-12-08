@@ -1,0 +1,43 @@
+{
+  "id": "http_bot_no_setup_session_id",
+  "family": "http_bot",
+  "description": "a setup without a callSid: the bot gets a generated session id",
+  "service": "http",
+  "env": {
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "ws_connect",
+      "conn": "c",
+      "path": "/conversation-relay"
+    },
+    {
+      "kind": "ws_send",
+      "conn": "c",
+      "frame": {
+        "type": "setup"
+      }
+    },
+    {
+      "kind": "ws_send",
+      "conn": "c",
+      "frame": {
+        "type": "prompt",
+        "voicePrompt": "hi",
+        "lang": "en-US",
+        "last": true
+      }
+    },
+    {
+      "kind": "ws_expect",
+      "conn": "c",
+      "until": {
+        "type": "text",
+        "last": true
+      }
+    }
+  ]
+}

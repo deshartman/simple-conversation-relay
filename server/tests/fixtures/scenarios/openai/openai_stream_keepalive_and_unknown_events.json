@@ -1,0 +1,102 @@
+{
+  "id": "openai_stream_keepalive_and_unknown_events",
+  "family": "openai",
+  "description": "SSE comments and event types the service does not know",
+  "service": "openai",
+  "env": {
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {
+    "openai": [
+      {
+        "status": 200,
+        "items": [
+          {
+            "comment": "keep-alive"
+          },
+          {
+            "event": "response.created",
+            "data": {
+              "type": "response.created",
+              "response": {
+                "id": "r"
+              }
+            }
+          },
+          {
+            "event": "response.reasoning_summary_text.delta",
+            "data": {
+              "type": "response.reasoning_summary_text.delta",
+              "delta": "thinking"
+            }
+          },
+          {
+            "comment": "keep-alive"
+          },
+          {
+            "event": "response.output_text.delta",
+            "data": {
+              "type": "response.output_text.delta",
+              "delta": "Hi"
+            }
+          },
+          {
+            "event": "response.something.new",
+            "data": {
+              "type": "response.something.new"
+            }
+          },
+          {
+            "event": "response.completed",
+            "data": {
+              "type": "response.completed",
+              "response": {
+                "id": "r"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "ws_connect",
+      "conn": "c",
+      "path": "/conversation-relay"
+    },
+    {
+      "kind": "ws_send",
+      "conn": "c",
+      "frame": {
+        "type": "setup",
+        "sessionId": "VXCA0001",
+        "callSid": "CA0001",
+        "from": "+61400000001",
+        "to": "+61400000002",
+        "direction": "inbound",
+        "callStatus": "RINGING",
+        "accountSid": "AC00000000000000000000000000000001"
+      }
+    },
+    {
+      "kind": "ws_send",
+      "conn": "c",
+      "frame": {
+        "type": "prompt",
+        "voicePrompt": "hi",
+        "lang": "en-US",
+        "last": true
+      }
+    },
+    {
+      "kind": "ws_expect",
+      "conn": "c",
+      "until": {
+        "type": "text",
+        "last": true
+      }
+    }
+  ]
+}

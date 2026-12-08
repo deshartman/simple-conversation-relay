@@ -1,0 +1,29 @@
+{
+  "id": "routes_connect_unsupported_content_type",
+  "family": "routes",
+  "description": "text/plain body is not parsed",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "http",
+      "name": "connect",
+      "method": "POST",
+      "path": "/connectConversationRelay",
+      "headers": [
+        [
+          "content-type",
+          "text/plain"
+        ]
+      ],
+      "body": {
+        "raw": "parameters[a]=b"
+      }
+    }
+  ]
+}

@@ -1,0 +1,65 @@
+{
+  "id": "ws_update_after_close",
+  "family": "ws",
+  "description": "the session is gone after the socket closes",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "ws_connect",
+      "conn": "c",
+      "path": "/conversation-relay"
+    },
+    {
+      "kind": "ws_send",
+      "conn": "c",
+      "frame": {
+        "type": "setup",
+        "sessionId": "VXCA0001",
+        "callSid": "CA0001",
+        "from": "+61400000001",
+        "to": "+61400000002",
+        "direction": "inbound",
+        "callStatus": "RINGING",
+        "accountSid": "AC00000000000000000000000000000001"
+      }
+    },
+    {
+      "kind": "http",
+      "name": "before",
+      "method": "POST",
+      "path": "/updateResponseService",
+      "body": {
+        "json": {
+          "callSid": "CA0001",
+          "contextKey": "defaultContext"
+        }
+      }
+    },
+    {
+      "kind": "ws_close",
+      "conn": "c"
+    },
+    {
+      "kind": "wait_idle",
+      "ms": 200
+    },
+    {
+      "kind": "http",
+      "name": "after",
+      "method": "POST",
+      "path": "/updateResponseService",
+      "body": {
+        "json": {
+          "callSid": "CA0001",
+          "contextKey": "defaultContext"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "id": "outbound_key_with_extra_space",
+  "family": "outbound",
+  "description": "401 when the token has a trailing space",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "http",
+      "name": "c",
+      "method": "POST",
+      "path": "/outboundCall",
+      "headers": [
+        [
+          "authorization",
+          "Bearer fake-outbound-key "
+        ]
+      ],
+      "body": {
+        "json": {
+          "properties": {
+            "phoneNumber": "+61400000002",
+            "callReference": "ref-1",
+            "firstname": "Ada"
+          }
+        }
+      }
+    }
+  ]
+}

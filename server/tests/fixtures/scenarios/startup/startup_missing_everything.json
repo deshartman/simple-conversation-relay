@@ -1,0 +1,18 @@
+{
+  "id": "startup_missing_everything",
+  "family": "startup",
+  "description": "several missing at once are listed together",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "env_remove": [
+    "SERVER_BASE_URL",
+    "ACCOUNT_SID"
+  ],
+  "llm": {},
+  "twilio": {},
+  "expect_startup_failure": true,
+  "steps": []
+}

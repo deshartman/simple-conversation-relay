@@ -1,0 +1,83 @@
+{
+  "scenario": "ws_passthrough_extra_fields",
+  "recorded_with": "main@0f3ae67 (v4.16.4), node v22.23.4, twilio 6.0.2, openai 6.37.0, @anthropic-ai/sdk 1.17.0, express 5.2.1, express-ws 5.0.2",
+  "transcript": {
+    "id": "ws_passthrough_extra_fields",
+    "service": "http",
+    "startup": {
+      "started": true,
+      "port_offset": 0
+    },
+    "http": [],
+    "ws": {
+      "c": {
+        "upgrade": {
+          "status": 101
+        },
+        "frames_in": [
+          {
+            "frame": {
+              "type": "setup",
+              "callSid": "CA0001",
+              "futureField": {
+                "a": 1
+              }
+            },
+            "t_ms": 1
+          },
+          {
+            "frame": {
+              "type": "prompt",
+              "voicePrompt": "hello",
+              "extra": [
+                1,
+                2
+              ],
+              "last": true
+            },
+            "t_ms": 154
+          }
+        ],
+        "frames_out": [
+          {
+            "frame": {
+              "type": "text",
+              "token": "You said: hello",
+              "last": true
+            },
+            "t_ms": 162
+          }
+        ],
+        "close": null
+      }
+    },
+    "llm": {},
+    "bot": [
+      {
+        "index": 0,
+        "method": "POST",
+        "path": "/bot",
+        "query": null,
+        "headers": {
+          "accept": "application/json",
+          "accept-encoding": "gzip, deflate",
+          "accept-language": "*",
+          "connection": "keep-alive",
+          "content-length": "37",
+          "content-type": "application/json",
+          "host": "127.0.0.1:53483",
+          "sec-fetch-mode": "cors",
+          "user-agent": "node"
+        },
+        "body": {
+          "sessionId": "CA0001",
+          "text": "hello"
+        }
+      }
+    ],
+    "twilio": {
+      "requests": [],
+      "refused_connects": []
+    }
+  }
+}

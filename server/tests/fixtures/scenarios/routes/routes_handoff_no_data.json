@@ -1,0 +1,28 @@
+{
+  "id": "routes_handoff_no_data",
+  "family": "routes",
+  "description": "no HandoffData: empty TwiML",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "http",
+      "name": "handoff",
+      "method": "POST",
+      "path": "/handoff",
+      "body": {
+        "form": [
+          [
+            "CallSid",
+            "CA0001"
+          ]
+        ]
+      }
+    }
+  ]
+}

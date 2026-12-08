@@ -1,0 +1,20 @@
+{
+  "id": "routes_root_head",
+  "family": "routes",
+  "description": "HEAD / (Express answers HEAD from the GET handler)",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "http",
+      "name": "root",
+      "method": "HEAD",
+      "path": "/"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "id": "startup_invalid_openai_effort",
+  "family": "startup",
+  "description": "OPENAI_EFFORT=turbo",
+  "service": "openai",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "OPENAI_EFFORT": "turbo",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {},
+  "twilio": {},
+  "expect_startup_failure": true,
+  "steps": []
+}

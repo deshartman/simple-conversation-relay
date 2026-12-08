@@ -1,0 +1,24 @@
+: source: seeded (real capture pending user go-ahead)
+: provider: openai
+: case: litellm_text_done
+: model: gpt-4o
+: date: 2026-12-08
+: generator: tests/support/streams.rs (documented event shapes, not real traffic)
+
+event: response.created
+data: {"type":"response.created","response":{"id":"resp_004","object":"response","status":"in_progress","output":[]}}
+
+event: response.output_item.added
+data: {"type":"response.output_item.added","output_index":0,"item":{"id":"msg_l","type":"message","role":"assistant","content":[]}}
+
+event: response.output_text.delta
+data: {"type":"response.output_text.delta","item_id":"msg_l","output_index":0,"content_index":0,"delta":"Hello"}
+
+event: response.output_text.delta
+data: {"type":"response.output_text.delta","item_id":"msg_l","output_index":0,"content_index":0,"delta":" world"}
+
+event: response.completed
+data: {"type":"response.completed","response":{"id":"resp_004","object":"response","status":"completed","output":[],"usage":{"input_tokens":10,"output_tokens":5}}}
+
+data: [DONE]
+

@@ -7,6 +7,10 @@ server/.env*
 !server/.env.example
 server/dist
 
+# Rust (v5.rust)
+server/target/
+server/.cargo/config.toml
+
 mcp-server/pnpm-lock.yaml
 mcp-server/node_modules/.modules.yaml
 mcp-server/node_modules

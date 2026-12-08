@@ -1,0 +1,35 @@
+{
+  "scenario": "auth_handoff_bad_signature",
+  "recorded_with": "main@0f3ae67 (v4.16.4), node v22.23.4, twilio 6.0.2, openai 6.37.0, @anthropic-ai/sdk 1.17.0, express 5.2.1, express-ws 5.0.2",
+  "transcript": {
+    "id": "auth_handoff_bad_signature",
+    "service": "http",
+    "startup": {
+      "started": true,
+      "port_offset": 0
+    },
+    "http": [
+      {
+        "name": "handoff",
+        "status": 403,
+        "headers": {
+          "connection": "keep-alive",
+          "content-length": "33",
+          "content-type": "text/plain; charset=utf-8",
+          "date": "Tue, 08 Dec 2026 06:39:32 GMT",
+          "etag": "W/\"21-0V0HYAcldrWgqXCGWl+vKjl/riA\"",
+          "keep-alive": "timeout=5",
+          "x-powered-by": "Express"
+        },
+        "body": "Twilio Request Validation Failed."
+      }
+    ],
+    "ws": {},
+    "llm": {},
+    "bot": [],
+    "twilio": {
+      "requests": [],
+      "refused_connects": []
+    }
+  }
+}

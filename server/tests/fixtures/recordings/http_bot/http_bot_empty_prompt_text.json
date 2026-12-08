@@ -1,0 +1,90 @@
+{
+  "scenario": "http_bot_empty_prompt_text",
+  "recorded_with": "main@0f3ae67 (v4.16.4), node v22.23.4, twilio 6.0.2, openai 6.37.0, @anthropic-ai/sdk 1.17.0, express 5.2.1, express-ws 5.0.2",
+  "transcript": {
+    "id": "http_bot_empty_prompt_text",
+    "service": "http",
+    "startup": {
+      "started": true,
+      "port_offset": 0
+    },
+    "http": [],
+    "ws": {
+      "c": {
+        "upgrade": {
+          "status": 101
+        },
+        "frames_in": [
+          {
+            "frame": {
+              "type": "setup",
+              "sessionId": "VXCA0001",
+              "callSid": "CA0001",
+              "from": "+61400000001",
+              "to": "+61400000002",
+              "direction": "inbound",
+              "callStatus": "RINGING",
+              "accountSid": "AC00000000000000000000000000000001"
+            },
+            "t_ms": 1
+          },
+          {
+            "frame": {
+              "type": "prompt",
+              "voicePrompt": "",
+              "lang": "en-US",
+              "last": true
+            },
+            "t_ms": 154
+          }
+        ],
+        "frames_out": [
+          {
+            "frame": {
+              "type": "language",
+              "ttsLanguage": "en-AU"
+            },
+            "t_ms": 156
+          },
+          {
+            "frame": {
+              "type": "text",
+              "token": "You said: ",
+              "last": true
+            },
+            "t_ms": 163
+          }
+        ],
+        "close": null
+      }
+    },
+    "llm": {},
+    "bot": [
+      {
+        "index": 0,
+        "method": "POST",
+        "path": "/bot",
+        "query": null,
+        "headers": {
+          "accept": "application/json",
+          "accept-encoding": "gzip, deflate",
+          "accept-language": "*",
+          "connection": "keep-alive",
+          "content-length": "32",
+          "content-type": "application/json",
+          "host": "127.0.0.1:59478",
+          "sec-fetch-mode": "cors",
+          "user-agent": "node"
+        },
+        "body": {
+          "sessionId": "CA0001",
+          "text": ""
+        }
+      }
+    ],
+    "twilio": {
+      "requests": [],
+      "refused_connects": []
+    }
+  }
+}

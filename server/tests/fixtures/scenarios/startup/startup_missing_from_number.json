@@ -1,0 +1,17 @@
+{
+  "id": "startup_missing_from_number",
+  "family": "startup",
+  "description": "FROM_NUMBER is required",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "env_remove": [
+    "FROM_NUMBER"
+  ],
+  "llm": {},
+  "twilio": {},
+  "expect_startup_failure": true,
+  "steps": []
+}

@@ -1,0 +1,15 @@
+{
+  "id": "startup_invalid_port_too_big",
+  "family": "startup",
+  "description": "PORT=70000",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "PORT": "70000",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {},
+  "twilio": {},
+  "expect_startup_failure": true,
+  "steps": []
+}

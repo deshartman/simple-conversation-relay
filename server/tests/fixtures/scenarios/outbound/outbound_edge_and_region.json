@@ -1,0 +1,37 @@
+{
+  "id": "outbound_edge_and_region",
+  "family": "outbound",
+  "description": "TWILIO_EDGE and TWILIO_REGION both set: the host the REST call goes to",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_EDGE": "sydney",
+    "TWILIO_REGION": "au1",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "http",
+      "name": "c",
+      "method": "POST",
+      "path": "/outboundCall",
+      "headers": [
+        [
+          "authorization",
+          "Bearer fake-outbound-key"
+        ]
+      ],
+      "body": {
+        "json": {
+          "properties": {
+            "phoneNumber": "+61400000002",
+            "callReference": "ref-1",
+            "firstname": "Ada"
+          }
+        }
+      }
+    }
+  ]
+}

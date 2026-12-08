@@ -1,0 +1,20 @@
+{
+  "id": "routes_conversation_empty_body",
+  "family": "routes",
+  "description": "400 with no body",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "http",
+      "name": "conv",
+      "method": "POST",
+      "path": "/conversation"
+    }
+  ]
+}

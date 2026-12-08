@@ -1,0 +1,35 @@
+{
+  "scenario": "outbound_phone_leading_zero_country",
+  "recorded_with": "main@0f3ae67 (v4.16.4), node v22.23.4, twilio 6.0.2, openai 6.37.0, @anthropic-ai/sdk 1.17.0, express 5.2.1, express-ws 5.0.2",
+  "transcript": {
+    "id": "outbound_phone_leading_zero_country",
+    "service": "http",
+    "startup": {
+      "started": true,
+      "port_offset": 0
+    },
+    "http": [
+      {
+        "name": "c",
+        "status": 400,
+        "headers": {
+          "connection": "keep-alive",
+          "content-length": "92",
+          "content-type": "application/json; charset=utf-8",
+          "date": "Tue, 08 Dec 2026 06:46:19 GMT",
+          "etag": "W/\"5c-u6FG0ZmT2+hyo/cYCbkU4+UCkp0\"",
+          "keep-alive": "timeout=5",
+          "x-powered-by": "Express"
+        },
+        "body": "{\"success\":false,\"error\":\"phoneNumber must be E.164, e.g. +61400000000 (got '+0123456789')\"}"
+      }
+    ],
+    "ws": {},
+    "llm": {},
+    "bot": [],
+    "twilio": {
+      "requests": [],
+      "refused_connects": []
+    }
+  }
+}

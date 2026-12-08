@@ -1,0 +1,33 @@
+{
+  "id": "outbound_phone_e164_max",
+  "family": "outbound",
+  "description": "a 15-digit number is accepted",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "http",
+      "name": "c",
+      "method": "POST",
+      "path": "/outboundCall",
+      "headers": [
+        [
+          "authorization",
+          "Bearer fake-outbound-key"
+        ]
+      ],
+      "body": {
+        "json": {
+          "properties": {
+            "phoneNumber": "+123456789012345"
+          }
+        }
+      }
+    }
+  ]
+}

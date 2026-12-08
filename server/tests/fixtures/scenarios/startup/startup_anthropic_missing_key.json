@@ -1,0 +1,17 @@
+{
+  "id": "startup_anthropic_missing_key",
+  "family": "startup",
+  "description": "RESPONSE_SERVICE_TYPE=anthropic needs ANTHROPIC_API_KEY",
+  "service": "anthropic",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "env_remove": [
+    "ANTHROPIC_API_KEY"
+  ],
+  "llm": {},
+  "twilio": {},
+  "expect_startup_failure": true,
+  "steps": []
+}

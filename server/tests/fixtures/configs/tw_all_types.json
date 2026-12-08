@@ -1,0 +1,94 @@
+{
+  "ConversationRelay": {
+    "Configuration": {
+      "welcomeGreeting": "Hello there! How can I assist you with Conversation Relay today?",
+      "welcomeGreetingInterruptible": "any",
+      "transcriptionLanguage": "multi",
+      "hints": "",
+      "interruptible": "any",
+      "interruptSensitivity": "medium",
+      "dtmfDetection": true,
+      "partialPrompts": false,
+      "profanityFilter": false,
+      "reportInputDuringAgentSpeech": false,
+      "preemptible": false,
+      "debug": "",
+      "elevenlabsTextNormalization": "",
+      "intelligenceService": "",
+      "transcriptionProvider": "Deepgram",
+      "ttsLanguage": "multi",
+      "ttsProvider": "ElevenLabs",
+      "voice": "IKne3meq5aSn9XLyUdCD",
+      "speechModel": "nova-3-general",
+      "languages": [
+        {
+          "code": "en-AU",
+          "ttsProvider": "ElevenLabs",
+          "voice": "IKne3meq5aSn9XLyUdCD",
+          "transcriptionProvider": "Deepgram",
+          "speechModel": "nova-3-general"
+        },
+        {
+          "code": "en-NZ",
+          "ttsProvider": "ElevenLabs",
+          "voice": "VEWZvLXUrFL3O7dUnBSW",
+          "transcriptionProvider": "Deepgram",
+          "speechModel": "nova-3-general"
+        },
+        {
+          "code": "fr-FR",
+          "ttsProvider": "ElevenLabs",
+          "voice": "IKne3meq5aSn9XLyUdCD",
+          "transcriptionProvider": "Deepgram",
+          "speechModel": "nova-3-general"
+        },
+        {
+          "code": "es-ES",
+          "ttsProvider": "ElevenLabs",
+          "voice": "IKne3meq5aSn9XLyUdCD",
+          "transcriptionProvider": "Deepgram",
+          "speechModel": "nova-3-general"
+        }
+      ],
+      "parameters": [
+        {
+          "name": "callReference",
+          "value": ""
+        }
+      ],
+      "stringAttr": "text",
+      "boolTrue": true,
+      "boolFalse": false,
+      "intAttr": 3,
+      "zeroAttr": 0,
+      "floatAttr": 1.5,
+      "floatWhole": 1.0,
+      "negativeAttr": -2,
+      "bigAttr": 12345678901234,
+      "emptyAttr": "",
+      "nullAttr": null,
+      "emptyArrayAttr": [],
+      "arrayAttr": [
+        "a",
+        "b"
+      ]
+    },
+    "SilenceDetection": {
+      "enabled": true,
+      "secondsThreshold": 20,
+      "messages": [
+        "Still there?",
+        "Just checking you are still there?"
+      ]
+    }
+  },
+  "AssetLoader": {
+    "assetLoaderType": "file",
+    "initialContext": "defaultContext"
+  },
+  "Server": {
+    "ListenMode": {
+      "enabled": false
+    }
+  }
+}

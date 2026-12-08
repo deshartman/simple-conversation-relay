@@ -1,0 +1,138 @@
+{
+  "id": "anthropic_stream_keepalive_ping_and_unknown",
+  "family": "anthropic",
+  "description": "SSE comments, ping and unknown event types",
+  "service": "anthropic",
+  "env": {
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {
+    "anthropic": [
+      {
+        "status": 200,
+        "items": [
+          {
+            "comment": "keep-alive"
+          },
+          {
+            "event": "message_start",
+            "data": {
+              "type": "message_start",
+              "message": {
+                "id": "m",
+                "type": "message",
+                "role": "assistant",
+                "model": "x",
+                "content": [],
+                "stop_reason": null,
+                "usage": {
+                  "input_tokens": 1,
+                  "output_tokens": 1
+                }
+              }
+            }
+          },
+          {
+            "event": "something_new",
+            "data": {
+              "type": "something_new"
+            }
+          },
+          {
+            "event": "content_block_start",
+            "data": {
+              "type": "content_block_start",
+              "index": 0,
+              "content_block": {
+                "type": "text",
+                "text": ""
+              }
+            }
+          },
+          {
+            "event": "ping",
+            "data": {
+              "type": "ping"
+            }
+          },
+          {
+            "event": "content_block_delta",
+            "data": {
+              "type": "content_block_delta",
+              "index": 0,
+              "delta": {
+                "type": "text_delta",
+                "text": "Hi"
+              }
+            }
+          },
+          {
+            "event": "content_block_stop",
+            "data": {
+              "type": "content_block_stop",
+              "index": 0
+            }
+          },
+          {
+            "event": "message_delta",
+            "data": {
+              "type": "message_delta",
+              "delta": {
+                "stop_reason": "end_turn"
+              },
+              "usage": {
+                "output_tokens": 1
+              }
+            }
+          },
+          {
+            "event": "message_stop",
+            "data": {
+              "type": "message_stop"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "ws_connect",
+      "conn": "c",
+      "path": "/conversation-relay"
+    },
+    {
+      "kind": "ws_send",
+      "conn": "c",
+      "frame": {
+        "type": "setup",
+        "sessionId": "VXCA0001",
+        "callSid": "CA0001",
+        "from": "+61400000001",
+        "to": "+61400000002",
+        "direction": "inbound",
+        "callStatus": "RINGING",
+        "accountSid": "AC00000000000000000000000000000001"
+      }
+    },
+    {
+      "kind": "ws_send",
+      "conn": "c",
+      "frame": {
+        "type": "prompt",
+        "voicePrompt": "hi",
+        "lang": "en-US",
+        "last": true
+      }
+    },
+    {
+      "kind": "ws_expect",
+      "conn": "c",
+      "until": {
+        "type": "text",
+        "last": true
+      }
+    }
+  ]
+}

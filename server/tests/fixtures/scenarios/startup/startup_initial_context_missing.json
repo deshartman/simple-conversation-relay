@@ -1,0 +1,15 @@
+{
+  "id": "startup_initial_context_missing",
+  "family": "startup",
+  "description": "AssetLoader.initialContext names a file that does not exist",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "config": "initial_context_missing",
+  "llm": {},
+  "twilio": {},
+  "expect_startup_failure": true,
+  "steps": []
+}

@@ -1,0 +1,20 @@
+{
+  "id": "routes_root_get",
+  "family": "routes",
+  "description": "GET / liveness text",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "http",
+      "name": "root",
+      "method": "GET",
+      "path": "/"
+    }
+  ]
+}

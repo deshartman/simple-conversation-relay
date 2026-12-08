@@ -1,0 +1,36 @@
+{
+  "id": "auth_connect_unicode_params",
+  "family": "auth",
+  "description": "non-ASCII parameter values",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}"
+  },
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "http",
+      "name": "connect",
+      "method": "POST",
+      "path": "/connectConversationRelay",
+      "body": {
+        "form": [
+          [
+            "CallSid",
+            "CA0001"
+          ],
+          [
+            "CallerName",
+            "Zoë 😀"
+          ],
+          [
+            "Note",
+            "a+b c&d=e"
+          ]
+        ]
+      },
+      "sign": {}
+    }
+  ]
+}

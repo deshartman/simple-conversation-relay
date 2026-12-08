@@ -1,0 +1,40 @@
+{
+  "id": "auth_connect_validation_FALSE_uppercase",
+  "family": "auth",
+  "description": "only the exact string false disables validation",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "FALSE"
+  },
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "http",
+      "name": "connect",
+      "method": "POST",
+      "path": "/connectConversationRelay",
+      "body": {
+        "form": [
+          [
+            "CallSid",
+            "CA0001"
+          ],
+          [
+            "From",
+            "+61400000001"
+          ],
+          [
+            "To",
+            "+61400000002"
+          ],
+          [
+            "CallStatus",
+            "ringing"
+          ]
+        ]
+      }
+    }
+  ]
+}

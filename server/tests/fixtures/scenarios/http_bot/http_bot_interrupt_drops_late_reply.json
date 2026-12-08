@@ -1,0 +1,72 @@
+{
+  "id": "http_bot_interrupt_drops_late_reply",
+  "family": "http_bot",
+  "description": "a reply that arrives after an interrupt is not spoken",
+  "service": "http",
+  "env": {
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {},
+  "bot": [
+    {
+      "status": 200,
+      "content_type": "application/json",
+      "body": "{\"text\":\"late\"}",
+      "hold": "g1"
+    }
+  ],
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "ws_connect",
+      "conn": "c",
+      "path": "/conversation-relay"
+    },
+    {
+      "kind": "ws_send",
+      "conn": "c",
+      "frame": {
+        "type": "setup",
+        "sessionId": "VXCA0001",
+        "callSid": "CA0001",
+        "from": "+61400000001",
+        "to": "+61400000002",
+        "direction": "inbound",
+        "callStatus": "RINGING",
+        "accountSid": "AC00000000000000000000000000000001"
+      }
+    },
+    {
+      "kind": "ws_send",
+      "conn": "c",
+      "frame": {
+        "type": "prompt",
+        "voicePrompt": "slow",
+        "lang": "en-US",
+        "last": true
+      }
+    },
+    {
+      "kind": "wait_requests",
+      "target": "bot",
+      "count": 1
+    },
+    {
+      "kind": "ws_send",
+      "conn": "c",
+      "frame": {
+        "type": "interrupt",
+        "utteranceUntilInterrupt": "",
+        "durationUntilInterruptMs": 1200
+      }
+    },
+    {
+      "kind": "release_gate",
+      "name": "g1"
+    },
+    {
+      "kind": "wait_idle",
+      "ms": 400
+    }
+  ]
+}

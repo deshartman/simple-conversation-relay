@@ -1,0 +1,111 @@
+{
+  "id": "http_bot_superseded_three_prompts",
+  "family": "http_bot",
+  "description": "three prompts in quick succession",
+  "service": "http",
+  "env": {
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {},
+  "bot": [
+    {
+      "status": 200,
+      "content_type": "application/json",
+      "body": "{\"text\":\"first\"}",
+      "hold": "g1"
+    },
+    {
+      "status": 200,
+      "content_type": "application/json",
+      "body": "{\"text\":\"second\"}",
+      "hold": "g2"
+    },
+    {
+      "status": 200,
+      "content_type": "application/json",
+      "body": "{\"text\":\"third\"}"
+    }
+  ],
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "ws_connect",
+      "conn": "c",
+      "path": "/conversation-relay"
+    },
+    {
+      "kind": "ws_send",
+      "conn": "c",
+      "frame": {
+        "type": "setup",
+        "sessionId": "VXCA0001",
+        "callSid": "CA0001",
+        "from": "+61400000001",
+        "to": "+61400000002",
+        "direction": "inbound",
+        "callStatus": "RINGING",
+        "accountSid": "AC00000000000000000000000000000001"
+      }
+    },
+    {
+      "kind": "ws_send",
+      "conn": "c",
+      "frame": {
+        "type": "prompt",
+        "voicePrompt": "one",
+        "lang": "en-US",
+        "last": true
+      }
+    },
+    {
+      "kind": "wait_requests",
+      "target": "bot",
+      "count": 1
+    },
+    {
+      "kind": "ws_send",
+      "conn": "c",
+      "frame": {
+        "type": "prompt",
+        "voicePrompt": "two",
+        "lang": "en-US",
+        "last": true
+      }
+    },
+    {
+      "kind": "wait_requests",
+      "target": "bot",
+      "count": 2
+    },
+    {
+      "kind": "ws_send",
+      "conn": "c",
+      "frame": {
+        "type": "prompt",
+        "voicePrompt": "three",
+        "lang": "en-US",
+        "last": true
+      }
+    },
+    {
+      "kind": "ws_expect",
+      "conn": "c",
+      "until": {
+        "type": "text",
+        "last": true
+      }
+    },
+    {
+      "kind": "release_gate",
+      "name": "g1"
+    },
+    {
+      "kind": "release_gate",
+      "name": "g2"
+    },
+    {
+      "kind": "wait_idle",
+      "ms": 300
+    }
+  ]
+}

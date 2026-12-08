@@ -1,0 +1,28 @@
+{
+  "id": "auth_handoff_valid",
+  "family": "auth",
+  "description": "valid signature",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}"
+  },
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "http",
+      "name": "handoff",
+      "method": "POST",
+      "path": "/handoff",
+      "body": {
+        "form": [
+          [
+            "HandoffData",
+            "{\"reasonCode\":\"live-agent-handoff\"}"
+          ]
+        ]
+      },
+      "sign": {}
+    }
+  ]
+}

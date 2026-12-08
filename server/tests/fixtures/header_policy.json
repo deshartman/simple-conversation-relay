@@ -1,0 +1,62 @@
+{
+  "_note": "Reviewed once in Phase 0. Every header is recorded; every header NOT listed under `ignore` is compared (names and values), so a new or missing header is a failure unless it is added here with a reason. Auth header values are never recorded (<redacted>): only the name and its presence are compared.",
+  "response": {
+    "ignore": {
+      "date": "changes every run",
+      "etag": "Express artifact (weak ETag of the body); the Rust server need not send one",
+      "x-powered-by": "Express artifact",
+      "connection": "transport",
+      "keep-alive": "transport (Node's keep-alive timeout hint)",
+      "content-length": "transport; the body itself is compared",
+      "transfer-encoding": "transport"
+    }
+  },
+  "llm_request": {
+    "ignore": {
+      "host": "transport (differs per ephemeral port)",
+      "accept-encoding": "transport",
+      "content-length": "transport; the body is compared",
+      "connection": "transport",
+      "x-stainless-*": "accepted difference: the SDKs' telemetry headers (including X-Stainless-Retry-Count and X-Stainless-Timeout) are recorded but not reproduced",
+      "user-agent": "accepted difference: each client carries its own value",
+      "accept": "accepted difference (crate-specific Accept value)",
+      "accept-language": "undici default, not set by the server",
+      "sec-fetch-mode": "undici default, not set by the server"
+    }
+  },
+  "bot_request": {
+    "ignore": {
+      "host": "transport",
+      "accept-encoding": "transport",
+      "content-length": "transport; the body is compared",
+      "connection": "transport",
+      "user-agent": "client default (undici vs reqwest)",
+      "accept-language": "undici default",
+      "sec-fetch-mode": "undici default"
+    }
+  },
+  "twilio_request": {
+    "ignore": {
+      "host": "transport",
+      "accept-encoding": "transport",
+      "content-length": "transport; the raw body is compared",
+      "connection": "transport",
+      "user-agent": "accepted difference: twilio-node's UA carries SDK, OS and Node versions",
+      "x-twilio-client": "twilio-node telemetry",
+      "x-sdk-version": "twilio-node telemetry",
+      "x-twilio-ua": "twilio-node telemetry",
+      "accept-charset": "axios default; not set by the server"
+    }
+  },
+  "findings": {
+    "recorded_from": "main@0f3ae67, twilio 6.0.2, openai 6.37.0, @anthropic-ai/sdk 1.17.0, Node v22.23.4, 2026-12-08",
+    "anthropic_request": "authorization (Bearer; the SDK sends NO x-api-key), anthropic-version 2026-10-21, NO anthropic-beta, content-type application/json, accept application/json, user-agent Anthropic/JS 1.17.0, x-stainless-* (timeout 30, helper-method stream, retry-count), undici accept-language/sec-fetch-mode/accept-encoding",
+    "openai_request": "authorization, content-type application/json, accept application/json, user-agent OpenAI/JS 6.37.0, x-stainless-* (retry-count), NO openai-organization/openai-project (the SDK would add them from OPENAI_ORG_ID/OPENAI_PROJECT_ID if set)",
+    "bot_request": "content-type and accept application/json, user-agent node, the configured auth header (default authorization)",
+    "twilio_request": "Basic authorization, content-type application/x-www-form-urlencoded, accept application/json, accept-charset utf-8, user-agent twilio-node/6.0.2",
+    "base_url": "OpenAI: base as given + /responses (v1 and v1/ both give /v1/responses). Anthropic: base + /v1/messages always (v1 gives /v1/v1/messages).",
+    "repeated_keys": "calls.create sends StatusCallbackEvent as four repeated keys, never comma-joined; space is %20",
+    "edge_region": "twilio-node reads TWILIO_EDGE and TWILIO_REGION from process.env itself, each independently; send-sms and TwilioService both pick them up",
+    "client_construction": "OpenAI: new OpenAI({baseURL}) with SDK defaults (maxRetries 2, timeout 10 min); Anthropic: maxRetries 1, timeout 30000"
+  }
+}

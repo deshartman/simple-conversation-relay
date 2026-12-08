@@ -1,0 +1,20 @@
+{
+  "id": "routes_status_callback_get",
+  "family": "routes",
+  "description": "GET on the status route",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "http",
+      "name": "status",
+      "method": "GET",
+      "path": "/twilioStatusCallback"
+    }
+  ]
+}

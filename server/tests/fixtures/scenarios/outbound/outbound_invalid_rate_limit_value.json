@@ -1,0 +1,15 @@
+{
+  "id": "outbound_invalid_rate_limit_value",
+  "family": "outbound",
+  "description": "OUTBOUND_RATE_LIMIT_PER_MINUTE=0 fails startup",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "OUTBOUND_RATE_LIMIT_PER_MINUTE": "0",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {},
+  "twilio": {},
+  "expect_startup_failure": true,
+  "steps": []
+}

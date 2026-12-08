@@ -1,0 +1,88 @@
+{
+  "id": "ws_two_sockets_independent",
+  "family": "ws",
+  "description": "two sockets, two sessions",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "ws_connect",
+      "conn": "a",
+      "path": "/conversation-relay"
+    },
+    {
+      "kind": "ws_connect",
+      "conn": "b",
+      "path": "/conversation-relay"
+    },
+    {
+      "kind": "ws_send",
+      "conn": "a",
+      "frame": {
+        "type": "setup",
+        "sessionId": "VXCA000A",
+        "callSid": "CA000A",
+        "from": "+61400000001",
+        "to": "+61400000002",
+        "direction": "inbound",
+        "callStatus": "RINGING",
+        "accountSid": "AC00000000000000000000000000000001"
+      }
+    },
+    {
+      "kind": "ws_send",
+      "conn": "b",
+      "frame": {
+        "type": "setup",
+        "sessionId": "VXCA000B",
+        "callSid": "CA000B",
+        "from": "+61400000001",
+        "to": "+61400000002",
+        "direction": "inbound",
+        "callStatus": "RINGING",
+        "accountSid": "AC00000000000000000000000000000001"
+      }
+    },
+    {
+      "kind": "ws_send",
+      "conn": "a",
+      "frame": {
+        "type": "prompt",
+        "voicePrompt": "from a",
+        "lang": "en-US",
+        "last": true
+      }
+    },
+    {
+      "kind": "ws_expect",
+      "conn": "a",
+      "until": {
+        "type": "text",
+        "last": true
+      }
+    },
+    {
+      "kind": "ws_send",
+      "conn": "b",
+      "frame": {
+        "type": "prompt",
+        "voicePrompt": "from b",
+        "lang": "en-US",
+        "last": true
+      }
+    },
+    {
+      "kind": "ws_expect",
+      "conn": "b",
+      "until": {
+        "type": "text",
+        "last": true
+      }
+    }
+  ]
+}

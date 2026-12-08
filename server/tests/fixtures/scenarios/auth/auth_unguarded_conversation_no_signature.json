@@ -1,0 +1,24 @@
+{
+  "id": "auth_unguarded_conversation_no_signature",
+  "family": "auth",
+  "description": "/conversation has no signature guard",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}"
+  },
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "http",
+      "name": "conv",
+      "method": "POST",
+      "path": "/conversation",
+      "body": {
+        "json": {
+          "message": "hi"
+        }
+      }
+    }
+  ]
+}

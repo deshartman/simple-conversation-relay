@@ -1,0 +1,28 @@
+{
+  "id": "routes_conversation_form_body",
+  "family": "routes",
+  "description": "form-encoded body works too",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "http",
+      "name": "conv",
+      "method": "POST",
+      "path": "/conversation",
+      "body": {
+        "form": [
+          [
+            "message",
+            "from a form"
+          ]
+        ]
+      }
+    }
+  ]
+}

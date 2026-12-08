@@ -1,0 +1,17 @@
+{
+  "id": "startup_missing_account_sid",
+  "family": "startup",
+  "description": "ACCOUNT_SID is required",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "env_remove": [
+    "ACCOUNT_SID"
+  ],
+  "llm": {},
+  "twilio": {},
+  "expect_startup_failure": true,
+  "steps": []
+}

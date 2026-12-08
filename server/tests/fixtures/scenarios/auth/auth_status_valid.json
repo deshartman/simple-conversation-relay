@@ -1,0 +1,36 @@
+{
+  "id": "auth_status_valid",
+  "family": "auth",
+  "description": "valid signature",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}"
+  },
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "http",
+      "name": "status",
+      "method": "POST",
+      "path": "/twilioStatusCallback",
+      "body": {
+        "form": [
+          [
+            "CallSid",
+            "CA9999"
+          ],
+          [
+            "CallStatus",
+            "completed"
+          ],
+          [
+            "Duration",
+            "12"
+          ]
+        ]
+      },
+      "sign": {}
+    }
+  ]
+}

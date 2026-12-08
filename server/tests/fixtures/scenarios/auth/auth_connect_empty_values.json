@@ -1,0 +1,36 @@
+{
+  "id": "auth_connect_empty_values",
+  "family": "auth",
+  "description": "empty parameter values are signed",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}"
+  },
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "http",
+      "name": "connect",
+      "method": "POST",
+      "path": "/connectConversationRelay",
+      "body": {
+        "form": [
+          [
+            "CallSid",
+            "CA0001"
+          ],
+          [
+            "Empty",
+            ""
+          ],
+          [
+            "Other",
+            "x"
+          ]
+        ]
+      },
+      "sign": {}
+    }
+  ]
+}

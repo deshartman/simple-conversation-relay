@@ -1,0 +1,44 @@
+{
+  "id": "outbound_twilio_server_error",
+  "family": "outbound",
+  "description": "Twilio answers 500: never retried",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {},
+  "twilio": {
+    "calls": {
+      "status": 500,
+      "body": {
+        "code": 20500,
+        "message": "Internal Server Error",
+        "status": 500
+      }
+    }
+  },
+  "steps": [
+    {
+      "kind": "http",
+      "name": "c",
+      "method": "POST",
+      "path": "/outboundCall",
+      "headers": [
+        [
+          "authorization",
+          "Bearer fake-outbound-key"
+        ]
+      ],
+      "body": {
+        "json": {
+          "properties": {
+            "phoneNumber": "+61400000002",
+            "callReference": "ref-1",
+            "firstname": "Ada"
+          }
+        }
+      }
+    }
+  ]
+}

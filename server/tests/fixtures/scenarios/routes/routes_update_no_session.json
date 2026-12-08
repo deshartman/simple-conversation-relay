@@ -1,0 +1,26 @@
+{
+  "id": "routes_update_no_session",
+  "family": "routes",
+  "description": "404 when the call is not connected",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "http",
+      "name": "upd",
+      "method": "POST",
+      "path": "/updateResponseService",
+      "body": {
+        "json": {
+          "callSid": "CA404",
+          "contextKey": "defaultContext"
+        }
+      }
+    }
+  ]
+}

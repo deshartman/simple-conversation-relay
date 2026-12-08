@@ -1,0 +1,15 @@
+{
+  "id": "startup_invalid_port_text",
+  "family": "startup",
+  "description": "PORT=abc",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "PORT": "abc",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {},
+  "twilio": {},
+  "expect_startup_failure": true,
+  "steps": []
+}

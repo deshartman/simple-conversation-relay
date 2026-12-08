@@ -1,0 +1,15 @@
+{
+  "id": "startup_invalid_bot_timeout",
+  "family": "startup",
+  "description": "HTTP_BOT_TIMEOUT_MS=soon",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_TIMEOUT_MS": "soon",
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {},
+  "twilio": {},
+  "expect_startup_failure": true,
+  "steps": []
+}

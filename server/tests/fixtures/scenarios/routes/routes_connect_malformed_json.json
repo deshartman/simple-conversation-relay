@@ -1,0 +1,29 @@
+{
+  "id": "routes_connect_malformed_json",
+  "family": "routes",
+  "description": "Content-Type JSON with a broken body: Express error handler",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "http",
+      "name": "connect",
+      "method": "POST",
+      "path": "/connectConversationRelay",
+      "headers": [
+        [
+          "content-type",
+          "application/json"
+        ]
+      ],
+      "body": {
+        "raw": "{bad"
+      }
+    }
+  ]
+}

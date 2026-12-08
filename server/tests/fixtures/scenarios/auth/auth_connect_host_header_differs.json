@@ -1,0 +1,46 @@
+{
+  "id": "auth_connect_host_header_differs",
+  "family": "auth",
+  "description": "Host header differs but the pinned host is signed: accepted",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}"
+  },
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "http",
+      "name": "connect",
+      "method": "POST",
+      "path": "/connectConversationRelay",
+      "headers": [
+        [
+          "host",
+          "evil.example.test"
+        ]
+      ],
+      "body": {
+        "form": [
+          [
+            "CallSid",
+            "CA0001"
+          ],
+          [
+            "From",
+            "+61400000001"
+          ],
+          [
+            "To",
+            "+61400000002"
+          ],
+          [
+            "CallStatus",
+            "ringing"
+          ]
+        ]
+      },
+      "sign": {}
+    }
+  ]
+}

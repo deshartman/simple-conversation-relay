@@ -1,0 +1,87 @@
+{
+  "id": "outbound_rate_limit_consumed_by_twilio_error",
+  "family": "outbound",
+  "description": "a call Twilio rejects still counts",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "OUTBOUND_RATE_LIMIT_PER_MINUTE": "2",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {},
+  "twilio": {
+    "calls": {
+      "status": 400,
+      "body": {
+        "code": 21211,
+        "message": "bad number",
+        "status": 400
+      }
+    }
+  },
+  "steps": [
+    {
+      "kind": "http",
+      "name": "a",
+      "method": "POST",
+      "path": "/outboundCall",
+      "headers": [
+        [
+          "authorization",
+          "Bearer fake-outbound-key"
+        ]
+      ],
+      "body": {
+        "json": {
+          "properties": {
+            "phoneNumber": "+61400000002",
+            "callReference": "ref-1",
+            "firstname": "Ada"
+          }
+        }
+      }
+    },
+    {
+      "kind": "http",
+      "name": "b",
+      "method": "POST",
+      "path": "/outboundCall",
+      "headers": [
+        [
+          "authorization",
+          "Bearer fake-outbound-key"
+        ]
+      ],
+      "body": {
+        "json": {
+          "properties": {
+            "phoneNumber": "+61400000002",
+            "callReference": "ref-1",
+            "firstname": "Ada"
+          }
+        }
+      }
+    },
+    {
+      "kind": "http",
+      "name": "c",
+      "method": "POST",
+      "path": "/outboundCall",
+      "headers": [
+        [
+          "authorization",
+          "Bearer fake-outbound-key"
+        ]
+      ],
+      "body": {
+        "json": {
+          "properties": {
+            "phoneNumber": "+61400000002",
+            "callReference": "ref-1",
+            "firstname": "Ada"
+          }
+        }
+      }
+    }
+  ]
+}

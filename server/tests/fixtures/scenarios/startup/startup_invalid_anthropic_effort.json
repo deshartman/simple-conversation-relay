@@ -1,0 +1,15 @@
+{
+  "id": "startup_invalid_anthropic_effort",
+  "family": "startup",
+  "description": "ANTHROPIC_EFFORT=extreme",
+  "service": "anthropic",
+  "env": {
+    "ANTHROPIC_EFFORT": "extreme",
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {},
+  "twilio": {},
+  "expect_startup_failure": true,
+  "steps": []
+}

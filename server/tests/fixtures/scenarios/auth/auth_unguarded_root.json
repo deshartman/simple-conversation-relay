@@ -1,0 +1,19 @@
+{
+  "id": "auth_unguarded_root",
+  "family": "auth",
+  "description": "GET / has no signature guard",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}"
+  },
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "http",
+      "name": "root",
+      "method": "GET",
+      "path": "/"
+    }
+  ]
+}

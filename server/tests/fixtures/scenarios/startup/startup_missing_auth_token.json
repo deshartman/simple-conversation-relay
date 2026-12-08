@@ -1,0 +1,17 @@
+{
+  "id": "startup_missing_auth_token",
+  "family": "startup",
+  "description": "AUTH_TOKEN is required",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "env_remove": [
+    "AUTH_TOKEN"
+  ],
+  "llm": {},
+  "twilio": {},
+  "expect_startup_failure": true,
+  "steps": []
+}

@@ -1,0 +1,54 @@
+{
+  "id": "auth_ws_params_signed",
+  "family": "auth",
+  "description": "the upgrade is signed over the URL only: signing parameters breaks it",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}"
+  },
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "ws_connect",
+      "conn": "c",
+      "path": "/conversation-relay",
+      "headers": [
+        [
+          "x-forwarded-proto",
+          "https"
+        ],
+        [
+          "x-forwarded-host",
+          "scr.example.test"
+        ]
+      ],
+      "sign": {
+        "params": [
+          [
+            "CallSid",
+            "CA0001"
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "ws_send",
+      "conn": "c",
+      "frame": {
+        "type": "setup",
+        "sessionId": "VXCA0001",
+        "callSid": "CA0001",
+        "from": "+61400000001",
+        "to": "+61400000002",
+        "direction": "inbound",
+        "callStatus": "RINGING",
+        "accountSid": "AC00000000000000000000000000000001"
+      }
+    },
+    {
+      "kind": "wait_idle",
+      "ms": 300
+    }
+  ]
+}

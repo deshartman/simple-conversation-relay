@@ -1,0 +1,28 @@
+{
+  "id": "routes_handoff_live_agent",
+  "family": "routes",
+  "description": "reasonCode live-agent-handoff plays hold music",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "http",
+      "name": "handoff",
+      "method": "POST",
+      "path": "/handoff",
+      "body": {
+        "form": [
+          [
+            "HandoffData",
+            "{\"reasonCode\":\"live-agent-handoff\",\"reason\":\"asked for a person\"}"
+          ]
+        ]
+      }
+    }
+  ]
+}

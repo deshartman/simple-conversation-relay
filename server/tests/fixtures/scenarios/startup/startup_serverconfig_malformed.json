@@ -1,0 +1,17 @@
+{
+  "id": "startup_serverconfig_malformed",
+  "family": "startup",
+  "description": "serverConfig.json is not JSON",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "assets": {
+    "serverConfig.json": "{ not json"
+  },
+  "llm": {},
+  "twilio": {},
+  "expect_startup_failure": true,
+  "steps": []
+}

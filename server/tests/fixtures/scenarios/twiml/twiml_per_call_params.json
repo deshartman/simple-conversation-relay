@@ -1,0 +1,29 @@
+{
+  "id": "twiml_per_call_params",
+  "family": "twiml",
+  "description": "per-call parameters appended after config parameters",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "config": "tw_params_cfg",
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "http",
+      "name": "connect",
+      "method": "POST",
+      "path": "/connectConversationRelay",
+      "body": {
+        "json": {
+          "parameters": {
+            "newOne": "n",
+            "another": "a"
+          }
+        }
+      }
+    }
+  ]
+}

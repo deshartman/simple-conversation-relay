@@ -1,0 +1,17 @@
+{
+  "id": "startup_missing_server_base_url",
+  "family": "startup",
+  "description": "SERVER_BASE_URL is required",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "env_remove": [
+    "SERVER_BASE_URL"
+  ],
+  "llm": {},
+  "twilio": {},
+  "expect_startup_failure": true,
+  "steps": []
+}

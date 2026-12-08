@@ -1,0 +1,35 @@
+{
+  "scenario": "routes_connect_query_string",
+  "recorded_with": "main@0f3ae67 (v4.16.4), node v22.23.4, twilio 6.0.2, openai 6.37.0, @anthropic-ai/sdk 1.17.0, express 5.2.1, express-ws 5.0.2",
+  "transcript": {
+    "id": "routes_connect_query_string",
+    "service": "http",
+    "startup": {
+      "started": true,
+      "port_offset": 0
+    },
+    "http": [
+      {
+        "name": "connect",
+        "status": 200,
+        "headers": {
+          "connection": "keep-alive",
+          "content-length": "1336",
+          "content-type": "text/html; charset=utf-8",
+          "date": "Tue, 08 Dec 2026 06:46:51 GMT",
+          "etag": "W/\"538-5+chqJ9wnT2Z21LIQZefUa8fIn4\"",
+          "keep-alive": "timeout=5",
+          "x-powered-by": "Express"
+        },
+        "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Response><Connect action=\"https://scr.example.test/handoff\"><ConversationRelay url=\"wss://scr.example.test/conversation-relay\" welcomeGreeting=\"Hello there! How can I assist you with Conversation Relay today?\" welcomeGreetingInterruptible=\"any\" transcriptionLanguage=\"multi\" interruptible=\"any\" interruptSensitivity=\"medium\" dtmfDetection=\"true\" partialPrompts=\"false\" profanityFilter=\"false\" reportInputDuringAgentSpeech=\"false\" preemptible=\"false\" transcriptionProvider=\"Deepgram\" ttsLanguage=\"multi\" ttsProvider=\"ElevenLabs\" voice=\"IKne3meq5aSn9XLyUdCD\" speechModel=\"nova-3-general\"><Language code=\"en-AU\" ttsProvider=\"ElevenLabs\" voice=\"IKne3meq5aSn9XLyUdCD\" transcriptionProvider=\"Deepgram\" speechModel=\"nova-3-general\"/><Language code=\"en-NZ\" ttsProvider=\"ElevenLabs\" voice=\"VEWZvLXUrFL3O7dUnBSW\" transcriptionProvider=\"Deepgram\" speechModel=\"nova-3-general\"/><Language code=\"fr-FR\" ttsProvider=\"ElevenLabs\" voice=\"IKne3meq5aSn9XLyUdCD\" transcriptionProvider=\"Deepgram\" speechModel=\"nova-3-general\"/><Language code=\"es-ES\" ttsProvider=\"ElevenLabs\" voice=\"IKne3meq5aSn9XLyUdCD\" transcriptionProvider=\"Deepgram\" speechModel=\"nova-3-general\"/><Parameter name=\"crLanguages\" value=\"en-AU,en-NZ,fr-FR,es-ES\"/><Parameter name=\"crTtsLanguage\" value=\"multi\"/></ConversationRelay></Connect></Response>"
+      }
+    ],
+    "ws": {},
+    "llm": {},
+    "bot": [],
+    "twilio": {
+      "requests": [],
+      "refused_connects": []
+    }
+  }
+}

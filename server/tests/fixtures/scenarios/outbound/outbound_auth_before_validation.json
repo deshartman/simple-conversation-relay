@@ -1,0 +1,27 @@
+{
+  "id": "outbound_auth_before_validation",
+  "family": "outbound",
+  "description": "no key and a bad number: 401, not 400",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "http",
+      "name": "c",
+      "method": "POST",
+      "path": "/outboundCall",
+      "body": {
+        "json": {
+          "properties": {
+            "phoneNumber": "bad"
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "id": "auth_connect_validation_off_bad_signature",
+  "family": "auth",
+  "description": "TWILIO_VALIDATE_WEBHOOKS=false: bad signature accepted",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "http",
+      "name": "connect",
+      "method": "POST",
+      "path": "/connectConversationRelay",
+      "body": {
+        "form": [
+          [
+            "CallSid",
+            "CA0001"
+          ],
+          [
+            "From",
+            "+61400000001"
+          ],
+          [
+            "To",
+            "+61400000002"
+          ],
+          [
+            "CallStatus",
+            "ringing"
+          ]
+        ]
+      },
+      "sign": {
+        "corrupt": true
+      }
+    }
+  ]
+}

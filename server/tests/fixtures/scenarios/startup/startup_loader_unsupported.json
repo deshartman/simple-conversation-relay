@@ -1,0 +1,15 @@
+{
+  "id": "startup_loader_unsupported",
+  "family": "startup",
+  "description": "assetLoaderType other than file",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "config": "loader_unsupported",
+  "llm": {},
+  "twilio": {},
+  "expect_startup_failure": true,
+  "steps": []
+}

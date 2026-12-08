@@ -1,0 +1,28 @@
+{
+  "id": "routes_connect_json_parameters",
+  "family": "routes",
+  "description": "JSON body with a parameters object",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "http",
+      "name": "connect",
+      "method": "POST",
+      "path": "/connectConversationRelay",
+      "body": {
+        "json": {
+          "parameters": {
+            "callReference": "ref-1",
+            "contextKey": "defaultContext"
+          }
+        }
+      }
+    }
+  ]
+}

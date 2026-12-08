@@ -1,0 +1,21 @@
+{
+  "scenario": "outbound_invalid_rate_limit_value",
+  "recorded_with": "main@0f3ae67 (v4.16.4), node v22.23.4, twilio 6.0.2, openai 6.37.0, @anthropic-ai/sdk 1.17.0, express 5.2.1, express-ws 5.0.2",
+  "transcript": {
+    "id": "outbound_invalid_rate_limit_value",
+    "service": "http",
+    "startup": {
+      "started": false,
+      "exit_code": 1,
+      "fatal": "Fatal error during startup: Invalid OUTBOUND_RATE_LIMIT_PER_MINUTE '0'. Expected a positive integer"
+    },
+    "http": [],
+    "ws": {},
+    "llm": {},
+    "bot": [],
+    "twilio": {
+      "requests": [],
+      "refused_connects": []
+    }
+  }
+}

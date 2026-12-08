@@ -1,0 +1,24 @@
+{
+  "id": "startup_initial_context_other",
+  "family": "startup",
+  "description": "initialContext points at another file",
+  "service": "openai",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "config": "initial_context_other",
+  "assets": {
+    "salesContext.md": "SALES CONTEXT"
+  },
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "http",
+      "name": "root",
+      "method": "GET",
+      "path": "/"
+    }
+  ]
+}

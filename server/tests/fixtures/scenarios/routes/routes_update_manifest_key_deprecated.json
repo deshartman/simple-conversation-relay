@@ -1,0 +1,27 @@
+{
+  "id": "routes_update_manifest_key_deprecated",
+  "family": "routes",
+  "description": "manifestKey is accepted and ignored",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "http",
+      "name": "upd",
+      "method": "POST",
+      "path": "/updateResponseService",
+      "body": {
+        "json": {
+          "callSid": "CA404",
+          "contextKey": "x",
+          "manifestKey": "old"
+        }
+      }
+    }
+  ]
+}

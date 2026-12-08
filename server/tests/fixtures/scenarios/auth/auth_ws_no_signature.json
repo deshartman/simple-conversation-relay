@@ -1,0 +1,46 @@
+{
+  "id": "auth_ws_no_signature",
+  "family": "auth",
+  "description": "no signature: accepted then closed 1008",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}"
+  },
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "ws_connect",
+      "conn": "c",
+      "path": "/conversation-relay",
+      "headers": [
+        [
+          "x-forwarded-proto",
+          "https"
+        ],
+        [
+          "x-forwarded-host",
+          "scr.example.test"
+        ]
+      ]
+    },
+    {
+      "kind": "ws_send",
+      "conn": "c",
+      "frame": {
+        "type": "setup",
+        "sessionId": "VXCA0001",
+        "callSid": "CA0001",
+        "from": "+61400000001",
+        "to": "+61400000002",
+        "direction": "inbound",
+        "callStatus": "RINGING",
+        "accountSid": "AC00000000000000000000000000000001"
+      }
+    },
+    {
+      "kind": "wait_idle",
+      "ms": 300
+    }
+  ]
+}

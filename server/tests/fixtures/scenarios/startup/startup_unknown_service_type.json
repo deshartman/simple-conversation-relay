@@ -1,0 +1,14 @@
+{
+  "id": "startup_unknown_service_type",
+  "family": "startup",
+  "description": "an unknown RESPONSE_SERVICE_TYPE",
+  "service": "bogus",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {},
+  "twilio": {},
+  "expect_startup_failure": true,
+  "steps": []
+}

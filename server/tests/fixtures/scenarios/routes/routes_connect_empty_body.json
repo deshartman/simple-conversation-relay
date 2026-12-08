@@ -1,0 +1,20 @@
+{
+  "id": "routes_connect_empty_body",
+  "family": "routes",
+  "description": "POST with no body",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "http",
+      "name": "connect",
+      "method": "POST",
+      "path": "/connectConversationRelay"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "id": "startup_invalid_port_float",
+  "family": "startup",
+  "description": "PORT=3000.5",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "PORT": "3000.5",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {},
+  "twilio": {},
+  "expect_startup_failure": true,
+  "steps": []
+}

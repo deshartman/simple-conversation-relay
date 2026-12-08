@@ -1,0 +1,15 @@
+{
+  "id": "startup_initial_context_bad_key",
+  "family": "startup",
+  "description": "initialContext with path characters",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "config": "initial_context_bad_key",
+  "llm": {},
+  "twilio": {},
+  "expect_startup_failure": true,
+  "steps": []
+}

@@ -1,0 +1,25 @@
+{
+  "id": "routes_update_missing_fields",
+  "family": "routes",
+  "description": "400 when callSid/contextKey missing",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "http",
+      "name": "upd",
+      "method": "POST",
+      "path": "/updateResponseService",
+      "body": {
+        "json": {
+          "callSid": "CA1"
+        }
+      }
+    }
+  ]
+}

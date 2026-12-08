@@ -1,0 +1,16 @@
+{
+  "id": "startup_http_missing_url",
+  "family": "startup",
+  "description": "RESPONSE_SERVICE_TYPE=http needs HTTP_BOT_URL",
+  "service": "http",
+  "env": {
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "env_remove": [
+    "HTTP_BOT_URL"
+  ],
+  "llm": {},
+  "twilio": {},
+  "expect_startup_failure": true,
+  "steps": []
+}

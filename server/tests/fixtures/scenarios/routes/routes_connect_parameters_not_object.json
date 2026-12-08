@@ -1,0 +1,28 @@
+{
+  "id": "routes_connect_parameters_not_object",
+  "family": "routes",
+  "description": "parameters sent as a plain string",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "http",
+      "name": "connect",
+      "method": "POST",
+      "path": "/connectConversationRelay",
+      "body": {
+        "form": [
+          [
+            "parameters",
+            "oops"
+          ]
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,64 @@
+: source: seeded (real capture pending user go-ahead)
+: provider: openai
+: case: parallel_tool_calls
+: model: gpt-4o
+: date: 2026-12-08
+: generator: tests/support/streams.rs (documented event shapes, not real traffic)
+
+event: response.created
+data: {"response":{"id":"resp_003","object":"response","created_at":1700000000,"status":"in_progress","model":"gpt-4o","output":[]},"type":"response.created","sequence_number":0}
+
+event: response.in_progress
+data: {"response":{"id":"resp_003","object":"response","created_at":1700000000,"status":"in_progress","model":"gpt-4o","output":[]},"type":"response.in_progress","sequence_number":1}
+
+event: response.output_item.added
+data: {"output_index":0,"item":{"id":"msg_003_0","type":"message","status":"in_progress","role":"assistant","content":[]},"type":"response.output_item.added","sequence_number":2}
+
+event: response.content_part.added
+data: {"item_id":"msg_003_0","output_index":0,"content_index":0,"part":{"type":"output_text","text":"","annotations":[]},"type":"response.content_part.added","sequence_number":3}
+
+event: response.output_text.delta
+data: {"item_id":"msg_003_0","output_index":0,"content_index":0,"delta":"One moment.","type":"response.output_text.delta","sequence_number":4}
+
+event: response.output_text.done
+data: {"item_id":"msg_003_0","output_index":0,"content_index":0,"text":"One moment.","type":"response.output_text.done","sequence_number":5}
+
+event: response.content_part.done
+data: {"item_id":"msg_003_0","output_index":0,"content_index":0,"part":{"type":"output_text","text":"One moment.","annotations":[]},"type":"response.content_part.done","sequence_number":6}
+
+event: response.output_item.done
+data: {"output_index":0,"item":{"id":"msg_003_0","type":"message","status":"completed","role":"assistant","content":[{"type":"output_text","text":"One moment.","annotations":[]}]},"type":"response.output_item.done","sequence_number":7}
+
+event: response.output_item.added
+data: {"output_index":1,"item":{"id":"fc_003_1","type":"function_call","status":"in_progress","call_id":"call_003_1","name":"send-dtmf","arguments":""},"type":"response.output_item.added","sequence_number":8}
+
+event: response.function_call_arguments.delta
+data: {"item_id":"fc_003_1","output_index":1,"delta":"{\"dtmfDigit\":\"1\"}","type":"response.function_call_arguments.delta","sequence_number":9}
+
+event: response.function_call_arguments.done
+data: {"item_id":"fc_003_1","output_index":1,"arguments":"{\"dtmfDigit\":\"1\"}","type":"response.function_call_arguments.done","sequence_number":10}
+
+event: response.output_item.done
+data: {"output_index":1,"item":{"id":"fc_003_1","type":"function_call","status":"completed","call_id":"call_003_1","name":"send-dtmf","arguments":"{\"dtmfDigit\":\"1\"}"},"type":"response.output_item.done","sequence_number":11}
+
+event: response.output_item.added
+data: {"output_index":2,"item":{"id":"fc_003_2","type":"function_call","status":"in_progress","call_id":"call_003_2","name":"send-sms","arguments":""},"type":"response.output_item.added","sequence_number":12}
+
+event: response.function_call_arguments.delta
+data: {"item_id":"fc_003_2","output_index":2,"delta":"{\"to\":\"+6140","type":"response.function_call_arguments.delta","sequence_number":13}
+
+event: response.function_call_arguments.delta
+data: {"item_id":"fc_003_2","output_index":2,"delta":"0000000\",\"message\"","type":"response.function_call_arguments.delta","sequence_number":14}
+
+event: response.function_call_arguments.delta
+data: {"item_id":"fc_003_2","output_index":2,"delta":":\"hi\"}","type":"response.function_call_arguments.delta","sequence_number":15}
+
+event: response.function_call_arguments.done
+data: {"item_id":"fc_003_2","output_index":2,"arguments":"{\"to\":\"+61400000000\",\"message\":\"hi\"}","type":"response.function_call_arguments.done","sequence_number":16}
+
+event: response.output_item.done
+data: {"output_index":2,"item":{"id":"fc_003_2","type":"function_call","status":"completed","call_id":"call_003_2","name":"send-sms","arguments":"{\"to\":\"+61400000000\",\"message\":\"hi\"}"},"type":"response.output_item.done","sequence_number":17}
+
+event: response.completed
+data: {"response":{"id":"resp_003","object":"response","status":"completed","model":"gpt-4o","output":[],"usage":{"input_tokens":10,"output_tokens":5,"total_tokens":15}},"type":"response.completed","sequence_number":18}
+

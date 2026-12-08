@@ -1,0 +1,28 @@
+{
+  "id": "twiml_per_call_params_reserved",
+  "family": "twiml",
+  "description": "per-call parameters named crLanguages and crTtsLanguage",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "http",
+      "name": "connect",
+      "method": "POST",
+      "path": "/connectConversationRelay",
+      "body": {
+        "json": {
+          "parameters": {
+            "crLanguages": "de-DE",
+            "crTtsLanguage": "de-DE"
+          }
+        }
+      }
+    }
+  ]
+}

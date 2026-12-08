@@ -1,0 +1,35 @@
+{
+  "scenario": "twiml_escaping",
+  "recorded_with": "main@0f3ae67 (v4.16.4), node v22.23.4, twilio 6.0.2, openai 6.37.0, @anthropic-ai/sdk 1.17.0, express 5.2.1, express-ws 5.0.2",
+  "transcript": {
+    "id": "twiml_escaping",
+    "service": "http",
+    "startup": {
+      "started": true,
+      "port_offset": 0
+    },
+    "http": [
+      {
+        "name": "connect",
+        "status": 200,
+        "headers": {
+          "connection": "keep-alive",
+          "content-length": "1403",
+          "content-type": "text/html; charset=utf-8",
+          "date": "Tue, 08 Dec 2026 06:48:07 GMT",
+          "etag": "W/\"57b-NQMTYBlJIr2+e/oYwIXVqWMd6tI\"",
+          "keep-alive": "timeout=5",
+          "x-powered-by": "Express"
+        },
+        "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Response><Connect action=\"https://scr.example.test/handoff\"><ConversationRelay url=\"wss://scr.example.test/conversation-relay\" welcomeGreeting=\"Fish &amp; chips &lt;b>&quot;quoted&quot;&lt;/b> it's 5 > 3&#x9;tab&#xA;newline&#xD;return\" welcomeGreetingInterruptible=\"any\" transcriptionLanguage=\"multi\" hints=\"a&amp;b,&lt;c>,&quot;d&quot;,'e'\" interruptible=\"any\" interruptSensitivity=\"medium\" dtmfDetection=\"true\" partialPrompts=\"false\" profanityFilter=\"false\" reportInputDuringAgentSpeech=\"false\" preemptible=\"false\" transcriptionProvider=\"Deepgram\" ttsLanguage=\"multi\" ttsProvider=\"ElevenLabs\" voice=\"IKne3meq5aSn9XLyUdCD\" speechModel=\"nova-3-general\"><Language code=\"en-AU\" ttsProvider=\"ElevenLabs\" voice=\"IKne3meq5aSn9XLyUdCD\" transcriptionProvider=\"Deepgram\" speechModel=\"nova-3-general\"/><Language code=\"en-NZ\" ttsProvider=\"ElevenLabs\" voice=\"VEWZvLXUrFL3O7dUnBSW\" transcriptionProvider=\"Deepgram\" speechModel=\"nova-3-general\"/><Language code=\"fr-FR\" ttsProvider=\"ElevenLabs\" voice=\"IKne3meq5aSn9XLyUdCD\" transcriptionProvider=\"Deepgram\" speechModel=\"nova-3-general\"/><Language code=\"es-ES\" ttsProvider=\"ElevenLabs\" voice=\"IKne3meq5aSn9XLyUdCD\" transcriptionProvider=\"Deepgram\" speechModel=\"nova-3-general\"/><Parameter name=\"crLanguages\" value=\"en-AU,en-NZ,fr-FR,es-ES\"/><Parameter name=\"crTtsLanguage\" value=\"multi\"/></ConversationRelay></Connect></Response>"
+      }
+    ],
+    "ws": {},
+    "llm": {},
+    "bot": [],
+    "twilio": {
+      "requests": [],
+      "refused_connects": []
+    }
+  }
+}

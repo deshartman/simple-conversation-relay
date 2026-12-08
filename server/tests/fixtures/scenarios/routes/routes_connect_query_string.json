@@ -1,0 +1,28 @@
+{
+  "id": "routes_connect_query_string",
+  "family": "routes",
+  "description": "query string is ignored",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "http",
+      "name": "connect",
+      "method": "POST",
+      "path": "/connectConversationRelay?x=1&x=2",
+      "body": {
+        "form": [
+          [
+            "a",
+            "b"
+          ]
+        ]
+      }
+    }
+  ]
+}

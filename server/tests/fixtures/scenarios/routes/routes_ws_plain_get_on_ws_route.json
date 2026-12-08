@@ -1,0 +1,20 @@
+{
+  "id": "routes_ws_plain_get_on_ws_route",
+  "family": "routes",
+  "description": "a plain GET on the WebSocket path",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "http",
+      "name": "plain",
+      "method": "GET",
+      "path": "/conversation-relay"
+    }
+  ]
+}

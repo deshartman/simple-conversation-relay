@@ -1,0 +1,32 @@
+{
+  "id": "auth_connect_json_body_signed",
+  "family": "auth",
+  "description": "JSON body: params are the parsed object",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}"
+  },
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "http",
+      "name": "connect",
+      "method": "POST",
+      "path": "/connectConversationRelay",
+      "body": {
+        "json": {
+          "a": "1"
+        }
+      },
+      "sign": {
+        "params": [
+          [
+            "a",
+            "1"
+          ]
+        ]
+      }
+    }
+  ]
+}

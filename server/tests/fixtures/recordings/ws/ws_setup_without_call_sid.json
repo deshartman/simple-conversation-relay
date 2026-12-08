@@ -1,0 +1,83 @@
+{
+  "scenario": "ws_setup_without_call_sid",
+  "recorded_with": "main@0f3ae67 (v4.16.4), node v22.23.4, twilio 6.0.2, openai 6.37.0, @anthropic-ai/sdk 1.17.0, express 5.2.1, express-ws 5.0.2",
+  "transcript": {
+    "id": "ws_setup_without_call_sid",
+    "service": "http",
+    "startup": {
+      "started": true,
+      "port_offset": 0
+    },
+    "http": [],
+    "ws": {
+      "c": {
+        "upgrade": {
+          "status": 101
+        },
+        "frames_in": [
+          {
+            "frame": {
+              "type": "setup"
+            },
+            "t_ms": 2
+          },
+          {
+            "frame": {
+              "type": "prompt",
+              "voicePrompt": "hello",
+              "lang": "en-US",
+              "last": true
+            },
+            "t_ms": 155
+          }
+        ],
+        "frames_out": [
+          {
+            "frame": {
+              "type": "language",
+              "ttsLanguage": "en-AU"
+            },
+            "t_ms": 159
+          },
+          {
+            "frame": {
+              "type": "text",
+              "token": "You said: hello",
+              "last": true
+            },
+            "t_ms": 166
+          }
+        ],
+        "close": null
+      }
+    },
+    "llm": {},
+    "bot": [
+      {
+        "index": 0,
+        "method": "POST",
+        "path": "/bot",
+        "query": null,
+        "headers": {
+          "accept": "application/json",
+          "accept-encoding": "gzip, deflate",
+          "accept-language": "*",
+          "connection": "keep-alive",
+          "content-length": "67",
+          "content-type": "application/json",
+          "host": "127.0.0.1:53611",
+          "sec-fetch-mode": "cors",
+          "user-agent": "node"
+        },
+        "body": {
+          "sessionId": "b414b127-9427-429e-a596-ad5f54b5e251",
+          "text": "hello"
+        }
+      }
+    ],
+    "twilio": {
+      "requests": [],
+      "refused_connects": []
+    }
+  }
+}

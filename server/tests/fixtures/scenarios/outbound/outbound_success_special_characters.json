@@ -1,0 +1,38 @@
+{
+  "id": "outbound_success_special_characters",
+  "family": "outbound",
+  "description": "parameters with characters that need escaping in the TwiML and the form",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "http",
+      "name": "c",
+      "method": "POST",
+      "path": "/outboundCall",
+      "headers": [
+        [
+          "authorization",
+          "Bearer fake-outbound-key"
+        ]
+      ],
+      "body": {
+        "json": {
+          "properties": {
+            "phoneNumber": "+61400000002",
+            "callReference": "ref-1",
+            "firstname": "Ada",
+            "note": "a&b <c> \"d\" 'e' + f=g",
+            "uni": "é😀",
+            "empty": ""
+          }
+        }
+      }
+    }
+  ]
+}

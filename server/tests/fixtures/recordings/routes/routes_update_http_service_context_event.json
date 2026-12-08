@@ -1,0 +1,58 @@
+{
+  "scenario": "routes_update_http_service_context_event",
+  "recorded_with": "main@0f3ae67 (v4.16.4), node v22.23.4, twilio 6.0.2, openai 6.37.0, @anthropic-ai/sdk 1.17.0, express 5.2.1, express-ws 5.0.2",
+  "transcript": {
+    "id": "routes_update_http_service_context_event",
+    "service": "http",
+    "startup": {
+      "started": true,
+      "port_offset": 0
+    },
+    "http": [
+      {
+        "name": "upd",
+        "status": 200,
+        "headers": {
+          "connection": "keep-alive",
+          "content-length": "16",
+          "content-type": "application/json; charset=utf-8",
+          "date": "Tue, 08 Dec 2026 06:47:29 GMT",
+          "etag": "W/\"10-oV4hJxRVSENxc/wX8+mA4/Pe4tA\"",
+          "keep-alive": "timeout=5",
+          "x-powered-by": "Express"
+        },
+        "body": "{\"success\":true}"
+      }
+    ],
+    "ws": {
+      "c": {
+        "upgrade": {
+          "status": 101
+        },
+        "frames_in": [
+          {
+            "frame": {
+              "type": "setup",
+              "sessionId": "VXCA0001",
+              "callSid": "CA0001",
+              "from": "+61400000001",
+              "to": "+61400000002",
+              "direction": "inbound",
+              "callStatus": "RINGING",
+              "accountSid": "AC00000000000000000000000000000001"
+            },
+            "t_ms": 1
+          }
+        ],
+        "frames_out": [],
+        "close": null
+      }
+    },
+    "llm": {},
+    "bot": [],
+    "twilio": {
+      "requests": [],
+      "refused_connects": []
+    }
+  }
+}

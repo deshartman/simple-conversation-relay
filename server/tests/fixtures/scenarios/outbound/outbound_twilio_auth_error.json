@@ -1,0 +1,44 @@
+{
+  "id": "outbound_twilio_auth_error",
+  "family": "outbound",
+  "description": "Twilio answers 401",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {},
+  "twilio": {
+    "calls": {
+      "status": 401,
+      "body": {
+        "code": 20003,
+        "message": "Authenticate",
+        "status": 401
+      }
+    }
+  },
+  "steps": [
+    {
+      "kind": "http",
+      "name": "c",
+      "method": "POST",
+      "path": "/outboundCall",
+      "headers": [
+        [
+          "authorization",
+          "Bearer fake-outbound-key"
+        ]
+      ],
+      "body": {
+        "json": {
+          "properties": {
+            "phoneNumber": "+61400000002",
+            "callReference": "ref-1",
+            "firstname": "Ada"
+          }
+        }
+      }
+    }
+  ]
+}

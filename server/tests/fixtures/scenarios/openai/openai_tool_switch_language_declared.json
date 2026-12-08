@@ -1,0 +1,313 @@
+{
+  "id": "openai_tool_switch_language_declared",
+  "family": "openai",
+  "description": "a declared language: a language frame",
+  "service": "openai",
+  "env": {
+    "TWILIO_VALIDATE_WEBHOOKS": "false",
+    "X": "1"
+  },
+  "llm": {
+    "openai": [
+      {
+        "status": 200,
+        "items": [
+          {
+            "event": "response.created",
+            "data": {
+              "response": {
+                "id": "resp_001",
+                "object": "response",
+                "created_at": 1700000000,
+                "status": "in_progress",
+                "model": "gpt-4o",
+                "output": []
+              },
+              "type": "response.created",
+              "sequence_number": 0
+            }
+          },
+          {
+            "event": "response.in_progress",
+            "data": {
+              "response": {
+                "id": "resp_001",
+                "object": "response",
+                "created_at": 1700000000,
+                "status": "in_progress",
+                "model": "gpt-4o",
+                "output": []
+              },
+              "type": "response.in_progress",
+              "sequence_number": 1
+            }
+          },
+          {
+            "event": "response.output_item.added",
+            "data": {
+              "output_index": 0,
+              "item": {
+                "id": "fc_001_0",
+                "type": "function_call",
+                "status": "in_progress",
+                "call_id": "call_001_0",
+                "name": "switch-language",
+                "arguments": ""
+              },
+              "type": "response.output_item.added",
+              "sequence_number": 2
+            }
+          },
+          {
+            "event": "response.function_call_arguments.delta",
+            "data": {
+              "item_id": "fc_001_0",
+              "output_index": 0,
+              "delta": "{\"ttsLanguage\":\"fr-FR\",\"transcriptionLanguage\":\"fr-FR\"}",
+              "type": "response.function_call_arguments.delta",
+              "sequence_number": 3
+            }
+          },
+          {
+            "event": "response.function_call_arguments.done",
+            "data": {
+              "item_id": "fc_001_0",
+              "output_index": 0,
+              "arguments": "{\"ttsLanguage\":\"fr-FR\",\"transcriptionLanguage\":\"fr-FR\"}",
+              "type": "response.function_call_arguments.done",
+              "sequence_number": 4
+            }
+          },
+          {
+            "event": "response.output_item.done",
+            "data": {
+              "output_index": 0,
+              "item": {
+                "id": "fc_001_0",
+                "type": "function_call",
+                "status": "completed",
+                "call_id": "call_001_0",
+                "name": "switch-language",
+                "arguments": "{\"ttsLanguage\":\"fr-FR\",\"transcriptionLanguage\":\"fr-FR\"}"
+              },
+              "type": "response.output_item.done",
+              "sequence_number": 5
+            }
+          },
+          {
+            "event": "response.completed",
+            "data": {
+              "response": {
+                "id": "resp_001",
+                "object": "response",
+                "status": "completed",
+                "model": "gpt-4o",
+                "output": [],
+                "usage": {
+                  "input_tokens": 10,
+                  "output_tokens": 5,
+                  "total_tokens": 15
+                }
+              },
+              "type": "response.completed",
+              "sequence_number": 6
+            }
+          }
+        ]
+      },
+      {
+        "status": 200,
+        "items": [
+          {
+            "event": "response.created",
+            "data": {
+              "response": {
+                "id": "resp_002",
+                "object": "response",
+                "created_at": 1700000000,
+                "status": "in_progress",
+                "model": "gpt-4o",
+                "output": []
+              },
+              "type": "response.created",
+              "sequence_number": 0
+            }
+          },
+          {
+            "event": "response.in_progress",
+            "data": {
+              "response": {
+                "id": "resp_002",
+                "object": "response",
+                "created_at": 1700000000,
+                "status": "in_progress",
+                "model": "gpt-4o",
+                "output": []
+              },
+              "type": "response.in_progress",
+              "sequence_number": 1
+            }
+          },
+          {
+            "event": "response.output_item.added",
+            "data": {
+              "output_index": 0,
+              "item": {
+                "id": "msg_002_0",
+                "type": "message",
+                "status": "in_progress",
+                "role": "assistant",
+                "content": []
+              },
+              "type": "response.output_item.added",
+              "sequence_number": 2
+            }
+          },
+          {
+            "event": "response.content_part.added",
+            "data": {
+              "item_id": "msg_002_0",
+              "output_index": 0,
+              "content_index": 0,
+              "part": {
+                "type": "output_text",
+                "text": "",
+                "annotations": []
+              },
+              "type": "response.content_part.added",
+              "sequence_number": 3
+            }
+          },
+          {
+            "event": "response.output_text.delta",
+            "data": {
+              "item_id": "msg_002_0",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": "Done.",
+              "type": "response.output_text.delta",
+              "sequence_number": 4
+            }
+          },
+          {
+            "event": "response.output_text.delta",
+            "data": {
+              "item_id": "msg_002_0",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " Anything else?",
+              "type": "response.output_text.delta",
+              "sequence_number": 5
+            }
+          },
+          {
+            "event": "response.output_text.done",
+            "data": {
+              "item_id": "msg_002_0",
+              "output_index": 0,
+              "content_index": 0,
+              "text": "Done. Anything else?",
+              "type": "response.output_text.done",
+              "sequence_number": 6
+            }
+          },
+          {
+            "event": "response.content_part.done",
+            "data": {
+              "item_id": "msg_002_0",
+              "output_index": 0,
+              "content_index": 0,
+              "part": {
+                "type": "output_text",
+                "text": "Done. Anything else?",
+                "annotations": []
+              },
+              "type": "response.content_part.done",
+              "sequence_number": 7
+            }
+          },
+          {
+            "event": "response.output_item.done",
+            "data": {
+              "output_index": 0,
+              "item": {
+                "id": "msg_002_0",
+                "type": "message",
+                "status": "completed",
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "output_text",
+                    "text": "Done. Anything else?",
+                    "annotations": []
+                  }
+                ]
+              },
+              "type": "response.output_item.done",
+              "sequence_number": 8
+            }
+          },
+          {
+            "event": "response.completed",
+            "data": {
+              "response": {
+                "id": "resp_002",
+                "object": "response",
+                "status": "completed",
+                "model": "gpt-4o",
+                "output": [],
+                "usage": {
+                  "input_tokens": 10,
+                  "output_tokens": 5,
+                  "total_tokens": 15
+                }
+              },
+              "type": "response.completed",
+              "sequence_number": 9
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "ws_connect",
+      "conn": "c",
+      "path": "/conversation-relay"
+    },
+    {
+      "kind": "ws_send",
+      "conn": "c",
+      "frame": {
+        "type": "setup",
+        "sessionId": "VXCA0001",
+        "callSid": "CA0001",
+        "from": "+61400000001",
+        "to": "+61400000002",
+        "direction": "inbound",
+        "callStatus": "RINGING",
+        "accountSid": "AC00000000000000000000000000000001"
+      }
+    },
+    {
+      "kind": "ws_send",
+      "conn": "c",
+      "frame": {
+        "type": "prompt",
+        "voicePrompt": "please do it",
+        "lang": "en-US",
+        "last": true
+      }
+    },
+    {
+      "kind": "ws_expect",
+      "conn": "c",
+      "until": {
+        "type": "text",
+        "last": true
+      }
+    }
+  ]
+}

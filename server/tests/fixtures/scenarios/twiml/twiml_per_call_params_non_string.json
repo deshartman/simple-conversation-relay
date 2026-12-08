@@ -1,0 +1,36 @@
+{
+  "id": "twiml_per_call_params_non_string",
+  "family": "twiml",
+  "description": "numbers and booleans as per-call parameter values",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "http",
+      "name": "connect",
+      "method": "POST",
+      "path": "/connectConversationRelay",
+      "body": {
+        "json": {
+          "parameters": {
+            "n": 5,
+            "b": true,
+            "z": null,
+            "o": {
+              "a": 1
+            },
+            "l": [
+              1,
+              2
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

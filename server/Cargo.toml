@@ -1,0 +1,38 @@
+[package]
+name = "simple-conversation-relay"
+version = "5.0.0-phase0"
+edition = "2024"
+rust-version = "1.88"
+publish = false
+description = "Conversation Relay backend. Phase 0 holds only the recorder, fakes and replay harness (see .claude/plans/v5-rust-port.md)."
+
+# Phase 0: no library or binary yet. Everything here is the recorder, the fakes and the replay
+# harness (tests/support/, examples/). Phase 1 turns this into the real server manifest.
+[dev-dependencies]
+anyhow = "1"
+axum = { version = "0.8", features = ["ws"] }
+base64 = "0.22"
+bytes = "1"
+futures-util = "0.3"
+hmac = "0.13"
+http-body-util = "0.1"
+hyper = { version = "1", features = ["http1", "server"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+percent-encoding = "2"
+rcgen = { version = "0.14", default-features = false, features = ["ring", "pem"] }
+regex = "1"
+reqwest = { version = "0.13", default-features = false, features = ["native-tls", "stream", "json"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+sha1 = "0.11"
+sha2 = "0.11"
+tokio = { version = "1", features = ["full"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+tokio-stream = "0.1"
+tokio-tungstenite = "0.30"
+url = "2"
+
+[[example]]
+name = "capture_llm"
+path = "examples/capture_llm.rs"
+test = true

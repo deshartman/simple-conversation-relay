@@ -1,0 +1,16 @@
+: source: seeded (real capture pending user go-ahead)
+: provider: openai
+: case: empty_turn
+: model: gpt-4o
+: date: 2026-12-08
+: generator: tests/support/streams.rs (documented event shapes, not real traffic)
+
+event: response.created
+data: {"response":{"id":"resp_007","object":"response","created_at":1700000000,"status":"in_progress","model":"gpt-4o","output":[]},"type":"response.created","sequence_number":0}
+
+event: response.in_progress
+data: {"response":{"id":"resp_007","object":"response","created_at":1700000000,"status":"in_progress","model":"gpt-4o","output":[]},"type":"response.in_progress","sequence_number":1}
+
+event: response.completed
+data: {"response":{"id":"resp_007","object":"response","status":"completed","model":"gpt-4o","output":[],"usage":{"input_tokens":10,"output_tokens":5,"total_tokens":15}},"type":"response.completed","sequence_number":2}
+

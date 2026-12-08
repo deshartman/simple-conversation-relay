@@ -1,0 +1,20 @@
+{
+  "id": "startup_service_type_mixed_case",
+  "family": "startup",
+  "description": "case and surrounding spaces are tolerated",
+  "service": "  OpenAI ",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "http",
+      "name": "root",
+      "method": "GET",
+      "path": "/"
+    }
+  ]
+}

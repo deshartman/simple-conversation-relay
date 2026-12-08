@@ -1,0 +1,25 @@
+: source: seeded (real capture pending user go-ahead)
+: provider: openai
+: case: error_midstream
+: model: gpt-4o
+: date: 2026-12-08
+: generator: tests/support/streams.rs (documented event shapes, not real traffic)
+
+event: response.created
+data: {"response":{"id":"resp_005","object":"response","created_at":1700000000,"status":"in_progress","model":"gpt-4o","output":[]},"type":"response.created","sequence_number":0}
+
+event: response.in_progress
+data: {"response":{"id":"resp_005","object":"response","created_at":1700000000,"status":"in_progress","model":"gpt-4o","output":[]},"type":"response.in_progress","sequence_number":1}
+
+event: response.output_item.added
+data: {"output_index":0,"item":{"id":"msg_e","type":"message","status":"in_progress","role":"assistant","content":[]},"type":"response.output_item.added","sequence_number":2}
+
+event: response.output_text.delta
+data: {"item_id":"msg_e","output_index":0,"content_index":0,"delta":"Partial","type":"response.output_text.delta","sequence_number":3}
+
+event: response.output_text.delta
+data: {"item_id":"msg_e","output_index":0,"content_index":0,"delta":" text","type":"response.output_text.delta","sequence_number":4}
+
+event: error
+data: {"code":"server_error","message":"The server had an error while processing your request","param":null,"type":"error","sequence_number":5}
+

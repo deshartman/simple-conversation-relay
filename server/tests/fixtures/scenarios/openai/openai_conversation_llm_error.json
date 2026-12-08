@@ -1,0 +1,44 @@
+{
+  "id": "openai_conversation_llm_error",
+  "family": "openai",
+  "description": "the LLM fails: 500 with the error message",
+  "service": "openai",
+  "env": {
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {
+    "openai": [
+      {
+        "status": 400,
+        "headers": [
+          [
+            "retry-after-ms",
+            "10"
+          ]
+        ],
+        "body": {
+          "error": {
+            "message": "bad request",
+            "type": "invalid_request_error",
+            "param": null,
+            "code": "invalid_request"
+          }
+        }
+      }
+    ]
+  },
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "http",
+      "name": "conv",
+      "method": "POST",
+      "path": "/conversation",
+      "body": {
+        "json": {
+          "message": "hi"
+        }
+      }
+    }
+  ]
+}

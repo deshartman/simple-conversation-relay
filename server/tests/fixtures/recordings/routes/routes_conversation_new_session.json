@@ -1,0 +1,57 @@
+{
+  "scenario": "routes_conversation_new_session",
+  "recorded_with": "main@0f3ae67 (v4.16.4), node v22.23.4, twilio 6.0.2, openai 6.37.0, @anthropic-ai/sdk 1.17.0, express 5.2.1, express-ws 5.0.2",
+  "transcript": {
+    "id": "routes_conversation_new_session",
+    "service": "http",
+    "startup": {
+      "started": true,
+      "port_offset": 0
+    },
+    "http": [
+      {
+        "name": "conv",
+        "status": 200,
+        "headers": {
+          "connection": "keep-alive",
+          "content-length": "96",
+          "content-type": "application/json; charset=utf-8",
+          "date": "Tue, 08 Dec 2026 06:47:05 GMT",
+          "etag": "W/\"60-Rj9WpRrooGYF3qgzFEd3mFZlKNM\"",
+          "keep-alive": "timeout=5",
+          "x-powered-by": "Express"
+        },
+        "body": "{\"success\":true,\"sessionId\":\"d2730212-7188-4af5-9607-1cfb2a27f4be\",\"response\":\"You said: hello\"}"
+      }
+    ],
+    "ws": {},
+    "llm": {},
+    "bot": [
+      {
+        "index": 0,
+        "method": "POST",
+        "path": "/bot",
+        "query": null,
+        "headers": {
+          "accept": "application/json",
+          "accept-encoding": "gzip, deflate",
+          "accept-language": "*",
+          "connection": "keep-alive",
+          "content-length": "67",
+          "content-type": "application/json",
+          "host": "127.0.0.1:52093",
+          "sec-fetch-mode": "cors",
+          "user-agent": "node"
+        },
+        "body": {
+          "sessionId": "eafa2ecf-28aa-405f-a832-dbded0c577da",
+          "text": "hello"
+        }
+      }
+    ],
+    "twilio": {
+      "requests": [],
+      "refused_connects": []
+    }
+  }
+}

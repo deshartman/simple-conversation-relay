@@ -1,0 +1,25 @@
+{
+  "id": "routes_conversation_missing_message",
+  "family": "routes",
+  "description": "400 when message is missing",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "http",
+      "name": "conv",
+      "method": "POST",
+      "path": "/conversation",
+      "body": {
+        "json": {
+          "sessionId": "abc"
+        }
+      }
+    }
+  ]
+}

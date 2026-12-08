@@ -1,0 +1,51 @@
+{
+  "id": "ws_silence_dtmf_resets",
+  "family": "ws",
+  "description": "a dtmf frame restarts the clock",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "config": "silence_fast",
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "ws_connect",
+      "conn": "c",
+      "path": "/conversation-relay"
+    },
+    {
+      "kind": "ws_send",
+      "conn": "c",
+      "frame": {
+        "type": "setup",
+        "sessionId": "VXCA0001",
+        "callSid": "CA0001",
+        "from": "+61400000001",
+        "to": "+61400000002",
+        "direction": "inbound",
+        "callStatus": "RINGING",
+        "accountSid": "AC00000000000000000000000000000001"
+      }
+    },
+    {
+      "kind": "wait_idle",
+      "ms": 100
+    },
+    {
+      "kind": "ws_send",
+      "conn": "c",
+      "frame": {
+        "type": "dtmf",
+        "digit": "1"
+      }
+    },
+    {
+      "kind": "ws_expect",
+      "conn": "c",
+      "n": 1
+    }
+  ]
+}

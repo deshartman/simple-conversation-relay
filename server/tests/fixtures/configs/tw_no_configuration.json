@@ -1,0 +1,21 @@
+{
+  "ConversationRelay": {
+    "SilenceDetection": {
+      "enabled": true,
+      "secondsThreshold": 20,
+      "messages": [
+        "Still there?",
+        "Just checking you are still there?"
+      ]
+    }
+  },
+  "AssetLoader": {
+    "assetLoaderType": "file",
+    "initialContext": "defaultContext"
+  },
+  "Server": {
+    "ListenMode": {
+      "enabled": false
+    }
+  }
+}

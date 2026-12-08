@@ -1,0 +1,44 @@
+{
+  "id": "outbound_twilio_rate_limited",
+  "family": "outbound",
+  "description": "Twilio answers 429: never retried (autoRetry is off)",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {},
+  "twilio": {
+    "calls": {
+      "status": 429,
+      "body": {
+        "code": 20429,
+        "message": "Too Many Requests",
+        "status": 429
+      }
+    }
+  },
+  "steps": [
+    {
+      "kind": "http",
+      "name": "c",
+      "method": "POST",
+      "path": "/outboundCall",
+      "headers": [
+        [
+          "authorization",
+          "Bearer fake-outbound-key"
+        ]
+      ],
+      "body": {
+        "json": {
+          "properties": {
+            "phoneNumber": "+61400000002",
+            "callReference": "ref-1",
+            "firstname": "Ada"
+          }
+        }
+      }
+    }
+  ]
+}

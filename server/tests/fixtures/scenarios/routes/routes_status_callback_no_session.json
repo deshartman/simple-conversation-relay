@@ -1,0 +1,32 @@
+{
+  "id": "routes_status_callback_no_session",
+  "family": "routes",
+  "description": "no WebSocket session for the CallSid: success true",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "http",
+      "name": "status",
+      "method": "POST",
+      "path": "/twilioStatusCallback",
+      "body": {
+        "form": [
+          [
+            "CallSid",
+            "CA9999"
+          ],
+          [
+            "CallStatus",
+            "completed"
+          ]
+        ]
+      }
+    }
+  ]
+}

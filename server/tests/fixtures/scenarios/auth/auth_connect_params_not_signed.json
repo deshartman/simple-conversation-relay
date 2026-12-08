@@ -1,0 +1,42 @@
+{
+  "id": "auth_connect_params_not_signed",
+  "family": "auth",
+  "description": "signature computed over no parameters",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}"
+  },
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "http",
+      "name": "connect",
+      "method": "POST",
+      "path": "/connectConversationRelay",
+      "body": {
+        "form": [
+          [
+            "CallSid",
+            "CA0001"
+          ],
+          [
+            "From",
+            "+61400000001"
+          ],
+          [
+            "To",
+            "+61400000002"
+          ],
+          [
+            "CallStatus",
+            "ringing"
+          ]
+        ]
+      },
+      "sign": {
+        "params": []
+      }
+    }
+  ]
+}

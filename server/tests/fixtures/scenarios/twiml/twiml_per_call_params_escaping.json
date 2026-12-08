@@ -1,0 +1,30 @@
+{
+  "id": "twiml_per_call_params_escaping",
+  "family": "twiml",
+  "description": "special characters in per-call parameter values",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "http",
+      "name": "connect",
+      "method": "POST",
+      "path": "/connectConversationRelay",
+      "body": {
+        "json": {
+          "parameters": {
+            "note": "a&b <c> \"d\" 'e'",
+            "uni": "é😀",
+            "empty": "",
+            "space name": "v"
+          }
+        }
+      }
+    }
+  ]
+}

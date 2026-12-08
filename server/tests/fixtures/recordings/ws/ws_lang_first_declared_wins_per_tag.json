@@ -1,0 +1,92 @@
+{
+  "scenario": "ws_lang_first_declared_wins_per_tag",
+  "recorded_with": "main@0f3ae67 (v4.16.4), node v22.23.4, twilio 6.0.2, openai 6.37.0, @anthropic-ai/sdk 1.17.0, express 5.2.1, express-ws 5.0.2",
+  "transcript": {
+    "id": "ws_lang_first_declared_wins_per_tag",
+    "service": "http",
+    "startup": {
+      "started": true,
+      "port_offset": 0
+    },
+    "http": [],
+    "ws": {
+      "c": {
+        "upgrade": {
+          "status": 101
+        },
+        "frames_in": [
+          {
+            "frame": {
+              "type": "setup",
+              "sessionId": "VXCA0001",
+              "callSid": "CA0001",
+              "from": "+61400000001",
+              "to": "+61400000002",
+              "direction": "inbound",
+              "customParameters": {
+                "crLanguages": "fr-FR,en-AU,en-NZ",
+                "crTtsLanguage": "fr-FR"
+              }
+            },
+            "t_ms": 2
+          },
+          {
+            "frame": {
+              "type": "prompt",
+              "voicePrompt": "hello",
+              "lang": "en",
+              "last": true
+            },
+            "t_ms": 155
+          }
+        ],
+        "frames_out": [
+          {
+            "frame": {
+              "type": "language",
+              "ttsLanguage": "en-AU"
+            },
+            "t_ms": 156
+          },
+          {
+            "frame": {
+              "type": "text",
+              "token": "You said: hello",
+              "last": true
+            },
+            "t_ms": 163
+          }
+        ],
+        "close": null
+      }
+    },
+    "llm": {},
+    "bot": [
+      {
+        "index": 0,
+        "method": "POST",
+        "path": "/bot",
+        "query": null,
+        "headers": {
+          "accept": "application/json",
+          "accept-encoding": "gzip, deflate",
+          "accept-language": "*",
+          "connection": "keep-alive",
+          "content-length": "37",
+          "content-type": "application/json",
+          "host": "127.0.0.1:53314",
+          "sec-fetch-mode": "cors",
+          "user-agent": "node"
+        },
+        "body": {
+          "sessionId": "CA0001",
+          "text": "hello"
+        }
+      }
+    ],
+    "twilio": {
+      "requests": [],
+      "refused_connects": []
+    }
+  }
+}

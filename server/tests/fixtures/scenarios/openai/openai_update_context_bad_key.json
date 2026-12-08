@@ -1,0 +1,44 @@
+{
+  "id": "openai_update_context_bad_key",
+  "family": "openai",
+  "description": "a key with path characters",
+  "service": "openai",
+  "env": {
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "ws_connect",
+      "conn": "c",
+      "path": "/conversation-relay"
+    },
+    {
+      "kind": "ws_send",
+      "conn": "c",
+      "frame": {
+        "type": "setup",
+        "sessionId": "VXCA0001",
+        "callSid": "CA0001",
+        "from": "+61400000001",
+        "to": "+61400000002",
+        "direction": "inbound",
+        "callStatus": "RINGING",
+        "accountSid": "AC00000000000000000000000000000001"
+      }
+    },
+    {
+      "kind": "http",
+      "name": "upd",
+      "method": "POST",
+      "path": "/updateResponseService",
+      "body": {
+        "json": {
+          "callSid": "CA0001",
+          "contextKey": "../x"
+        }
+      }
+    }
+  ]
+}

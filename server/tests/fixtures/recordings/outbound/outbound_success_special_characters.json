@@ -1,0 +1,56 @@
+{
+  "scenario": "outbound_success_special_characters",
+  "recorded_with": "main@0f3ae67 (v4.16.4), node v22.23.4, twilio 6.0.2, openai 6.37.0, @anthropic-ai/sdk 1.17.0, express 5.2.1, express-ws 5.0.2",
+  "transcript": {
+    "id": "outbound_success_special_characters",
+    "service": "http",
+    "startup": {
+      "started": true,
+      "port_offset": 0
+    },
+    "http": [
+      {
+        "name": "c",
+        "status": 200,
+        "headers": {
+          "connection": "keep-alive",
+          "content-length": "461",
+          "content-type": "application/json; charset=utf-8",
+          "date": "Tue, 08 Dec 2026 06:53:09 GMT",
+          "etag": "W/\"1cd-nnTQHSig/1hklScPHpIpNYNnj40\"",
+          "keep-alive": "timeout=5",
+          "x-powered-by": "Express"
+        },
+        "body": "{\"success\":true,\"response\":{\"sid\":\"CA00000000000000000000000000000001\",\"dateCreated\":\"2024-01-01T00:00:00.000Z\",\"dateUpdated\":\"2026-12-08T06:53:09.794Z\",\"accountSid\":\"AC00000000000000000000000000000001\",\"status\":\"queued\",\"startTime\":\"2026-12-08T06:53:09.794Z\",\"endTime\":\"2026-12-08T06:53:09.794Z\",\"direction\":\"outbound-api\",\"apiVersion\":\"2010-04-01\",\"uri\":\"/2010-04-01/Accounts/AC00000000000000000000000000000001/Calls/CA00000000000000000000000000000001.json\"}}"
+      }
+    ],
+    "ws": {},
+    "llm": {},
+    "bot": [],
+    "twilio": {
+      "requests": [
+        {
+          "connect_host": "api.twilio.com",
+          "method": "POST",
+          "path": "/2010-04-01/Accounts/AC00000000000000000000000000000001/Calls.json",
+          "query": null,
+          "auth_user": "AC00000000000000000000000000000001",
+          "auth_password_present": true,
+          "headers": {
+            "accept": "application/json",
+            "accept-charset": "utf-8",
+            "accept-encoding": "gzip, compress, deflate, br",
+            "authorization": "<redacted>",
+            "connection": "keep-alive",
+            "content-length": "2457",
+            "content-type": "application/x-www-form-urlencoded",
+            "host": "api.twilio.com",
+            "user-agent": "twilio-node/6.0.2 (darwin arm64) node/v22.23.4"
+          },
+          "body_raw": "To=%2B61400000002&From=%2B15555550100&StatusCallback=https%3A%2F%2Fscr.example.test%2FtwilioStatusCallback&StatusCallbackEvent=initiated&StatusCallbackEvent=ringing&StatusCallbackEvent=answered&StatusCallbackEvent=completed&StatusCallbackMethod=POST&Record=true&Twiml=%3C%3Fxml%20version%3D%221.0%22%20encoding%3D%22UTF-8%22%3F%3E%3CResponse%3E%3CConnect%20action%3D%22https%3A%2F%2Fscr.example.test%2Fhandoff%22%3E%3CConversationRelay%20url%3D%22wss%3A%2F%2Fscr.example.test%2Fconversation-relay%22%20welcomeGreeting%3D%22Hello%20there%21%20How%20can%20I%20assist%20you%20with%20Conversation%20Relay%20today%3F%22%20welcomeGreetingInterruptible%3D%22any%22%20transcriptionLanguage%3D%22multi%22%20interruptible%3D%22any%22%20interruptSensitivity%3D%22medium%22%20dtmfDetection%3D%22true%22%20partialPrompts%3D%22false%22%20profanityFilter%3D%22false%22%20reportInputDuringAgentSpeech%3D%22false%22%20preemptible%3D%22false%22%20transcriptionProvider%3D%22Deepgram%22%20ttsLanguage%3D%22multi%22%20ttsProvider%3D%22ElevenLabs%22%20voice%3D%22IKne3meq5aSn9XLyUdCD%22%20speechModel%3D%22nova-3-general%22%3E%3CLanguage%20code%3D%22en-AU%22%20ttsProvider%3D%22ElevenLabs%22%20voice%3D%22IKne3meq5aSn9XLyUdCD%22%20transcriptionProvider%3D%22Deepgram%22%20speechModel%3D%22nova-3-general%22%2F%3E%3CLanguage%20code%3D%22en-NZ%22%20ttsProvider%3D%22ElevenLabs%22%20voice%3D%22VEWZvLXUrFL3O7dUnBSW%22%20transcriptionProvider%3D%22Deepgram%22%20speechModel%3D%22nova-3-general%22%2F%3E%3CLanguage%20code%3D%22fr-FR%22%20ttsProvider%3D%22ElevenLabs%22%20voice%3D%22IKne3meq5aSn9XLyUdCD%22%20transcriptionProvider%3D%22Deepgram%22%20speechModel%3D%22nova-3-general%22%2F%3E%3CLanguage%20code%3D%22es-ES%22%20ttsProvider%3D%22ElevenLabs%22%20voice%3D%22IKne3meq5aSn9XLyUdCD%22%20transcriptionProvider%3D%22Deepgram%22%20speechModel%3D%22nova-3-general%22%2F%3E%3CParameter%20name%3D%22crLanguages%22%20value%3D%22en-AU%2Cen-NZ%2Cfr-FR%2Ces-ES%22%2F%3E%3CParameter%20name%3D%22crTtsLanguage%22%20value%3D%22multi%22%2F%3E%3CParameter%20name%3D%22callReference%22%20value%3D%22ref-1%22%2F%3E%3CParameter%20name%3D%22firstname%22%20value%3D%22Ada%22%2F%3E%3CParameter%20name%3D%22note%22%20value%3D%22a%26amp%3Bb%20%26lt%3Bc%3E%20%26quot%3Bd%26quot%3B%20%27e%27%20%2B%20f%3Dg%22%2F%3E%3CParameter%20name%3D%22uni%22%20value%3D%22%C3%A9%F0%9F%98%80%22%2F%3E%3CParameter%20name%3D%22empty%22%20value%3D%22%22%2F%3E%3C%2FConversationRelay%3E%3C%2FConnect%3E%3C%2FResponse%3E"
+        }
+      ],
+      "refused_connects": []
+    }
+  }
+}

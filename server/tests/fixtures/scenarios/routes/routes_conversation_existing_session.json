@@ -1,0 +1,40 @@
+{
+  "id": "routes_conversation_existing_session",
+  "family": "routes",
+  "description": "second message reuses the session id",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "http",
+      "name": "one",
+      "method": "POST",
+      "path": "/conversation",
+      "body": {
+        "json": {
+          "message": "first"
+        }
+      },
+      "save": {
+        "sid": "/sessionId"
+      }
+    },
+    {
+      "kind": "http",
+      "name": "two",
+      "method": "POST",
+      "path": "/conversation",
+      "body": {
+        "json": {
+          "sessionId": "${sid}",
+          "message": "second"
+        }
+      }
+    }
+  ]
+}

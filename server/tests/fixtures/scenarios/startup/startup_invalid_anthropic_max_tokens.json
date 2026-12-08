@@ -1,0 +1,15 @@
+{
+  "id": "startup_invalid_anthropic_max_tokens",
+  "family": "startup",
+  "description": "ANTHROPIC_MAX_TOKENS=-5",
+  "service": "anthropic",
+  "env": {
+    "ANTHROPIC_MAX_TOKENS": "-5",
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {},
+  "twilio": {},
+  "expect_startup_failure": true,
+  "steps": []
+}

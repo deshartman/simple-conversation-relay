@@ -1,0 +1,61 @@
+{
+  "id": "ws_silence_info_does_not_reset",
+  "family": "ws",
+  "description": "info frames do not reset the clock: the first reminder still arrives on schedule",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "config": "silence_fast",
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "ws_connect",
+      "conn": "c",
+      "path": "/conversation-relay"
+    },
+    {
+      "kind": "ws_send",
+      "conn": "c",
+      "frame": {
+        "type": "setup",
+        "sessionId": "VXCA0001",
+        "callSid": "CA0001",
+        "from": "+61400000001",
+        "to": "+61400000002",
+        "direction": "inbound",
+        "callStatus": "RINGING",
+        "accountSid": "AC00000000000000000000000000000001"
+      }
+    },
+    {
+      "kind": "wait_idle",
+      "ms": 150
+    },
+    {
+      "kind": "ws_send",
+      "conn": "c",
+      "frame": {
+        "type": "info"
+      }
+    },
+    {
+      "kind": "wait_idle",
+      "ms": 150
+    },
+    {
+      "kind": "ws_send",
+      "conn": "c",
+      "frame": {
+        "type": "info"
+      }
+    },
+    {
+      "kind": "ws_expect",
+      "conn": "c",
+      "n": 1
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "id": "ws_silence_not_started_before_setup",
+  "family": "ws",
+  "description": "no session, no timer",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "config": "silence_fast",
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "ws_connect",
+      "conn": "c",
+      "path": "/conversation-relay"
+    },
+    {
+      "kind": "wait_idle",
+      "ms": 900
+    }
+  ]
+}

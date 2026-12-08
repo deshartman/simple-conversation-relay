@@ -1,0 +1,547 @@
+{
+  "scenario": "anthropic_two_turns_history",
+  "recorded_with": "main@0f3ae67 (v4.16.4), node v22.23.4, twilio 6.0.2, openai 6.37.0, @anthropic-ai/sdk 1.17.0, express 5.2.1, express-ws 5.0.2",
+  "transcript": {
+    "id": "anthropic_two_turns_history",
+    "service": "anthropic",
+    "startup": {
+      "started": true,
+      "port_offset": 0
+    },
+    "http": [],
+    "ws": {
+      "c": {
+        "upgrade": {
+          "status": 101
+        },
+        "frames_in": [
+          {
+            "frame": {
+              "type": "setup",
+              "sessionId": "VXCA0001",
+              "callSid": "CA0001",
+              "from": "+61400000001",
+              "to": "+61400000002",
+              "direction": "inbound",
+              "callStatus": "RINGING",
+              "accountSid": "AC00000000000000000000000000000001"
+            },
+            "t_ms": 2
+          },
+          {
+            "frame": {
+              "type": "prompt",
+              "voicePrompt": "one",
+              "lang": "en-US",
+              "last": true
+            },
+            "t_ms": 153
+          },
+          {
+            "frame": {
+              "type": "prompt",
+              "voicePrompt": "two",
+              "lang": "en-US",
+              "last": true
+            },
+            "t_ms": 171
+          }
+        ],
+        "frames_out": [
+          {
+            "frame": {
+              "type": "language",
+              "ttsLanguage": "en-AU"
+            },
+            "t_ms": 155
+          },
+          {
+            "frame": {
+              "type": "text",
+              "token": "Hello",
+              "last": false
+            },
+            "t_ms": 170
+          },
+          {
+            "frame": {
+              "type": "text",
+              "token": " there",
+              "last": false
+            },
+            "t_ms": 170
+          },
+          {
+            "frame": {
+              "type": "text",
+              "token": "!",
+              "last": false
+            },
+            "t_ms": 171
+          },
+          {
+            "frame": {
+              "type": "text",
+              "token": "",
+              "last": true
+            },
+            "t_ms": 171
+          },
+          {
+            "frame": {
+              "type": "text",
+              "token": "Second",
+              "last": false
+            },
+            "t_ms": 176
+          },
+          {
+            "frame": {
+              "type": "text",
+              "token": "",
+              "last": true
+            },
+            "t_ms": 177
+          }
+        ],
+        "close": null
+      }
+    },
+    "llm": {
+      "anthropic": [
+        {
+          "index": 0,
+          "method": "POST",
+          "path": "/v1/messages",
+          "query": null,
+          "headers": {
+            "accept": "application/json",
+            "accept-encoding": "gzip, deflate",
+            "accept-language": "*",
+            "anthropic-version": "2026-10-21",
+            "authorization": "<redacted>",
+            "connection": "keep-alive",
+            "content-length": "3838",
+            "content-type": "application/json",
+            "host": "127.0.0.1:58352",
+            "sec-fetch-mode": "cors",
+            "user-agent": "Anthropic/JS 1.17.0",
+            "x-stainless-arch": "arm64",
+            "x-stainless-helper-method": "stream",
+            "x-stainless-lang": "js",
+            "x-stainless-os": "MacOS",
+            "x-stainless-package-version": "1.17.0",
+            "x-stainless-retry-count": "0",
+            "x-stainless-runtime": "node",
+            "x-stainless-runtime-version": "v22.23.4",
+            "x-stainless-timeout": "30"
+          },
+          "body": {
+            "model": "claude-sonnet-5-5",
+            "max_tokens": 1024,
+            "system": [
+              {
+                "type": "text",
+                "text": "You are a test voice agent. Reply briefly.",
+                "cache_control": {
+                  "type": "ephemeral"
+                }
+              },
+              {
+                "type": "text",
+                "text": "These are all the details of the call: {\n    \"type\": \"setup\",\n    \"sessionId\": \"VXCA0001\",\n    \"callSid\": \"CA0001\",\n    \"from\": \"+61400000001\",\n    \"to\": \"+61400000002\",\n    \"direction\": \"inbound\",\n    \"callStatus\": \"RINGING\",\n    \"accountSid\": \"AC00000000000000000000000000000001\"\n} and the parameter data needed to complete your objective: {}. Use this to complete your objective"
+              }
+            ],
+            "messages": [
+              {
+                "role": "user",
+                "content": "one"
+              }
+            ],
+            "tools": [
+              {
+                "name": "end-call",
+                "description": "end this call now",
+                "input_schema": {
+                  "type": "object",
+                  "properties": {
+                    "conversationSummary": {
+                      "type": "string",
+                      "description": "A summary of the call"
+                    }
+                  },
+                  "required": [
+                    "conversationSummary"
+                  ]
+                }
+              },
+              {
+                "name": "live-agent-handoff",
+                "description": "Transfers the call to a human agent",
+                "input_schema": {
+                  "type": "object",
+                  "properties": {
+                    "summary": {
+                      "type": "string",
+                      "description": "A summary of the call"
+                    }
+                  },
+                  "required": [
+                    "summary"
+                  ]
+                }
+              },
+              {
+                "name": "send-dtmf",
+                "description": "This sends DTMF tones to the call",
+                "input_schema": {
+                  "type": "object",
+                  "properties": {
+                    "dtmfDigit": {
+                      "type": "string",
+                      "description": "The DTMF digit value to send"
+                    }
+                  },
+                  "required": [
+                    "dtmfDigit"
+                  ]
+                }
+              },
+              {
+                "name": "play-media",
+                "description": "Plays an audio file from a URL during the call",
+                "input_schema": {
+                  "type": "object",
+                  "properties": {
+                    "source": {
+                      "type": "string",
+                      "description": "Absolute URL of the audio file to play"
+                    },
+                    "loop": {
+                      "type": "number",
+                      "description": "Number of times to loop. Default 1. 0 means play once without looping."
+                    },
+                    "preemptible": {
+                      "type": "boolean",
+                      "description": "Whether subsequent outbound messages can preempt this playback"
+                    },
+                    "interruptible": {
+                      "type": "boolean",
+                      "description": "Whether caller speech can interrupt this playback"
+                    }
+                  },
+                  "required": [
+                    "source"
+                  ]
+                }
+              },
+              {
+                "name": "switch-language",
+                "description": "Switches the TTS and/or transcription language for the conversation. At least one of ttsLanguage or transcriptionLanguage must be provided.",
+                "input_schema": {
+                  "type": "object",
+                  "properties": {
+                    "ttsLanguage": {
+                      "type": "string",
+                      "description": "Language code for text-to-speech (e.g., 'en-GB', 'en-US')"
+                    },
+                    "transcriptionLanguage": {
+                      "type": "string",
+                      "description": "Language code for speech-to-text (e.g., 'en-GB', 'en-US')"
+                    }
+                  },
+                  "required": [],
+                  "additionalProperties": false
+                }
+              },
+              {
+                "name": "set-listen-mode",
+                "description": "Enables or disables listen mode. When enabled, the agent listens but suppresses outgoing text/play/language frames (DTMF and end still ship). When disabled, normal outbound behavior resumes.",
+                "input_schema": {
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean",
+                      "description": "Set to true to enable listen-only mode, false to resume normal mode"
+                    }
+                  },
+                  "required": [
+                    "enabled"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              {
+                "name": "set-silence-detection",
+                "description": "Enables or disables silence detection monitoring during the call. When enabled, the system monitors for periods of silence and sends reminder messages. When disabled, no silence monitoring occurs. Use this to temporarily disable silence detection during activities where the caller may not speak for extended periods (e.g., entering payment information, looking up documents).",
+                "input_schema": {
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean",
+                      "description": "Set to true to enable silence detection, false to disable it"
+                    }
+                  },
+                  "required": [
+                    "enabled"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              {
+                "name": "send-sms",
+                "description": "This sends an SMS message to the number provided",
+                "input_schema": {
+                  "type": "object",
+                  "properties": {
+                    "to": {
+                      "type": "string",
+                      "description": "The number to send the SMS to. This HAS to be in +1234567890 format"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "The message to be sent"
+                    }
+                  },
+                  "required": [
+                    "to",
+                    "message"
+                  ]
+                }
+              }
+            ],
+            "output_config": {
+              "effort": "low"
+            },
+            "stream": true
+          }
+        },
+        {
+          "index": 1,
+          "method": "POST",
+          "path": "/v1/messages",
+          "query": null,
+          "headers": {
+            "accept": "application/json",
+            "accept-encoding": "gzip, deflate",
+            "accept-language": "*",
+            "anthropic-version": "2026-10-21",
+            "authorization": "<redacted>",
+            "connection": "keep-alive",
+            "content-length": "3941",
+            "content-type": "application/json",
+            "host": "127.0.0.1:58352",
+            "sec-fetch-mode": "cors",
+            "user-agent": "Anthropic/JS 1.17.0",
+            "x-stainless-arch": "arm64",
+            "x-stainless-helper-method": "stream",
+            "x-stainless-lang": "js",
+            "x-stainless-os": "MacOS",
+            "x-stainless-package-version": "1.17.0",
+            "x-stainless-retry-count": "0",
+            "x-stainless-runtime": "node",
+            "x-stainless-runtime-version": "v22.23.4",
+            "x-stainless-timeout": "30"
+          },
+          "body": {
+            "model": "claude-sonnet-5-5",
+            "max_tokens": 1024,
+            "system": [
+              {
+                "type": "text",
+                "text": "You are a test voice agent. Reply briefly.",
+                "cache_control": {
+                  "type": "ephemeral"
+                }
+              },
+              {
+                "type": "text",
+                "text": "These are all the details of the call: {\n    \"type\": \"setup\",\n    \"sessionId\": \"VXCA0001\",\n    \"callSid\": \"CA0001\",\n    \"from\": \"+61400000001\",\n    \"to\": \"+61400000002\",\n    \"direction\": \"inbound\",\n    \"callStatus\": \"RINGING\",\n    \"accountSid\": \"AC00000000000000000000000000000001\"\n} and the parameter data needed to complete your objective: {}. Use this to complete your objective"
+              }
+            ],
+            "messages": [
+              {
+                "role": "user",
+                "content": "one"
+              },
+              {
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Hello there!"
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": "two"
+              }
+            ],
+            "tools": [
+              {
+                "name": "end-call",
+                "description": "end this call now",
+                "input_schema": {
+                  "type": "object",
+                  "properties": {
+                    "conversationSummary": {
+                      "type": "string",
+                      "description": "A summary of the call"
+                    }
+                  },
+                  "required": [
+                    "conversationSummary"
+                  ]
+                }
+              },
+              {
+                "name": "live-agent-handoff",
+                "description": "Transfers the call to a human agent",
+                "input_schema": {
+                  "type": "object",
+                  "properties": {
+                    "summary": {
+                      "type": "string",
+                      "description": "A summary of the call"
+                    }
+                  },
+                  "required": [
+                    "summary"
+                  ]
+                }
+              },
+              {
+                "name": "send-dtmf",
+                "description": "This sends DTMF tones to the call",
+                "input_schema": {
+                  "type": "object",
+                  "properties": {
+                    "dtmfDigit": {
+                      "type": "string",
+                      "description": "The DTMF digit value to send"
+                    }
+                  },
+                  "required": [
+                    "dtmfDigit"
+                  ]
+                }
+              },
+              {
+                "name": "play-media",
+                "description": "Plays an audio file from a URL during the call",
+                "input_schema": {
+                  "type": "object",
+                  "properties": {
+                    "source": {
+                      "type": "string",
+                      "description": "Absolute URL of the audio file to play"
+                    },
+                    "loop": {
+                      "type": "number",
+                      "description": "Number of times to loop. Default 1. 0 means play once without looping."
+                    },
+                    "preemptible": {
+                      "type": "boolean",
+                      "description": "Whether subsequent outbound messages can preempt this playback"
+                    },
+                    "interruptible": {
+                      "type": "boolean",
+                      "description": "Whether caller speech can interrupt this playback"
+                    }
+                  },
+                  "required": [
+                    "source"
+                  ]
+                }
+              },
+              {
+                "name": "switch-language",
+                "description": "Switches the TTS and/or transcription language for the conversation. At least one of ttsLanguage or transcriptionLanguage must be provided.",
+                "input_schema": {
+                  "type": "object",
+                  "properties": {
+                    "ttsLanguage": {
+                      "type": "string",
+                      "description": "Language code for text-to-speech (e.g., 'en-GB', 'en-US')"
+                    },
+                    "transcriptionLanguage": {
+                      "type": "string",
+                      "description": "Language code for speech-to-text (e.g., 'en-GB', 'en-US')"
+                    }
+                  },
+                  "required": [],
+                  "additionalProperties": false
+                }
+              },
+              {
+                "name": "set-listen-mode",
+                "description": "Enables or disables listen mode. When enabled, the agent listens but suppresses outgoing text/play/language frames (DTMF and end still ship). When disabled, normal outbound behavior resumes.",
+                "input_schema": {
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean",
+                      "description": "Set to true to enable listen-only mode, false to resume normal mode"
+                    }
+                  },
+                  "required": [
+                    "enabled"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              {
+                "name": "set-silence-detection",
+                "description": "Enables or disables silence detection monitoring during the call. When enabled, the system monitors for periods of silence and sends reminder messages. When disabled, no silence monitoring occurs. Use this to temporarily disable silence detection during activities where the caller may not speak for extended periods (e.g., entering payment information, looking up documents).",
+                "input_schema": {
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean",
+                      "description": "Set to true to enable silence detection, false to disable it"
+                    }
+                  },
+                  "required": [
+                    "enabled"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              {
+                "name": "send-sms",
+                "description": "This sends an SMS message to the number provided",
+                "input_schema": {
+                  "type": "object",
+                  "properties": {
+                    "to": {
+                      "type": "string",
+                      "description": "The number to send the SMS to. This HAS to be in +1234567890 format"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "The message to be sent"
+                    }
+                  },
+                  "required": [
+                    "to",
+                    "message"
+                  ]
+                }
+              }
+            ],
+            "output_config": {
+              "effort": "low"
+            },
+            "stream": true
+          }
+        }
+      ]
+    },
+    "bot": [],
+    "twilio": {
+      "requests": [],
+      "refused_connects": []
+    }
+  }
+}

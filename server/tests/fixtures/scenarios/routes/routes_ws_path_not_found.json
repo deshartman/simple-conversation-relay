@@ -1,0 +1,23 @@
+{
+  "id": "routes_ws_path_not_found",
+  "family": "routes",
+  "description": "an upgrade to an unknown path",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "ws_connect",
+      "conn": "c",
+      "path": "/not-a-socket"
+    },
+    {
+      "kind": "wait_idle",
+      "ms": 100
+    }
+  ]
+}

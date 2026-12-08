@@ -1,0 +1,34 @@
+: source: seeded (real capture pending user go-ahead)
+: provider: openai
+: case: tool_call_arg_chunks
+: model: gpt-4o
+: date: 2026-12-08
+: generator: tests/support/streams.rs (documented event shapes, not real traffic)
+
+event: response.created
+data: {"response":{"id":"resp_002","object":"response","created_at":1700000000,"status":"in_progress","model":"gpt-4o","output":[]},"type":"response.created","sequence_number":0}
+
+event: response.in_progress
+data: {"response":{"id":"resp_002","object":"response","created_at":1700000000,"status":"in_progress","model":"gpt-4o","output":[]},"type":"response.in_progress","sequence_number":1}
+
+event: response.output_item.added
+data: {"output_index":0,"item":{"id":"fc_002_0","type":"function_call","status":"in_progress","call_id":"call_002_0","name":"send-sms","arguments":""},"type":"response.output_item.added","sequence_number":2}
+
+event: response.function_call_arguments.delta
+data: {"item_id":"fc_002_0","output_index":0,"delta":"{\"to\":\"+6140","type":"response.function_call_arguments.delta","sequence_number":3}
+
+event: response.function_call_arguments.delta
+data: {"item_id":"fc_002_0","output_index":0,"delta":"0000000\",\"message\"","type":"response.function_call_arguments.delta","sequence_number":4}
+
+event: response.function_call_arguments.delta
+data: {"item_id":"fc_002_0","output_index":0,"delta":":\"hi\"}","type":"response.function_call_arguments.delta","sequence_number":5}
+
+event: response.function_call_arguments.done
+data: {"item_id":"fc_002_0","output_index":0,"arguments":"{\"to\":\"+61400000000\",\"message\":\"hi\"}","type":"response.function_call_arguments.done","sequence_number":6}
+
+event: response.output_item.done
+data: {"output_index":0,"item":{"id":"fc_002_0","type":"function_call","status":"completed","call_id":"call_002_0","name":"send-sms","arguments":"{\"to\":\"+61400000000\",\"message\":\"hi\"}"},"type":"response.output_item.done","sequence_number":7}
+
+event: response.completed
+data: {"response":{"id":"resp_002","object":"response","status":"completed","model":"gpt-4o","output":[],"usage":{"input_tokens":10,"output_tokens":5,"total_tokens":15}},"type":"response.completed","sequence_number":8}
+
