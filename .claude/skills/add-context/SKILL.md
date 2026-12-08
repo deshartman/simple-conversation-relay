@@ -47,31 +47,24 @@ If the use case needs a tool that doesn't exist yet, use the **add-tool** skill 
 
 - **Outbound calls**: `POST /outboundCall` with `properties.contextKey: "<key>"`. It becomes a `<Parameter>` on the TwiML, and the service loads it at setup.
 - **An active call**: `POST /updateResponseService` with `{ "callSid": "CA…", "contextKey": "<key>" }`. It returns 400 if the key has no file and 404 if the call isn't connected.
-- **Inbound calls** always get `defaultContext.md`. Twilio's voice webhook to `/connectConversationRelay` sends no `contextKey`; the route reads one only from a `parameters` field in the request body. Choosing a context per inbound number would be a code change, so **ask the user** before building one.
+- **Inbound calls** get `defaultContext.md`, or whatever `contextKey` is set in `serverConfig.json` `ConversationRelay.Configuration.parameters` (that list is emitted on every call, inbound included; a per-call `contextKey` wins). See the **edit-server-config** skill. Twilio's voice webhook to `/connectConversationRelay` sends no `contextKey` itself, and choosing a context per inbound number isn't supported (it would be a code change, e.g. a `?contextKey=` on the webhook URL), so **ask the user** before building one.
 - An unknown `contextKey` at setup falls back to the default and logs `contextKey '<key>' not found`.
 
 ## 5. Mid-call switching (`change-context` tool)
 
-`server/src/tools/llm/change-context.ts` only switches to the keys in its `newContext` **`enum`** and the matching list in that property's `description`.
-- Add the new key to **both**.
-- That list currently names contexts that don't exist in `server/assets/` (`intent`, `account_balance`, …). If you're editing it, tell the user and offer to trim it to real files.
-- Update `server/tests/unit/tools/llm/change-context.test.ts` if it lists keys.
+The `change-context` tool's `newContext` enum and description list are built at startup from the files in `server/assets/` (including `defaultContext`). No code edit is needed: add the file and restart the server.
+- The tool is registered only when there is at least one context besides `defaultContext`, so it appears once you add your first extra context.
 
 Every context the model can switch *from* must say when to switch, and to which key. The tool's `handoffSummary` carries the conversation over.
 
-## 6. Make sure it gets committed
+## 6. Git
 
-`.gitignore` ignores `server/assets/*` except a few defaults, so a new context file is **silently not committed**. Add `!server/assets/<key>.md` under the existing `!server/assets/defaultContext.md` line, then check that `git status` shows the file.
+New context files are git-ignored on purpose, so users' own prompts stay local. Only `defaultContext.md` is committed. Don't change `.gitignore`, and tell the user the file won't show in `git status`.
 
 ## 7. Verify
 
 - Contexts are read on first use, then cached for the life of the process. **Restart the server after any edit.**
-- If you changed code (the `change-context` enum), run from the repo root:
-  ```bash
-  server/node_modules/.bin/tsc --noEmit -p server
-  server/node_modules/.bin/tsc --noEmit -p server/tsconfig.test.json
-  cd server && NODE_ENV=test node_modules/.bin/vitest run
-  ```
+- No code changes are needed for a context, so there's nothing to compile or test.
 - Offer a test call. The log shows `Loaded context '<key>' (N characters)` and `Using context '<key>' for this call`.
 
 ## Branches
