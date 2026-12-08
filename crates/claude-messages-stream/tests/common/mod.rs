@@ -61,3 +61,12 @@ pub fn run(name: &str) -> Run {
 }
 
 pub mod mock;
+
+/// A scripted 200 response that streams the fixture and ends properly.
+pub fn ok_script(name: &str) -> Vec<mock::Act> {
+    vec![
+        mock::head200(),
+        mock::chunk(fixture(&format!("{name}.sse"))),
+        mock::Act::End,
+    ]
+}

@@ -1,0 +1,4 @@
+disallowed-methods = [
+    { path = "reqwest::ClientBuilder::timeout", reason = "whole-response timeout kills long streams; use response_headers_timeout / idle_timeout" },
+    { path = "reqwest::RequestBuilder::timeout", reason = "whole-response timeout kills long streams; use response_headers_timeout / idle_timeout" },
+]

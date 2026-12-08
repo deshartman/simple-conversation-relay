@@ -37,7 +37,7 @@ struct Inner {
     user_agent: String,
     default_headers: Vec<(HeaderName, HeaderValue)>,
     retry: RetryConfig,
-    headers_timeout: Duration,
+    headers_timeout: Option<Duration>,
     idle_timeout: Option<Duration>,
 }
 
@@ -120,6 +120,7 @@ impl ClientBuilder {
     }
 
     /// Per attempt, how long to wait for the response headers (default 30 s).
+    /// A value of one year or more switches it off.
     pub fn response_headers_timeout(mut self, d: Duration) -> Self {
         self.headers_timeout = d;
         self
@@ -184,7 +185,7 @@ impl ClientBuilder {
             user_agent: self.user_agent,
             default_headers,
             retry: self.retry,
-            headers_timeout: self.headers_timeout,
+            headers_timeout: (self.headers_timeout < IDLE_OFF).then_some(self.headers_timeout),
             idle_timeout: (self.idle_timeout < IDLE_OFF).then_some(self.idle_timeout),
         };
         Ok(Client {
@@ -301,9 +302,15 @@ impl Client {
             .headers(headers.clone())
             .body(body.clone())
             .send();
-        let resp = match tokio::time::timeout(inner.headers_timeout, send).await {
-            Err(_) => return Err(retryable(Error::Timeout(TimeoutKind::Headers))),
-            Ok(Err(source)) => {
+        let sent = match inner.headers_timeout {
+            Some(d) => match tokio::time::timeout(d, send).await {
+                Ok(r) => r,
+                Err(_) => return Err(retryable(Error::Timeout(TimeoutKind::Headers))),
+            },
+            None => send.await,
+        };
+        let resp = match sent {
+            Err(source) => {
                 if source.is_timeout() {
                     return Err(retryable(Error::Timeout(TimeoutKind::Connect)));
                 }
@@ -313,7 +320,7 @@ impl Client {
                     retryable,
                 });
             }
-            Ok(Ok(resp)) => resp,
+            Ok(resp) => resp,
         };
         let status = resp.status();
         let resp_headers = resp.headers().clone();
