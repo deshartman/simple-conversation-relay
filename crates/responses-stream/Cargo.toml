@@ -1,0 +1,31 @@
+[package]
+name = "responses-stream"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+description = "Small, lenient, streaming-only client for the OpenAI Responses API (unofficial)"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/<owner>/responses-stream"
+readme = "README.md"
+keywords = ["openai", "responses", "sse", "streaming", "llm"]
+categories = ["api-bindings", "asynchronous", "web-programming::http-client"]
+publish = false
+
+[features]
+default = ["rustls"]
+rustls = ["reqwest/rustls"]
+native-tls = ["reqwest/native-tls"]
+
+[dependencies]
+bytes = "1.12.2"
+fastrand = "2"
+futures-util = { version = "0.3", default-features = false, features = ["alloc"] }
+httpdate = "1"
+reqwest = { version = "0.13", default-features = false, features = ["stream"] }
+serde_json = { version = "1.0.157", features = ["preserve_order"] }
+thiserror = "2.0.21"
+tokio = { version = "1", default-features = false, features = ["time"] }
+
+[dev-dependencies]
+futures-util = "0.3"
+tokio = { version = "1", default-features = false, features = ["rt", "macros", "test-util", "net", "io-util", "time", "sync"] }

@@ -1,0 +1,10 @@
+responses-stream
+Copyright 2026 <owner>
+
+This crate is original code, licensed MIT OR Apache-2.0. Unofficial community
+crate: not affiliated with, endorsed by, or sponsored by OpenAI.
+
+Behavioural references (read, not copied): OpenAI openai-node (Apache-2.0),
+src/client.ts retry rules, src/core/streaming.ts and
+src/internal/decoders/line.ts SSE line handling. If code is later derived from
+those files, the derived files carry a header comment and are listed here.

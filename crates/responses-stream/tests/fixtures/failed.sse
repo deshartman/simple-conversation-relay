@@ -1,0 +1,9 @@
+event: response.created
+data: {"type":"response.created","sequence_number":0,"response":{"id":"resp_fake001","object":"response","created_at":1700000000,"status":"in_progress","model":"gpt-fake","output":[],"error":null}}
+
+event: response.failed
+data: {"type":"response.failed","sequence_number":1,"response":{"id":"resp_fake001","object":"response","created_at":1700000000,"status":"failed","model":"gpt-fake","output":[],"error":{"code":"server_error","message":"The model failed to generate a response."}}}
+
+event: error
+data: {"type":"error","sequence_number":2,"code":"rate_limit_exceeded","message":"Rate limit reached","param":null}
+

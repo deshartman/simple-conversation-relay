@@ -1,0 +1,17 @@
+: keep-alive comment
+
+event: response.created
+data: {"type":"response.created","sequence_number":0,"response":{"id":"resp_fake001","object":"response","created_at":1700000000,"status":"in_progress","model":"gpt-fake","output":[],"error":null}}
+
+event: response.reasoning_summary_text.delta
+data: {"type":"response.reasoning_summary_text.delta","sequence_number":1,"item_id":"rs_fake","output_index":0,"summary_index":0,"delta":"thinking"}
+
+event: response.future_thing
+data: {"type":"response.future_thing","sequence_number":2,"payload":{"a":[1,2,3],"b":null}}
+
+event: response.output_text.delta
+data: {"type":"response.output_text.delta","sequence_number":3,"item_id":"msg_x","output_index":0,"content_index":0,"delta":"hi","logprobs":[],"new_field":"ignored"}
+
+event: response.completed
+data: {"type":"response.completed","sequence_number":4,"response":{"id":"resp_fake001","object":"response","created_at":1700000000,"status":"completed","model":"gpt-fake","output":[],"error":null,"usage":{"input_tokens":12,"input_tokens_details":{"cached_tokens":0},"output_tokens":5,"output_tokens_details":{"reasoning_tokens":0},"total_tokens":17}}}
+

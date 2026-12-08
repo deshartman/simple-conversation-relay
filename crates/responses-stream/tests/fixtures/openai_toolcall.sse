@@ -1,0 +1,33 @@
+event: response.created
+data: {"type":"response.created","sequence_number":0,"response":{"id":"resp_fake001","object":"response","created_at":1700000000,"status":"in_progress","model":"gpt-fake","output":[],"error":null}}
+
+event: response.output_item.added
+data: {"type":"response.output_item.added","sequence_number":1,"output_index":0,"item":{"type":"function_call","id":"fc_fake_a","call_id":"call_fake_a","name":"get_weather","arguments":"","status":"in_progress"}}
+
+event: response.output_item.added
+data: {"type":"response.output_item.added","sequence_number":2,"output_index":1,"item":{"type":"function_call","id":"fc_fake_b","call_id":"call_fake_b","name":"get_time","arguments":"","status":"in_progress"}}
+
+event: response.function_call_arguments.delta
+data: {"type":"response.function_call_arguments.delta","sequence_number":3,"item_id":"fc_fake_a","output_index":0,"delta":"{\"city\":"}
+
+event: response.function_call_arguments.delta
+data: {"type":"response.function_call_arguments.delta","sequence_number":4,"item_id":"fc_fake_b","output_index":1,"delta":"{\"tz\":"}
+
+event: response.function_call_arguments.delta
+data: {"type":"response.function_call_arguments.delta","sequence_number":5,"item_id":"fc_fake_a","output_index":0,"delta":"\"Par"}
+
+event: response.function_call_arguments.delta
+data: {"type":"response.function_call_arguments.delta","sequence_number":6,"item_id":"fc_fake_b","output_index":1,"delta":"\"UTC\"}"}
+
+event: response.function_call_arguments.delta
+data: {"type":"response.function_call_arguments.delta","sequence_number":7,"item_id":"fc_fake_a","output_index":0,"delta":"is\"}"}
+
+event: response.function_call_arguments.done
+data: {"type":"response.function_call_arguments.done","sequence_number":8,"item_id":"fc_fake_b","output_index":1,"name":"get_time","arguments":"{\"tz\":\"UTC\"}"}
+
+event: response.function_call_arguments.done
+data: {"type":"response.function_call_arguments.done","sequence_number":9,"item_id":"fc_fake_a","output_index":0,"name":"get_weather","arguments":"{\"city\":\"Paris\"}"}
+
+event: response.completed
+data: {"type":"response.completed","sequence_number":10,"response":{"id":"resp_fake001","object":"response","created_at":1700000000,"status":"completed","model":"gpt-fake","output":[{"type":"function_call","id":"fc_fake_a","call_id":"call_fake_a","name":"get_weather","arguments":"{\"city\":\"Paris\"}","status":"completed"},{"type":"function_call","id":"fc_fake_b","call_id":"call_fake_b","name":"get_time","arguments":"{\"tz\":\"UTC\"}","status":"completed"}],"error":null,"usage":{"input_tokens":12,"input_tokens_details":{"cached_tokens":0},"output_tokens":5,"output_tokens_details":{"reasoning_tokens":0},"total_tokens":17}}}
+

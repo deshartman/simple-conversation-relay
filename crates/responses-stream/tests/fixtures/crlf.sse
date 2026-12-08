@@ -1,0 +1,9 @@
+event: response.output_text.delta
+data: {"type":"response.output_text.delta","sequence_number":0,"item_id":"m","output_index":0,"content_index":0,"delta":"one","logprobs":[]}
+
+event: response.output_text.deltadata: {"type":"response.output_text.delta","sequence_number":1,"item_id":"m","output_index":0,"content_index":0,"delta":"two","logprobs":[]}event: response.output_text.delta
+data: {"type":"response.output_text.delta","sequence_number":2,"item_id":"m","output_index":0,"content_index":0,"delta":"three","logprobs":[]}
+
+event: response.completed
+data: {"type":"response.completed","sequence_number":3,"response":{"id":"resp_fake001","object":"response","created_at":1700000000,"status":"completed","model":"gpt-fake","output":[],"error":null}}
+
