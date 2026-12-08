@@ -64,7 +64,7 @@ Add `server/tests/unit/tools/<cr|llm>/<name>.test.ts`:
 
 ## 5. Docs
 
-- `README.md`, section "Tools (v4.12: in-code registry)": add it to "Available Tools" and fix the count (the list is missing `ask-chatbot`; correct it while you're there).
+- `README.md`, section "Tools (v4.12: in-code registry)": add it to "Available Tools" and fix the count.
 - New env vars go in `server/.env.example` with a one-line comment.
 
 ## 6. Tell the model when to use it (context)
@@ -79,7 +79,7 @@ server/node_modules/.bin/tsc --noEmit -p server
 server/node_modules/.bin/tsc --noEmit -p server/tsconfig.test.json
 cd server && NODE_ENV=test node_modules/.bin/vitest run
 ```
-All three must pass. Then on server start the log says `ToolRegistry built with N tools` with N one higher. Offer the user a test call, and on the call look for `Tool result: <name>` in the log.
+All three must pass. Then on server start the log says `ToolRegistry built with N tools` with N one higher (N also depends on the contexts: `change-context` is registered only when there is a context besides `defaultContext`, and `ask-chatbot` only when `HTTP_BOT_URL` is set). Offer the user a test call, and on the call look for `Tool result: <name>` in the log.
 
 ## Branches
 

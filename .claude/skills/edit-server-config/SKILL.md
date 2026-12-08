@@ -38,9 +38,9 @@ Keep every section key present. The code reads `ConversationRelay` and `Server` 
 
 So **to support a new language, add it here**.
 
-### `parameters`: not used
+### `parameters`: `<Parameter>`s on every call
 
-The TwiML builder ignores this list. Only parameters supplied per call become `<Parameter>`s, for example `POST /outboundCall` `properties`, which is how `contextKey` and `callReference` reach the call. Tell the user if they're trying to set call parameters here.
+`[{ "name": "…", "value": "…" }]`. Each entry is emitted as a `<Parameter>` on every call's TwiML, inbound included, merged with the per-call parameters (for example `POST /outboundCall` `properties`). A per-call value wins over an entry of the same name, and entries with an empty value are skipped. They reach the session as `customParameters`. For example `{ "name": "contextKey", "value": "sales" }` sets the context for every call (the file `server/assets/sales.md` must exist). Inbound calls have no other way to pick a context.
 
 ### `SilenceDetection`
 
