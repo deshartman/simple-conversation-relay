@@ -64,6 +64,7 @@ impl MessageStream {
         idle: Option<Duration>,
         max_frame_size: usize,
         on_frame: Option<RawFrameHook>,
+        lenient_tool_input: bool,
     ) -> Self {
         let request_id = headers
             .get("request-id")
@@ -72,7 +73,7 @@ impl MessageStream {
         Self {
             body: Some(body),
             parser: SseParser::with_max_frame_size(max_frame_size),
-            acc: Accumulator::new(),
+            acc: Accumulator::new().lenient_tool_input(lenient_tool_input),
             pending: VecDeque::new(),
             pending_err: None,
             failure: None,

@@ -30,6 +30,18 @@ const MAX_ERROR_BODY: usize = 64 * 1024;
 /// An idle timeout at or above this counts as "off".
 const IDLE_OFF: Duration = Duration::from_secs(365 * 24 * 3600);
 
+/// How the API key is sent. Default [`XApiKey`](Self::XApiKey).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
+pub enum AuthScheme {
+    /// `x-api-key: <key>` (the default).
+    #[default]
+    XApiKey,
+    /// `Authorization: Bearer <key>` and no `x-api-key` (what the Node SDK
+    /// sends).
+    Bearer,
+}
+
 struct Inner {
     http: reqwest::Client,
     url: String,
@@ -43,6 +55,9 @@ struct Inner {
     on_request: Option<RequestHook>,
     on_raw_frame: Option<RawFrameHook>,
     redact: bool,
+    auth: AuthScheme,
+    retry_after_success_headers: bool,
+    lenient_tool_input: bool,
 }
 
 /// Streaming client for `POST /v1/messages`. Cheap to clone.
@@ -90,6 +105,9 @@ pub struct ClientBuilder {
     on_request: Option<RequestHook>,
     on_raw_frame: Option<RawFrameHook>,
     redact: bool,
+    auth: AuthScheme,
+    retry_after_success_headers: bool,
+    lenient_tool_input: bool,
 }
 
 impl std::fmt::Debug for ClientBuilder {
@@ -117,14 +135,46 @@ impl Default for ClientBuilder {
             on_request: None,
             on_raw_frame: None,
             redact: true,
+            auth: AuthScheme::default(),
+            retry_after_success_headers: true,
+            lenient_tool_input: false,
         }
     }
 }
 
 impl ClientBuilder {
-    /// API key, sent as `x-api-key` (marked sensitive).
+    /// API key, sent as `x-api-key` (marked sensitive) unless
+    /// [`auth_scheme`](Self::auth_scheme) says otherwise.
     pub fn api_key(mut self, key: impl Into<String>) -> Self {
         self.api_key = Some(key.into());
+        self
+    }
+
+    /// How the key is sent (default [`AuthScheme::XApiKey`]). With
+    /// [`AuthScheme::Bearer`] only `Authorization: Bearer <key>` is sent
+    /// (marked sensitive), never `x-api-key`: Node SDK parity.
+    pub fn auth_scheme(mut self, scheme: AuthScheme) -> Self {
+        self.auth = scheme;
+        self
+    }
+
+    /// Whether a response that returned 2xx headers and then failed before
+    /// the first body byte (connection drop, empty body, idle timeout) is
+    /// retried (default `true`). Pass `false` for Node SDK parity: the SDK
+    /// returns as soon as headers arrive, so the failure is returned instead
+    /// (one request). Connect errors, header timeouts and retryable statuses
+    /// are retried either way.
+    pub fn retry_after_success_headers(mut self, on: bool) -> Self {
+        self.retry_after_success_headers = on;
+        self
+    }
+
+    /// Parse streamed tool input like the SDK's lazy partial parser (default
+    /// `false`, strict). Truncated input such as `{"a":` becomes `{}` instead
+    /// of failing the stream with [`Error::Decode`]. See
+    /// [`partial_json`](crate::partial_json).
+    pub fn lenient_tool_input(mut self, on: bool) -> Self {
+        self.lenient_tool_input = on;
         self
     }
 
@@ -243,6 +293,9 @@ impl ClientBuilder {
             on_request: self.on_request,
             on_raw_frame: self.on_raw_frame,
             redact: self.redact,
+            auth: self.auth,
+            retry_after_success_headers: self.retry_after_success_headers,
+            lenient_tool_input: self.lenient_tool_input,
         };
         Ok(Client {
             inner: Arc::new(inner),
@@ -289,9 +342,19 @@ impl Client {
         let mut headers = HeaderMap::new();
         headers.insert(CONTENT_TYPE, HeaderValue::from_static("application/json"));
         headers.insert(ACCEPT, HeaderValue::from_static("application/json"));
-        if let Ok(mut key) = HeaderValue::from_str(&inner.api_key) {
-            key.set_sensitive(true);
-            headers.insert("x-api-key", key);
+        match inner.auth {
+            AuthScheme::XApiKey => {
+                if let Ok(mut key) = HeaderValue::from_str(&inner.api_key) {
+                    key.set_sensitive(true);
+                    headers.insert("x-api-key", key);
+                }
+            }
+            AuthScheme::Bearer => {
+                if let Ok(mut value) = HeaderValue::from_str(&format!("Bearer {}", inner.api_key)) {
+                    value.set_sensitive(true);
+                    headers.insert(http::header::AUTHORIZATION, value);
+                }
+            }
         }
         if let Ok(v) = HeaderValue::from_str(&inner.version) {
             headers.insert("anthropic-version", v);
@@ -309,7 +372,10 @@ impl Client {
     ///
     /// Returns once the first body byte arrived. Failures before that (connect
     /// errors, header timeout, retryable statuses, an empty or idle body) are
-    /// retried per the retry policy; after it, never. Dropping the returned
+    /// retried per the retry policy; after it, never. An empty, dropped or idle
+    /// body after 2xx headers is retried only while
+    /// [`retry_after_success_headers`](ClientBuilder::retry_after_success_headers)
+    /// is `true` (the default). Dropping the returned
     /// future or stream cancels the request.
     pub async fn stream(&self, req: &MessagesRequest) -> Result<MessageStream, Error> {
         let body = self.build_request_body(req)?;
@@ -325,6 +391,7 @@ impl Client {
                         self.inner.idle_timeout,
                         DEFAULT_MAX_FRAME_SIZE,
                         self.inner.on_raw_frame.clone(),
+                        self.inner.lenient_tool_input,
                     );
                     stream.feed_chunk(&started.first);
                     return Ok(stream);
@@ -420,11 +487,18 @@ impl Client {
             );
             return Err(Failure { err, retryable });
         }
+        // After 2xx headers, retrying is optional (Node SDK never does).
+        let after_ok = inner.retry_after_success_headers;
         let next = async { stream.next().await };
         let first = match inner.idle_timeout {
             Some(d) => match tokio::time::timeout(d, next).await {
                 Ok(x) => x,
-                Err(_) => return Err(retryable(Error::Timeout(TimeoutKind::Idle))),
+                Err(_) => {
+                    return Err(Failure {
+                        err: Error::Timeout(TimeoutKind::Idle),
+                        retryable: after_ok,
+                    });
+                }
             },
             None => next.await,
         };
@@ -435,9 +509,12 @@ impl Client {
                 first,
             }),
             // 200 headers, then the connection ended before any body byte.
-            None => Err(retryable(Error::StreamEnded)),
+            None => Err(Failure {
+                err: Error::StreamEnded,
+                retryable: after_ok,
+            }),
             Some(Err(Error::Transport { source, .. })) => {
-                let r = cfg.retry_on_connect_error;
+                let r = cfg.retry_on_connect_error && after_ok;
                 Err(Failure {
                     err: Error::Transport {
                         source,

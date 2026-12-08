@@ -50,6 +50,18 @@ impl RetryConfig {
             ..Self::default()
         }
     }
+
+    /// Set [`RetryConfig::max_retries`].
+    pub fn max_retries(mut self, n: u32) -> Self {
+        self.max_retries = n;
+        self
+    }
+
+    /// Set [`RetryConfig::max_server_delay`].
+    pub fn max_server_delay(mut self, d: Duration) -> Self {
+        self.max_server_delay = d;
+        self
+    }
 }
 
 /// Whether a non-2xx response should be retried (SDK `shouldRetry` order):

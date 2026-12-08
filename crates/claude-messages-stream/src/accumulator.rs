@@ -5,7 +5,8 @@
 //! `src/lib/MessageStream.ts` L626-745 and `src/internal/message-stream-utils.ts`
 //! (`withLazyInput`), version 1.17.0; translated to Rust with changes (see
 //! `NOTICE`). Deliberate differences: tool input JSON is parsed strictly at
-//! `content_block_stop` (the SDK uses a tolerant lazy partial parse), and the
+//! `content_block_stop` unless [`Accumulator::lenient_tool_input`] is on (the SDK
+//! uses a tolerant lazy partial parse), and the
 //! partial tool-input buffer lives in a side table instead of a hidden
 //! property, so content blocks stay clean and round-trip.
 
@@ -24,6 +25,7 @@ pub struct Accumulator {
     json_bufs: HashMap<usize, String>,
     stopped: bool,
     error: Option<(ApiErrorBody, String)>,
+    lenient_tool_input: bool,
 }
 
 /// SDK `tracksToolInput` (L52).
@@ -68,6 +70,16 @@ impl Accumulator {
     /// A fresh accumulator.
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Parse accumulated tool input like the SDK's lazy partial parser
+    /// ([`partial_json::partial_parse`](crate::partial_json::partial_parse)):
+    /// a truncated buffer such as `{"a":` becomes `{}` instead of failing the
+    /// stream. Default `false` (strict). Input that is not truncated JSON
+    /// still fails with [`Error::Decode`].
+    pub fn lenient_tool_input(mut self, on: bool) -> Self {
+        self.lenient_tool_input = on;
+        self
     }
 
     /// The current partial message (a JSON object), once `message_start` was seen.
@@ -225,7 +237,12 @@ impl Accumulator {
         let input = if buf.is_empty() {
             Value::Object(Map::new())
         } else {
-            serde_json::from_str(&buf).map_err(|source| Error::Decode {
+            let parsed = if self.lenient_tool_input {
+                crate::partial_json::partial_parse(&buf)
+            } else {
+                serde_json::from_str(&buf)
+            };
+            parsed.map_err(|source| Error::Decode {
                 source,
                 raw_frame: buf,
             })?

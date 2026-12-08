@@ -41,6 +41,7 @@ impl MessageStream {
             None,
             DEFAULT_MAX_FRAME_SIZE,
             None,
+            false,
         )
     }
 }

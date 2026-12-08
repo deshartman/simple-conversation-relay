@@ -37,6 +37,33 @@ See `examples/stream_to_stdout.rs`. One connection gives both the live events an
 - `response_headers_timeout` (default 30 s, per attempt) bounds only the wait for response headers, like the official SDK's `timeout`. `idle_timeout` (default 60 s) bounds the gap between body chunks; `Duration::MAX` switches it off. There is no whole-body timeout, and `reqwest`'s `.timeout()` is banned by `clippy.toml` and a test.
 - Retries (`max_retries`, default 2; `RetryConfig` for the full policy) happen only before the first body byte: connection errors, header timeout, `x-should-retry`, 408/409/429/5xx, honouring `retry-after-ms` / `retry-after` up to `max_server_delay`. After the first byte nothing is retried; in-stream `error` events surface as `Err(Error::Api)` and `is_retryable()` plus `ApiErrorBody::kind()` let the caller decide.
 
+## Node SDK parity options (opt-in)
+
+All default to the crate's own behaviour; turn them on to match the official
+Node SDK (1.17.0):
+
+```rust
+use claude_messages_stream::{AuthScheme, Client};
+
+let client = Client::builder()
+    .api_key("sk-ant-fake")
+    .auth_scheme(AuthScheme::Bearer)       // Authorization: Bearer, no x-api-key
+    .retry_after_success_headers(false)    // never retry once 2xx headers arrived
+    .lenient_tool_input(true)              // partial JSON parse of tool input
+    .build()
+    .unwrap();
+```
+
+- `auth_scheme(AuthScheme::Bearer)`: sends only `Authorization: Bearer <key>`
+  (sensitive); the default sends only `x-api-key`.
+- `retry_after_success_headers(false)`: a drop, EOF, empty body or idle timeout
+  after 2xx headers is returned, not retried. Connect errors, header timeouts
+  and retryable statuses are still retried.
+- `lenient_tool_input(true)`: tool input is parsed with a port of the SDK's
+  partial JSON parser (`partial_json::partial_parse`), so a truncated buffer
+  such as `{"dtmfDigit":` yields `{}` instead of `Error::Decode`. Input that is
+  not truncated JSON still fails.
+
 ## Cancellation
 
 Dropping the `MessageStream` (or the `stream()` future, for example in `tokio::select!` on barge-in) closes the HTTP/1.1 connection. Tested against a raw TCP server.

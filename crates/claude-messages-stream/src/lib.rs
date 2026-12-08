@@ -41,6 +41,10 @@
 //!   bounds only the wait for headers, [`ClientBuilder::idle_timeout`] only the
 //!   gap between chunks, and there is no whole-body timeout.
 //! - Retries only before the first body byte ([`RetryConfig`]).
+//! - Opt-in Node SDK parity (defaults unchanged): [`ClientBuilder::auth_scheme`]
+//!   (`Authorization: Bearer`), [`ClientBuilder::retry_after_success_headers`]
+//!   (no retry after 2xx headers) and [`ClientBuilder::lenient_tool_input`]
+//!   (the SDK's partial JSON parse, see [`partial_json`]).
 //! - Dropping the [`MessageStream`] closes the connection (barge-in).
 //! - [`hooks`] expose the exact request and SSE frames for parity tests; the
 //!   `replay` feature feeds recorded `.sse` bytes through the real pipeline.
@@ -56,6 +60,7 @@ pub mod error;
 pub mod event;
 pub mod hooks;
 pub mod message;
+pub mod partial_json;
 #[cfg(feature = "replay")]
 pub mod replay;
 pub mod request;
@@ -64,7 +69,7 @@ pub mod sse;
 pub mod stream;
 
 pub use accumulator::Accumulator;
-pub use client::{Client, ClientBuilder};
+pub use client::{AuthScheme, Client, ClientBuilder};
 pub use error::{ApiErrorBody, Error, TimeoutKind};
 pub use event::{Delta, StreamEvent, parse_frame};
 pub use message::Message;
