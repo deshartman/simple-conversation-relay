@@ -1,4 +1,3 @@
-#![allow(dead_code)]
 //! Timing and retry tests against a scripted transport on tokio's paused clock: no
 //! sockets, no wall-clock sleeps, exact virtual time.
 
@@ -323,4 +322,282 @@ async fn connect_timeout_maps_to_timeout_connect() {
         "{err:?}"
     );
     assert!(err.is_retryable());
+}
+
+// ---- Phase 4: retries --------------------------------------------------------
+
+#[tokio::test(start_paused = true)]
+async fn retries_429_then_succeeds_with_backoff_within_bounds() {
+    let (c, seen) = client_with(vec![status(429, vec![]), ok_stream()], |_| {});
+    let (meta, stream) = c
+        .stream_with_meta(req().extra("temperature", serde_json::json!(0.5)))
+        .await
+        .unwrap();
+    assert_eq!(meta.retries, 1);
+    assert_eq!(count(&seen), 2);
+    let d = gap(&seen, 0);
+    // initial 0.5 s, jitter removes up to 25 %.
+    assert!(
+        d >= Duration::from_millis(375) && d <= Duration::from_millis(500),
+        "{d:?}"
+    );
+    let items: Vec<_> = stream.collect().await;
+    assert!(items.iter().all(Result::is_ok));
+    let s = seen.lock().unwrap();
+    assert_eq!(s[0].body, s[1].body, "identical body on every attempt");
+}
+
+#[tokio::test(start_paused = true)]
+async fn exhausts_retries_on_500_and_returns_the_last_error() {
+    let (c, seen) = client_with(vec![status(500, vec![])], |_| {});
+    let err = c.stream(req()).await.unwrap_err();
+    assert_eq!(err.status(), Some(500));
+    assert_eq!(count(&seen), 3, "1 attempt + 2 retries");
+    let (d0, d1) = (gap(&seen, 0), gap(&seen, 1));
+    assert!(
+        d0 >= Duration::from_millis(375) && d0 <= Duration::from_millis(500),
+        "{d0:?}"
+    );
+    assert!(
+        d1 >= Duration::from_millis(750) && d1 <= Duration::from_millis(1000),
+        "{d1:?}"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn exact_backoff_sequence_without_jitter_is_capped_at_max_delay() {
+    let (c, seen) = client_with(vec![status(503, vec![])], |c| {
+        c.retry = RetryConfig::default().jitter(0.0).max_retries(6);
+    });
+    let _ = c.stream(req()).await.unwrap_err();
+    assert_eq!(count(&seen), 7);
+    let gaps: Vec<_> = (0..6).map(|i| gap(&seen, i)).collect();
+    let want = [500, 1000, 2000, 4000, 8000, 8000].map(Duration::from_millis);
+    assert_eq!(gaps, want);
+}
+
+#[tokio::test(start_paused = true)]
+async fn max_retries_zero_means_one_attempt() {
+    let (c, seen) = client_with(vec![status(429, vec![])], |c| {
+        c.retry = RetryConfig::default().max_retries(0);
+    });
+    let err = c.stream(req()).await.unwrap_err();
+    assert_eq!(err.status(), Some(429));
+    assert_eq!(count(&seen), 1);
+
+    let (c, seen) = client_with(vec![Attempt::Io], no_retry);
+    assert!(matches!(
+        c.stream(req()).await.unwrap_err(),
+        Error::Transport { .. }
+    ));
+    assert_eq!(count(&seen), 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn per_request_retry_override_wins() {
+    let (c, seen) = client_with(vec![status(500, vec![])], |_| {});
+    let _ = c
+        .stream(req().retry(RetryConfig::disabled()))
+        .await
+        .unwrap_err();
+    assert_eq!(count(&seen), 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn does_not_retry_other_4xx() {
+    for code in [400, 401, 403, 404, 422] {
+        let (c, seen) = client_with(vec![status(code, vec![])], |_| {});
+        let err = c.stream(req()).await.unwrap_err();
+        assert_eq!(err.status(), Some(code));
+        assert!(!err.is_retryable());
+        assert_eq!(count(&seen), 1, "status {code}");
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn retries_408_409_and_every_5xx_class_status() {
+    for code in [408, 409, 500, 502, 503, 504] {
+        let (c, seen) = client_with(vec![status(code, vec![]), ok_stream()], |_| {});
+        let (meta, _) = c.stream_with_meta(req()).await.unwrap();
+        assert_eq!(meta.retries, 1, "status {code}");
+        assert_eq!(count(&seen), 2);
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn x_should_retry_overrides_the_status() {
+    let (c, seen) = client_with(vec![status(503, vec![("x-should-retry", "false")])], |_| {});
+    let _ = c.stream(req()).await.unwrap_err();
+    assert_eq!(count(&seen), 1);
+
+    let (c, seen) = client_with(
+        vec![status(400, vec![("x-should-retry", "true")]), ok_stream()],
+        |_| {},
+    );
+    let (meta, _) = c.stream_with_meta(req()).await.unwrap();
+    assert_eq!((meta.retries, count(&seen)), (1, 2));
+}
+
+#[tokio::test(start_paused = true)]
+async fn honours_retry_after_ms_then_retry_after() {
+    let (c, seen) = client_with(
+        vec![status(429, vec![("retry-after-ms", "10")]), ok_stream()],
+        no_jitter,
+    );
+    c.stream(req()).await.unwrap();
+    assert_eq!(gap(&seen, 0), Duration::from_millis(10));
+
+    let (c, seen) = client_with(
+        vec![status(429, vec![("retry-after", "2")]), ok_stream()],
+        no_jitter,
+    );
+    c.stream(req()).await.unwrap();
+    assert_eq!(gap(&seen, 0), S(2));
+
+    let (c, seen) = client_with(
+        vec![
+            status(429, vec![("retry-after-ms", "0"), ("retry-after", "1.5")]),
+            ok_stream(),
+        ],
+        no_jitter,
+    );
+    c.stream(req()).await.unwrap();
+    assert_eq!(gap(&seen, 0), Duration::from_millis(1500));
+}
+
+#[tokio::test(start_paused = true)]
+async fn server_delay_above_max_server_delay_falls_back_to_backoff() {
+    // Voice-server setting: cap of 2 s. A 30 s request is ignored, not clamped.
+    let (c, seen) = client_with(
+        vec![status(429, vec![("retry-after", "30")]), ok_stream()],
+        |c| c.retry = RetryConfig::default().jitter(0.0).max_server_delay(S(2)),
+    );
+    c.stream(req()).await.unwrap();
+    assert_eq!(gap(&seen, 0), Duration::from_millis(500));
+
+    // Just under the cap is honoured.
+    let (c, seen) = client_with(
+        vec![status(429, vec![("retry-after-ms", "1900")]), ok_stream()],
+        |c| c.retry = RetryConfig::default().jitter(0.0).max_server_delay(S(2)),
+    );
+    c.stream(req()).await.unwrap();
+    assert_eq!(gap(&seen, 0), Duration::from_millis(1900));
+}
+
+#[tokio::test(start_paused = true)]
+async fn honor_retry_after_false_uses_backoff() {
+    let (c, seen) = client_with(
+        vec![status(429, vec![("retry-after-ms", "10")]), ok_stream()],
+        |c| c.retry = RetryConfig::default().jitter(0.0).honor_retry_after(false),
+    );
+    c.stream(req()).await.unwrap();
+    assert_eq!(gap(&seen, 0), Duration::from_millis(500));
+}
+
+#[tokio::test(start_paused = true)]
+async fn retries_transport_errors_header_timeouts_and_connect_timeouts() {
+    for first in [Attempt::Io, Attempt::Hang, Attempt::ConnectTimeout] {
+        let (c, seen) = client_with(vec![first, ok_stream()], |c| {
+            c.response_headers_timeout = S(30)
+        });
+        let (meta, _) = c.stream_with_meta(req()).await.unwrap();
+        assert_eq!((meta.retries, count(&seen)), (1, 2));
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn retry_on_connect_error_false_disables_those_retries() {
+    for first in [Attempt::Io, Attempt::Hang, Attempt::ConnectTimeout] {
+        let (c, seen) = client_with(vec![first, ok_stream()], |c| {
+            c.retry = RetryConfig::default().retry_on_connect_error(false);
+        });
+        assert!(c.stream(req()).await.is_err());
+        assert_eq!(count(&seen), 1);
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn retries_a_200_whose_connection_drops_before_any_body_byte() {
+    // Empty body (clean close), body error, and silence past the idle timeout.
+    for first in [ok(vec![]), ok(vec![Body::Err]), ok(vec![Body::Hang])] {
+        let (c, seen) = client_with(vec![first, ok_stream()], |c| c.idle_timeout = Some(S(5)));
+        let (meta, stream) = c.stream_with_meta(req()).await.unwrap();
+        assert_eq!((meta.retries, count(&seen)), (1, 2));
+        let items: Vec<_> = stream.collect().await;
+        assert!(items.iter().all(Result::is_ok));
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn never_retries_after_the_first_body_byte() {
+    // Body error after a byte.
+    let (c, seen) = client_with(
+        vec![ok(vec![Body::Chunk(DELTA), Body::Err]), ok_stream()],
+        |_| {},
+    );
+    let items: Vec<_> = c.stream(req()).await.unwrap().collect().await;
+    assert_eq!(items.len(), 2);
+    assert!(items[0].is_ok());
+    assert!(matches!(
+        items[1],
+        Err(Error::Transport {
+            retryable: false,
+            ..
+        })
+    ));
+    assert_eq!(count(&seen), 1);
+
+    // Clean EOF without a terminal event.
+    let (c, seen) = client_with(vec![ok(vec![Body::Chunk(DELTA)]), ok_stream()], |_| {});
+    let items: Vec<_> = c.stream(req()).await.unwrap().collect().await;
+    assert!(matches!(items[1], Err(Error::StreamEnded)));
+    assert_eq!(count(&seen), 1);
+
+    // Idle timeout after a byte.
+    let (c, seen) = client_with(
+        vec![ok(vec![Body::Chunk(DELTA), Body::Hang]), ok_stream()],
+        |c| c.idle_timeout = Some(S(5)),
+    );
+    let items: Vec<_> = c.stream(req()).await.unwrap().collect().await;
+    assert!(matches!(items[1], Err(Error::Timeout(TimeoutKind::Idle))));
+    assert_eq!(count(&seen), 1);
+
+    // In-stream API errors are never retried either.
+    let failed = "data: {\"type\":\"response.failed\",\"response\":{\"error\":{\"code\":\"server_error\"}}}\n\n";
+    let (c, seen) = client_with(vec![ok(vec![Body::Chunk(failed)]), ok_stream()], |_| {});
+    let items: Vec<_> = c.stream(req()).await.unwrap().collect().await;
+    assert!(matches!(items[1], Err(Error::Api { .. })));
+    assert_eq!(count(&seen), 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn dropping_during_backoff_cancels_the_retry() {
+    let (c, seen) = client_with(vec![status(500, vec![])], no_jitter);
+    let r = tokio::time::timeout(Duration::from_millis(100), c.stream(req())).await;
+    assert!(r.is_err(), "still in the backoff sleep");
+    sleep(S(60)).await;
+    assert_eq!(count(&seen), 1, "no further attempt after the drop");
+}
+
+#[tokio::test(start_paused = true)]
+async fn http_error_exposes_retry_after_and_request_id() {
+    let (c, _) = client_with(
+        vec![status(
+            429,
+            vec![("retry-after-ms", "250"), ("x-request-id", "req_fake")],
+        )],
+        no_retry,
+    );
+    let Error::Http {
+        retry_after,
+        request_id,
+        retryable,
+        ..
+    } = c.stream(req()).await.unwrap_err()
+    else {
+        panic!()
+    };
+    assert_eq!(retry_after, Some(Duration::from_millis(250)));
+    assert_eq!(request_id.as_deref(), Some("req_fake"));
+    assert!(retryable);
 }
