@@ -100,7 +100,7 @@ Twilio signature validation, an authenticated and rate-limited `/outboundCall`, 
 │   ├── assets/
 │   │   ├── defaultContext.md    # Default LLM system prompt (markdown)
 │   │   ├── serverConfig.json    # TwiML config, silence detection, listen mode
-│   │   └── legs/                # Optional per-leg context.md overrides
+│   │   └── <key>.md             # Your own contexts (git-ignored), chosen by contextKey
 │   └── src/
 │       ├── server.ts                    # Express + WebSocket entrypoint
 │       ├── config/
@@ -411,7 +411,7 @@ curl -X POST '/updateResponseService' \
 # 1. Start the server (automatically creates defaults)
 npm run dev
 
-# 2. Make a test call (OpenAI mode uses defaultContext.md automatically)
+# 2. Make a test call (calls use defaultContext.md unless a contextKey picks another)
 # No additional setup required!
 ```
 
@@ -969,7 +969,7 @@ The `/conversation` endpoint provides a simple HTTP POST interface for messaging
 - **Unified Architecture**: Same OpenAIResponseService powers both voice and text conversations
 - **HTTP POST Interface**: Simple JSON request/response for messaging applications
 - **Session Management**: Stateful conversations with automatic GUID-based session tracking
-- **Shared Configuration**: Same context, manifest, and tools work across both channels
+- **Shared Configuration**: Same contexts and tools work across both channels
 - **Multi-Turn Conversations**: Full conversation history maintained across requests
 
 **✅ Benefits:**
@@ -1023,8 +1023,8 @@ curl -X POST http://localhost:3000/conversation \
 ### Architecture
 
 The `/conversation` endpoint shares the same underlying architecture as the `/conversation-relay` WebSocket endpoint:
-- **OpenAIResponseService**: Same response generation and tool execution
-- **CachedAssetsService**: Same context, manifest, and tool configurations
+- **Response service**: the same `RESPONSE_SERVICE_TYPE` service, response generation and tool execution
+- **ContextStore and ToolRegistry**: the same contexts and tools
 - **Session Independence**: Voice sessions (wsSessionsMap) and messaging sessions (conversationSessionMap) are independent
 
 This unified architecture enables developers to build conversational AI applications that work seamlessly across voice and messaging channels using a single backend service.
