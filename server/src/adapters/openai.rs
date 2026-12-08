@@ -43,7 +43,7 @@ pub struct OpenAiProvider {
 
 impl OpenAiProvider {
     /// Like `new OpenAI({ baseURL })`: the base URL is used as given and the key, organisation and project come from the
-    /// environment (`OPENAI_API_KEY` is also in the config; the SDK reads `OPENAI_ORG_ID` and `OPENAI_PROJECT_ID` itself).
+    /// config (process env over env file).
     pub fn new(config: &ServerConfig) -> Result<Self, String> {
         // Node's `fetch` ignores proxy variables; so does this.
         let http = reqwest::Client::builder().no_proxy().connect_timeout(Duration::from_secs(10)).build().map_err(|e| e.to_string())?;
@@ -59,11 +59,10 @@ impl OpenAiProvider {
             Some(idle) => builder.idle_timeout(idle),
             None => builder.no_idle_timeout(),
         };
-        let from_env = |name: &str| std::env::var(name).ok().filter(|v| !v.is_empty());
-        if let Some(org) = from_env("OPENAI_ORG_ID") {
+        if let Some(org) = config.openai_org_id.clone() {
             builder = builder.organization(org);
         }
-        if let Some(project) = from_env("OPENAI_PROJECT_ID") {
+        if let Some(project) = config.openai_project_id.clone() {
             builder = builder.project(project);
         }
         Ok(Self { client: builder.build().map_err(|e| e.to_string())?, model: config.openai_model.clone() })

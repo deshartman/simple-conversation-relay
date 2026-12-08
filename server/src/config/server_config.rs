@@ -96,6 +96,9 @@ pub struct ServerConfig {
     pub openai_effort: Option<String>,
     /// OpenAI-compatible endpoint; point at a proxy (e.g. LiteLLM) to use its virtual keys.
     pub openai_base_url: String,
+    /// `OPENAI_ORG_ID` / `OPENAI_PROJECT_ID`: Node's SDK reads them from `process.env`, which dotenv fills from the env file.
+    pub openai_org_id: Option<String>,
+    pub openai_project_id: Option<String>,
     pub anthropic_api_key: Option<String>,
     pub anthropic_model: String,
     pub anthropic_max_tokens: u64,
@@ -162,6 +165,8 @@ impl ServerConfig {
             openai_model: or("OPENAI_MODEL", "gpt-4o"),
             openai_effort,
             openai_base_url: or("OPENAI_BASE_URL", DEFAULT_OPENAI_BASE_URL),
+            openai_org_id: get("OPENAI_ORG_ID").filter(|v| !v.is_empty()),
+            openai_project_id: get("OPENAI_PROJECT_ID").filter(|v| !v.is_empty()),
             anthropic_api_key: get("ANTHROPIC_API_KEY"),
             anthropic_model: or("ANTHROPIC_MODEL", "claude-sonnet-5-5"),
             anthropic_max_tokens,
@@ -199,6 +204,8 @@ impl ServerConfig {
             openai_model: "gpt-4o".into(),
             openai_effort: None,
             openai_base_url: DEFAULT_OPENAI_BASE_URL.into(),
+            openai_org_id: None,
+            openai_project_id: None,
             anthropic_api_key: Some("test-anthropic-key".into()),
             anthropic_model: "claude-sonnet-5-5".into(),
             anthropic_max_tokens: 1024,
@@ -714,5 +721,19 @@ mod tests {
         assert_eq!(merged("PORT").as_deref(), Some("2222"));
         assert_eq!(merged("TWILIO_EDGE").as_deref(), Some("fromfile"));
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn openai_org_and_project_come_from_the_env_file_and_real_env_wins() {
+        let from_file = super::super::dotenv::parse("OPENAI_ORG_ID=org-file\nOPENAI_PROJECT_ID=proj-file\n");
+        let real: HashMap<String, String> = [("OPENAI_ORG_ID".to_string(), "org-real".to_string())].into();
+        let mut pairs = COMPLETE.to_vec();
+        pairs.retain(|(k, _)| !k.starts_with("OPENAI_ORG") && !k.starts_with("OPENAI_PROJECT"));
+        let base = env(&pairs);
+        let get = |k: &str| real.get(k).or_else(|| from_file.get(k)).cloned().or_else(|| base(k));
+        let cfg = ServerConfig::from_lookup(&get).unwrap();
+        assert_eq!(cfg.openai_org_id.as_deref(), Some("org-real"));
+        assert_eq!(cfg.openai_project_id.as_deref(), Some("proj-file"));
+        assert_eq!(load(&COMPLETE).unwrap().openai_org_id, None);
     }
 }
