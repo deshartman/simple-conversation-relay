@@ -2,5 +2,43 @@
 name = "conversation-relay-kit"
 version = "0.1.0"
 edition = "2024"
+rust-version = "1.88"
+description = "Unofficial toolkit for a Twilio Conversation Relay voice server: TwiML, webhook signature validation, WebSocket frames and a small REST client."
+license = "MIT OR Apache-2.0"
+readme = "README.md"
+keywords = ["twilio", "twiml", "webhook", "voice", "websocket"]
+categories = ["api-bindings", "web-programming", "asynchronous"]
+publish = false
+
+[features]
+default = ["rest", "twiml", "signature", "relay", "json", "rustls"]
+# Skeleton: the features below gain their optional dependencies in the phase that implements them
+# (rest: reqwest, serde, thiserror, tokio; signature: hmac, sha1, sha2, base64, url,
+# percent-encoding; relay: serde, thiserror; axum: axum, http, bytes, form_urlencoded;
+# tracing: tracing; rustls / native-tls forward to reqwest).
+rest = ["json"]
+# TwiML writer and verbs. Zero dependencies on its own.
+twiml = []
+# `attrs_from_json` for twiml (serde_json with preserve_order, see README caveat).
+json = ["dep:serde_json", "serde_json/preserve_order", "serde_json/float_roundtrip"]
+signature = []
+relay = ["json"]
+axum = ["signature"]
+rustls = []
+native-tls = []
+tracing = []
 
 [dependencies]
+serde_json = { version = "1.0.157", optional = true }
+
+[dev-dependencies]
+quick-xml = "0.42.0"
+serde_json = { version = "1.0.157", features = ["preserve_order", "float_roundtrip"] }
+
+[[test]]
+name = "twiml_fixtures"
+required-features = ["twiml", "json"]
+
+[[test]]
+name = "twiml_golden"
+required-features = ["twiml"]

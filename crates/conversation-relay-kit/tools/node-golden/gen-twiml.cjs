@@ -164,6 +164,11 @@ const TREE_CASES = [
     tree: node("Response", [], [node("Say", [], [], "  é 😀 日本\n\ttrailing  ")]),
   },
   {
+    name: "text_before_children",
+    description: "An element with both text and children: text is written first (the generator adds text before children)",
+    tree: node("Response", [], [node("Say", [A("a", 1)], [node("Break", [A("time", "1s")])], "before")]),
+  },
+  {
     name: "deviation_object_attr",
     description: "DEVIATION: node prints [object Object] for an object attribute value; the crate must return Err instead",
     deviation: "object attribute values are rejected by the crate",

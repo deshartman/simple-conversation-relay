@@ -1,14 +1,21 @@
-pub fn add(left: u64, right: u64) -> u64 {
-    left + right
-}
+//! Unofficial toolkit for a Twilio Conversation Relay voice server.
+//!
+//! Not affiliated with, endorsed by, or sponsored by Twilio Inc. "Twilio" and "Conversation
+//! Relay" are trademarks of their owner and are used only to describe API compatibility.
+//!
+//! Modules, each behind its own Cargo feature:
+//!
+//! | Feature | Module | Status |
+//! |---|---|---|
+//! | `twiml` | [`twiml`] | implemented |
+//! | `json` | `attrs_from_json` for [`twiml`] | implemented |
+//! | `signature` | webhook signature validation | planned |
+//! | `relay` | WebSocket frame types | planned |
+//! | `rest` | create a call, send an SMS | planned |
+//!
+//! Behaviour follows twilio-node 6.4.0; see `NOTICE`.
+#![forbid(unsafe_code)]
+#![warn(missing_docs)]
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn it_works() {
-        let result = add(2, 2);
-        assert_eq!(result, 4);
-    }
-}
+#[cfg(feature = "twiml")]
+pub mod twiml;
