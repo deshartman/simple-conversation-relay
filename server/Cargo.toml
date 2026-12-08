@@ -18,9 +18,9 @@ path = "src/main.rs"
 # `git = ..., tag = ...` form comes with the tags, before the v5.0.0 release). Only `src/adapters/`
 # imports them (tests/boundaries.rs). The two LLM crates are declared for Phases 5 and 7.
 [dependencies]
-conversation-relay-kit = { path = "../../../../03_Personal/Rust/conversation-relay-kit", default-features = false, features = ["rest", "twiml", "signature", "relay", "rustls"] }
-responses-stream = { path = "../../../../03_Personal/Rust/responses-stream" }
-claude-messages-stream = { path = "../../../../03_Personal/Rust/claude-messages-stream" }
+conversation-relay-kit = { path = "../crates/conversation-relay-kit", default-features = false, features = ["rest", "twiml", "signature", "relay", "rustls"] }
+responses-stream = { path = "../crates/responses-stream" }
+claude-messages-stream = { path = "../crates/claude-messages-stream" }
 
 async-trait = "0.1"
 axum = { version = "0.8", features = ["ws"] }

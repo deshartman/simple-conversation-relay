@@ -1,0 +1,217 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # ---------------------------------------------------------------- responses-stream
+  responses-stream-fmt:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: crates/responses-stream } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - run: cargo fmt --check
+
+  responses-stream-clippy:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: crates/responses-stream } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo clippy --all-targets --all-features -- -D warnings
+      - run: cargo clippy --all-targets --no-default-features -- -D warnings
+
+  responses-stream-test:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    defaults: { run: { working-directory: crates/responses-stream } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test
+      - run: cargo test --all-features
+
+  responses-stream-features:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: crates/responses-stream } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo check --no-default-features
+      - run: cargo check --no-default-features --features native-tls
+      - run: cargo check --all-features --examples
+
+  responses-stream-msrv:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: crates/responses-stream } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.88
+      - run: cargo test
+
+  responses-stream-docs:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: crates/responses-stream } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo doc --all-features --no-deps
+        env:
+          RUSTDOCFLAGS: -D warnings
+
+  # ---------------------------------------------------------------- claude-messages-stream
+  claude-messages-stream-fmt:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: crates/claude-messages-stream } }
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - run: cargo fmt --check
+
+  claude-messages-stream-clippy:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: crates/claude-messages-stream } }
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - run: cargo clippy --all-targets --all-features -- -D warnings
+      - run: cargo clippy --all-targets --no-default-features -- -D warnings
+
+  claude-messages-stream-test:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    defaults: { run: { working-directory: crates/claude-messages-stream } }
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test
+      - run: cargo test --all-features
+      - run: cargo check --no-default-features --features native-tls
+
+  claude-messages-stream-msrv:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: crates/claude-messages-stream } }
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: dtolnay/rust-toolchain@1.88.0
+      - run: cargo check --all-features
+
+  claude-messages-stream-docs:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: crates/claude-messages-stream } }
+    env:
+      RUSTDOCFLAGS: -D warnings
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo doc --all-features --no-deps
+
+  # ---------------------------------------------------------------- conversation-relay-kit
+  kit-fmt:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: crates/conversation-relay-kit } }
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - run: cargo fmt --check
+
+  kit-clippy:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: crates/conversation-relay-kit } }
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - run: cargo clippy --all-targets --all-features -- -D warnings
+      - run: cargo clippy --no-default-features --features twiml -- -D warnings
+      - run: cargo clippy --no-default-features --features signature --all-targets -- -D warnings
+      - run: cargo clippy --no-default-features --features relay --all-targets -- -D warnings
+      - run: cargo clippy --no-default-features --features rest --all-targets -- -D warnings
+      - run: cargo clippy --no-default-features --features axum --all-targets -- -D warnings
+
+  kit-test:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    defaults: { run: { working-directory: crates/conversation-relay-kit } }
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test --all-features
+      - run: cargo build --examples --all-features
+      - run: cargo test
+      - run: cargo test --no-default-features --features twiml
+      - run: cargo test --no-default-features --features signature
+      - run: cargo test --no-default-features --features relay
+      - run: cargo test --no-default-features --features rest
+      - run: cargo test --no-default-features --features axum
+
+  kit-features:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: crates/conversation-relay-kit } }
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo build --no-default-features
+      - run: cargo build --no-default-features --features twiml
+      - run: cargo build --no-default-features --features signature
+      - run: cargo build --no-default-features --features relay
+      - run: cargo build --no-default-features --features rest
+      - run: cargo build --no-default-features --features axum
+      - run: cargo build --no-default-features --features tracing
+      - run: cargo build --no-default-features --features rest,native-tls
+      - name: twiml alone has zero dependencies
+        run: test "$(cargo tree --no-default-features --features twiml -e normal --prefix none | wc -l)" = "1"
+
+  kit-msrv:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: crates/conversation-relay-kit } }
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: dtolnay/rust-toolchain@1.88.0
+      - run: cargo build --all-features
+
+  kit-docs:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: crates/conversation-relay-kit } }
+    env:
+      RUSTDOCFLAGS: -D warnings
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo doc --all-features --no-deps
+
+  # ---------------------------------------------------------------- repo hygiene
+  hygiene:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - name: no plans, target or node_modules tracked
+        run: |
+          if git ls-files | grep -E '(^|/)(\.claude/plans|target|node_modules)(/|$)'; then
+            echo "forbidden paths are tracked"; exit 1
+          fi
+      - run: "! git grep -nE 'sk-[A-Za-z0-9]{20,}' -- . ':!Cargo.lock' ':!**/Cargo.lock'"
