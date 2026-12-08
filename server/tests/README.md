@@ -1,203 +1,96 @@
-# Test Suite
+# Tests
 
-Comprehensive test suite for the Conversation Relay server, focusing on Phase 1 IoC refactoring with centralized configuration.
+The Rust server is checked against the Node server it replaces. The Node server (`main`, v4.16.4) was run once against a fixed set of scenarios with fake Twilio, fake LLMs and a fake chatbot, and what it did was saved as **recordings**. The Rust server must do the same thing for each scenario. Around that sit ordinary unit and integration tests.
 
-## Structure
+Run everything from `server/`:
 
-```
-tests/
-├── unit/                    # Unit tests for individual components
-│   ├── config/             # ServerConfig tests
-│   │   └── ServerConfig.test.ts
-│   └── services/           # Service tests
-│       ├── TwilioService.test.ts
-│       └── OpenAIResponseService.test.ts
-├── integration/            # Integration tests
-│   └── server-initialization.test.ts
-├── fixtures/               # Test fixtures and mock data
-│   ├── .env.test-complete    # Complete test environment
-│   ├── .env.test-minimal     # Minimal test environment
-│   └── .env.test-incomplete  # Incomplete (for validation tests)
-├── setup.ts               # Global test setup
-└── README.md             # This file
-```
-
-## Running Tests
-
-### Run all tests
 ```bash
-npm test
+cargo test                       # all suites below
+cargo test --lib                 # unit tests in src/ only (fast, a second or two)
+cargo test --test replay         # the recorded scenarios (about 25 s)
+cargo test --test startup        # one integration suite
+cargo test tools::               # unit tests whose path starts with tools::
 ```
 
-### Watch mode (re-runs tests on file changes)
+There is no `cargo nextest` setup; plain `cargo test` is what the project uses. A full run is about 800 tests and takes under a minute once built. The tests use loopback ports only and never read your `.env*` files.
+
+## Suites
+
+| Suite | Where | What it checks |
+|---|---|---|
+| Unit tests | `#[cfg(test)]` modules in `src/` (329) | Config parsing, env-file parsing (against real Node `dotenv` goldens), tools, the session, silence handling, both LLM services, the adapters over the three crates, the asset cache and context store. |
+| `replay` | `tests/replay.rs` (453 scenarios) | The recorded scenarios, one test each. See below. |
+| `startup` | `tests/startup.rs` (13) | Service initialisation order, next-port retry, a missing initial context stopping the process. |
+| `sessions` | `tests/sessions.rs` (1) | Many WebSockets opening and closing against a real loopback server leave nothing behind. |
+| `boundaries` | `tests/boundaries.rs` (2) | Architecture rule: only `src/adapters/` imports the three API crates (`conversation-relay-kit`, `responses-stream`, `claude-messages-stream`), with one sanctioned re-export in `src/relay/frames.rs`. |
+| `harness_unit` | `tests/harness_unit.rs` (12) | The harness itself: fixtures are consistent and free of secrets, the fakes behave as scripted. |
+| `capture_llm` | `examples/capture_llm.rs` (4, run as a test target) | The helper that captures real LLM streams into `fixtures/sse/`. |
+
+Soak and fuzz tests (many concurrent calls against fakes, random frames into the reader) are being added by a separate piece of work. They run under the same `cargo test`; this file doesn't describe them yet.
+
+The counts are from the Phase 8c tree and will drift. Trust `cargo test`.
+
+## The replay harness
+
+`tests/replay.rs` loads every scenario in `tests/fixtures/scenarios/` and its recording in `tests/fixtures/recordings/`, runs the scenario against the Rust server, normalises both transcripts and compares them.
+
+- A **scenario** (`tests/fixtures/scenarios/<family>/<id>.json`) is the input: env vars, the assets directory contents, the fakes' scripts, and the steps (HTTP requests, WebSocket frames, signed or not).
+- A **recording** (`tests/fixtures/recordings/<family>/<id>.json`) is what the Node server did: HTTP responses, WebSocket frames both ways, requests the fakes received (Twilio REST, LLM, chatbot), log lines, exit codes. Each was recorded twice and saved only if both runs agreed.
+- The **comparator** (`tests/support/compare.rs`) replaces timestamps, SIDs and UUIDs with placeholders and compares order, not wall-clock time.
+- Families: `anthropic`, `auth`, `http_bot`, `openai`, `outbound`, `routes`, `startup`, `twiml`, `ws`. The test name is `[family] <id>`, so `cargo test --test replay -- twiml` runs the TwiML family and `cargo test --test replay -- openai_tool_parallel_calls` runs one scenario.
+- Three scenarios are ignored on purpose (`EXPECTED_DIFFERENCES` in `replay.rs`): their recordings contain V8 error text ("Cannot destructure property...", a `JSON.parse` message) that Rust can't and mustn't fake. `-- --include-ignored` runs them and they fail.
+- A few scenarios carry extra assertions on the Rust side (for example, at most one `last: true` per turn).
+
+### Support code
+
+`tests/support/` is shared by the replay tests and the recorder:
+
+- `fakes/`: loopback fakes for Twilio REST, the OpenAI and Anthropic streams (replayed from `fixtures/sse/`) and the HTTP chatbot.
+- `runner.rs`, `rust.rs`: run a scenario against the Rust server (in-process, except the `startup` family, which spawns the real binary with an empty environment).
+- `node.rs`: starts the Node server from a recording checkout. Only the recorder uses it.
+- `signer.rs`: signs requests the way Twilio does.
+
+## Fixtures
+
+```
+tests/fixtures/
+  scenarios/<family>/*.json    inputs
+  recordings/<family>/*.json   what Node did (453 files)
+  configs/*.json               serverConfig.json variants some scenarios use
+  sse/{openai,anthropic}/      captured LLM streams the fakes replay
+  dotenv/                      env-file parsing goldens made by real Node dotenv
+  header_policy.json           which request headers are compared
+  recording_meta.json          which commit, Node and library versions made the recordings
+```
+
+Fixtures contain no real credentials; `harness_unit` checks that.
+
+**Never edit a recording by hand to make a test pass.** If a recording is wrong, or a deliberate behaviour change makes it stale, change it deliberately: an explicit edit (or a re-record of just that scenario), a note in the commit and a line in `CHANGELOG.md`.
+
+### What the fixtures pin (so you know why a test failed)
+
+The recordings were made with the shipped `server/assets/serverConfig.json`, `server/assets/defaultContext.md` and the shipped tool set. So:
+
+- Changing a value in `serverConfig.json` fails the scenarios that print it (TwiML, `auth_connect_*`, `outbound_*`, `routes_connect_*`; a greeting edit alone fails about 40).
+- Editing `defaultContext.md` fails `openai_shipped_instructions` and `anthropic_shipped_system`. A new `<key>.md` fails nothing.
+- Registering a tool unconditionally fails three tool-set unit tests in `src/tools/mod.rs` and every OpenAI and Anthropic scenario (about 185), because each recorded request carries the `tools` array. A tool registered only when an optional setting is present fails nothing.
+
+These failures are the parity check doing its job on a fork that deliberately diverges. Decide per change whether to update the expectations (deliberately) or to treat the replay suite as covering the shipped files only.
+
+## Re-recording from `main`
+
+Re-recording overwrites fixtures. It needs Node and a checkout of `main` at the version being matched (v4.16.4, `0f3ae67`) with `npm install` done in its `server/`. It is a deliberate act, not part of normal development.
+
 ```bash
-npm run test:watch
+# from server/; --node-dir is the root of the main checkout
+cargo run --example record -- --node-dir ../../scr-main-recording                   # all scenarios, twice each
+cargo run --example record -- --node-dir ../../scr-main-recording --only openai_    # ids containing a substring
+cargo run --example record -- --node-dir ../../scr-main-recording --print <id>      # run once, print the transcript, write nothing
+cargo run --example record -- --node-dir ../../scr-main-recording --replay-node     # replay against Node itself (checks the comparator)
 ```
 
-### Interactive UI
-```bash
-npm run test:ui
-```
+`--scratch <dir>` changes the scratch directory (default: a temp dir). The recorder refuses to save a scenario whose two runs differ. After re-recording, update `tests/fixtures/recording_meta.json`, run `cargo test`, and review the diff of the recordings before committing.
 
-### Coverage report
-```bash
-npm run test:coverage
-```
+The scenario inputs are generated by `cargo run --example gen_scenarios` (committed, deterministic). Edit the generator in `examples/gen_scenarios/`, not the generated files.
 
-## Test Coverage
-
-### ServerConfig Tests
-- ✅ Environment variable loading
-- ✅ Required field validation
-- ✅ Environment-specific file selection (.env.dev, .env.prod)
-- ✅ Default values for optional fields
-- ✅ Test configuration factory (`forTesting()`)
-- ✅ Partial overrides in test config
-- ✅ Type safety (port as number)
-- ✅ Immutability of config properties
-
-### Service Tests
-
-#### TwilioService
-- ✅ Initialization with ServerConfig
-- ✅ Config values preferred over environment variables
-- ✅ Edge and region configuration
-- ✅ Backwards compatibility (works without config)
-- ✅ Service initialization flow
-
-#### OpenAIResponseService
-- ✅ Initialization with ServerConfig
-- ✅ Model selection from config
-- ✅ Listen mode configuration
-- ✅ Backwards compatibility
-- ✅ Multiple service instances with different configs
-
-### Integration Tests
-- ✅ Complete server initialization flow
-- ✅ Fail-fast validation
-- ✅ Initialization order: Config → Services → Server
-- ✅ Environment-specific configuration loading
-- ✅ Configuration consistency across services
-- ✅ Test configuration scenarios
-
-## Writing New Tests
-
-### Unit Test Template
-
-```typescript
-import { describe, it, expect, beforeEach } from 'vitest';
-import { YourService } from '../../../src/services/YourService.js';
-import { ServerConfig } from '../../../src/config/ServerConfig.js';
-
-describe('YourService', () => {
-    beforeEach(() => {
-        // Clean up before each test
-    });
-
-    describe('Feature group', () => {
-        it('should do something specific', () => {
-            const config = ServerConfig.forTesting();
-            const service = new YourService(config);
-
-            expect(service).toBeDefined();
-        });
-    });
-});
-```
-
-### Integration Test Template
-
-```typescript
-import { describe, it, expect } from 'vitest';
-import { ServerConfig } from '../../src/config/ServerConfig.js';
-
-describe('Feature Integration', () => {
-    it('should work end-to-end', () => {
-        const config = ServerConfig.forTesting();
-
-        // Test complete flow
-        expect(config).toBeDefined();
-    });
-});
-```
-
-## Test Fixtures
-
-### .env.test-complete
-Complete environment configuration with all optional fields.
-
-### .env.test-minimal
-Minimal environment with only required fields.
-
-### .env.test-incomplete
-Incomplete environment for testing validation errors.
-
-## Best Practices
-
-1. **Isolation**: Each test should be independent
-2. **Clean up**: Use `beforeEach` to reset state
-3. **Descriptive names**: Test names should describe what they verify
-4. **Single assertion**: Each test should verify one thing
-5. **Use fixtures**: Reuse test data from fixtures directory
-6. **Test edge cases**: Include validation, error cases, and boundaries
-7. **Mock external dependencies**: Use `vi.mock()` for external services
-
-## Mocking
-
-External dependencies are mocked to ensure tests are:
-- Fast (no network calls)
-- Reliable (no external service failures)
-- Isolated (test only your code)
-
-Example:
-```typescript
-vi.mock('twilio', () => {
-    return {
-        default: vi.fn(() => ({
-            calls: { create: vi.fn() }
-        }))
-    };
-});
-```
-
-## Continuous Integration
-
-These tests are designed to run in CI/CD pipelines:
-- No external dependencies required
-- Fast execution (< 5 seconds)
-- Clear failure messages
-- Exit codes for pipeline integration
-
-## Coverage Goals
-
-- **Unit tests**: 80%+ coverage of business logic
-- **Integration tests**: Critical paths covered
-- **Config validation**: 100% coverage (fail-fast is critical)
-
-## Troubleshooting
-
-### Tests fail with "Cannot find module"
-Ensure you've built the project:
-```bash
-npm run build
-```
-
-### Environment variable conflicts
-Tests use `beforeEach` to reset env vars. If tests interfere with each other, check the setup.ts file.
-
-### Mock not working
-Verify the mock path matches the import path exactly:
-```typescript
-vi.mock('twilio', () => { ... });  // Correct
-vi.mock('./twilio', () => { ... }); // Wrong if imported as 'twilio'
-```
-
-## Future Test Areas
-
-As the IoC refactoring progresses:
-
-- **Phase 2**: Tests for external client injection
-- **Phase 3**: Tests for tool factory pattern
-- **Phase 4**: Tests for IoC container
-
-Each phase will add new test files following this structure.
+Real LLM streams (`fixtures/sse/`) are captured with `examples/capture_llm.rs`, which proxies a real upstream, refuses any non-loopback upstream unless `CAPTURE_LLM_GO_AHEAD=yes` is set, and needs a real key. Nothing in `cargo test` does that.

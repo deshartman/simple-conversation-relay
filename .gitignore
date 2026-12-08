@@ -1,7 +1,8 @@
 server/.env*
 !server/.env.example
 
-# Rust (v5.rust)
+# Rust
+target/
 server/target/
 server/.cargo/config.toml
 

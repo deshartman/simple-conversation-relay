@@ -5,7 +5,7 @@ description: Change server/assets/serverConfig.json, the Conversation Relay call
 
 # Edit the server config
 
-`server/assets/serverConfig.json` is read **once at startup** and cached by `CachedAssetsService`. There is no reload route, so **restart the server after every edit**. Credentials and URLs are not in this file; they're env vars (`server/.env.example`).
+`server/assets/serverConfig.json` is read **once at startup** (from `ASSETS_DIR`, default `./assets` relative to `server/`) and cached by `CachedAssetsService`. It's a runtime file, not compiled in, so no rebuild is needed, but there is no reload route, so **restart the server after every edit**. Credentials and URLs are not in this file; they're env vars (`server/.env.example`).
 
 ## Sections
 
@@ -24,7 +24,7 @@ Keep every section key present. The code reads `ConversationRelay` and `Server` 
 
 ### `ConversationRelay.Configuration`: the `<ConversationRelay>` TwiML
 
-- Every key except `languages` and `parameters` becomes a `<ConversationRelay>` attribute **as written**: `welcomeGreeting`, `ttsProvider`, `voice`, `transcriptionProvider`, `speechModel`, `interruptible`, `interruptSensitivity`, `dtmfDetection`, `ttsLanguage`, `transcriptionLanguage`, `hints`, and so on (`TwilioService.connectConversationRelay`).
+- Every key except `languages` and `parameters` becomes a `<ConversationRelay>` attribute **as written**: `welcomeGreeting`, `ttsProvider`, `voice`, `transcriptionProvider`, `speechModel`, `interruptible`, `interruptSensitivity`, `dtmfDetection`, `ttsLanguage`, `transcriptionLanguage`, `hints`, and so on (`server/src/twilio/connect.rs`).
 - Values of `""`, `null` or `[]` are left out, so Twilio's default applies. Set `""` to drop an attribute rather than deleting the key.
 - **Nothing validates the names or values.** A misspelled attribute goes to Twilio, which can fail the call's TwiML. Check names, allowed values, and which `voice` IDs suit which `ttsProvider` against the ConversationRelay TwiML docs (<https://www.twilio.com/docs/voice/twiml/connect/conversationrelay>), or the Twilio docs tool if one is connected.
 - `url` and the `/handoff` action URL are set by code from `SERVER_BASE_URL`. Don't add them here.
@@ -53,20 +53,25 @@ The "are you still there?" reminders. Each run of `secondsThreshold` seconds of 
 
 ### `Server.ListenMode.enabled`
 
-When `true`, **every** call starts in listen mode: the agent hears and runs tools but doesn't speak, until `set-listen-mode` turns it off. Usually leave this `false` and set it per call instead (`v4.outbound` starts outbound calls in listen mode that way).
+When `true`, **every** call starts in listen mode: the agent hears and runs tools but doesn't speak, until `set-listen-mode` turns it off. Usually leave this `false` and set it per call instead (for example by starting outbound calls in listen mode).
 
 ## Steps
 
 1. Confirm what the user wants to hear or change. Ask about voice, provider and language choices if they weren't given.
-2. Edit only the keys involved. Keep the 2-space JSON format.
-3. Validate the JSON, then run the TwiML and config tests from the repo root:
+2. Edit only the keys involved. Keep the file's existing indentation (4 spaces).
+3. Validate the JSON and run the config unit tests from `server/`:
    ```bash
-   node -e 'JSON.parse(require("fs").readFileSync("server/assets/serverConfig.json","utf8"))' && echo valid
-   cd server && NODE_ENV=test node_modules/.bin/vitest run tests/unit/services/TwilioService.twiml.test.ts tests/unit/services/CachedAssetsService.test.ts
+   python3 -c 'import json; json.load(open("assets/serverConfig.json"))' && echo valid
+   cargo test assets::
    ```
-4. Restart the server. The log shows `Cache initialized: N languages`, and on a call `Languages from …: <codes>`. Offer the user a test call; for voice and greeting changes that's the only real check.
-5. `serverConfig.json` is committed. `server/assets/serverConfig copy.json`, if present, is an untracked local file, so don't edit it.
+4. **Know what the recorded fixtures pin.** The replay suite (`cargo test --test replay`) was recorded from the Node server against the **shipped** `serverConfig.json`, so changing a value in that file fails the scenarios that print it: the TwiML scenarios (`cargo test --test replay -- twiml`), the `auth_connect_*`, `outbound_*` and `routes_connect_*` ones that return TwiML, and a few LLM ones. A greeting change alone fails about 40. That is expected, not a bug. Tell the user, then either:
+   - leave the goldens alone and treat `cargo test` as covering the shipped config only (use `cargo test --lib` plus `cargo test --test startup` as the sanity check for a customised file), or
+   - update the expected TwiML in the affected `server/tests/fixtures/recordings/` files **deliberately**, by an explicit edit with a note in the commit and the CHANGELOG. Never re-record from `main` to make them pass (re-recording is a deliberate act, see `server/tests/README.md`), and never regenerate silently.
+
+   New `Configuration` attributes are emitted as written (see above), so a TwiML golden changes whenever the shipped file does.
+5. Restart the server (stop it, then `cd server && cargo run`). The log shows `Cache initialized: N languages`, and on a call `Languages from …: <codes>`. Offer the user a test call; for voice and greeting changes that's the only real check.
+6. `serverConfig.json` is committed. `server/assets/serverConfig copy.json`, if present, is an untracked local file, so don't edit it.
 
 ## Branches
 
-`serverConfig.json` and its loader are the same on all branches. Shared changes go on `main` (in a worktree under `.claude/worktrees/`) and flow out by merging main into the others. Ask before pushing. A branch-specific voice or greeting belongs on that branch only.
+Shared changes go in a worktree under `.claude/worktrees/`. Ask before pushing. A branch-specific voice or greeting belongs on that branch only.

@@ -1,156 +1,62 @@
 # Test Suite Summary
 
-## ✅ Test Results
+A snapshot of `cargo test` (from `server/`) at the Phase 8c tree. Counts drift as tests are added; `tests/README.md` explains the suites and how to run them.
 
 ```
- Test Files  4 passed (4)
-      Tests  41 passed | 3 skipped (44)
-   Duration  359ms
+unittests src/lib.rs        329 passed
+unittests src/main.rs         0
+tests/boundaries.rs           2 passed
+tests/harness_unit.rs        12 passed
+tests/replay.rs             450 passed, 3 ignored (453 recorded scenarios)
+tests/sessions.rs             1 passed
+tests/startup.rs             13 passed
+examples/capture_llm.rs       4 passed
+doc-tests                     0
 ```
 
-## 📊 Coverage By Area
-
-### ServerConfig (20 tests, 17 passing, 3 skipped)
-- ✅ Load complete configuration from environment
-- ✅ Load minimal configuration with defaults
-- ✅ Validate required fields exist
-- ✅ Handle PORT as number
-- ✅ Set nodeEnv from NODE_ENV
-- ✅ Default nodeEnv to development
-- ✅ Handle optional Twilio edge/region
-- ✅ Handle missing optional Twilio edge/region
-- ✅ Create test config with default values
-- ✅ Allow partial overrides
-- ✅ Allow complete overrides
-- ✅ Create independent config instances
-- ✅ Have readonly properties
-- ✅ Select .env.dev for dev environment
-- ✅ Select .env.prod for production environment
-- ✅ Select .env for other environments
-- ✅ Ensure port is a number
-- ⏭️ Skip: Throw error when required variables are missing (needs isolated env)
-- ⏭️ Skip: Default PORT to 3000 if not specified (loads from real .env)
-
-### TwilioService (6 tests, all passing)
-- ✅ Initialize with config parameters
-- ✅ Use config values over environment variables
-- ✅ Handle edge and region from config
-- ✅ Work without edge and region
-- ✅ Fallback to environment variables (backwards compatibility)
-- ✅ Handle missing environment variables gracefully
-
-### OpenAIResponseService (8 tests, all passing)
-- ✅ Initialize with config model parameter
-- ✅ Use config model over environment variable
-- ✅ Work with listen mode enabled
-- ✅ Work with listen mode disabled
-- ✅ Fallback to environment variables (backwards compatibility)
-- ✅ Use default model when env var not set
-- ✅ Create multiple services with different configs
-- ✅ Handle empty tool manifest
-
-### Integration Tests (7 tests, 6 passing, 1 skipped)
-- ✅ Load config and initialize services successfully
-- ✅ Validate initialization order: Config → Services → Server
-- ✅ Load development configuration correctly
-- ✅ Load production configuration correctly
-- ✅ Provide consistent config across multiple service instantiations
-- ✅ Support test configuration for unit tests
-- ✅ Support custom test scenarios with overrides
-- ⏭️ Skip: Fail fast when config is incomplete (needs isolated env)
-
-## 🎯 Key Testing Achievements
-
-1. **Comprehensive Coverage**: 41 passing tests covering all major functionality
-2. **Service Integration**: Verified services work with ServerConfig injection
-3. **Backwards Compatibility**: Confirmed services still work without config
-4. **Test Utilities**: `ServerConfig.forTesting()` makes writing tests easy
-5. **Environment Isolation**: Setup file ensures tests don't interfere
-6. **Fast Execution**: Full suite runs in <400ms
-
-## 📝 Test Patterns Established
-
-### Unit Test Pattern
-```typescript
-describe('ServiceName', () => {
-    beforeEach(() => {
-        // Clean up before each test
-    });
-
-    it('should do something specific', () => {
-        const config = ServerConfig.forTesting();
-        const service = new Service(config);
-
-        expect(service).toBeDefined();
-    });
-});
-```
-
-### Integration Test Pattern
-```typescript
-describe('Feature Integration', () => {
-    it('should work end-to-end', () => {
-        const config = ServerConfig.forTesting();
-
-        // Test complete flow
-        expect(config).toBeDefined();
-    });
-});
-```
-
-## 🔧 Running Tests
+Checks run before a change is committed:
 
 ```bash
-# Run all tests
-npm test
-
-# Watch mode (auto-rerun on changes)
-npm run test:watch
-
-# Interactive UI
-npm run test:ui
-
-# Coverage report
-npm run test:coverage
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test
 ```
 
-## 📚 Test Fixtures
+## Coverage by area
 
-- `.env.test-complete`: Complete configuration with all optional fields
-- `.env.test-minimal`: Minimal configuration with only required fields
-- `.env.test-incomplete`: Incomplete configuration for validation testing
+### Unit tests in `src/` (329)
+- **Config** (`config/`): every environment variable, defaults, required variables per response service, `PORT` range, `NODE_ENV` to env-file selection (`.env.prod`, `.env.dev`, `.env`), and the env-file parser against goldens made by real Node `dotenv` (`tests/fixtures/dotenv/`).
+- **Tools** (`tools/`): registration rules (which tools exist for which contexts and settings), the JSON each tool returns (key order matters to the model), the call actions, and the tool definitions byte-compared with a recorded Anthropic request.
+- **Session and silence** (`relay/`): frame parsing, the per-call actor, silence reminders and unresponsive hang-up, listen mode, language handling.
+- **Response services** (`service/`): OpenAI, Anthropic and HTTP bot turns, interruption, tool loops, history, the farewell before a transfer.
+- **Adapters** (`adapters/`): the thin layer over `conversation-relay-kit`, `responses-stream` and `claude-messages-stream` (stream parsing, error text, retries).
+- **Assets** (`assets/`): server-config cache, context store, the initial-context rule.
+- **HTTP guards** (`http/`): Twilio signature checks, outbound bearer auth and rate limit, WebSocket upgrade validation.
 
-## ⚠️ Known Limitations
+### Replay scenarios (453, 450 run)
+| Family | Recordings | What it covers |
+|---|---|---|
+| `anthropic` | 71 | Anthropic turns, errors and retries, caching, tools, interruption, base URL handling |
+| `auth` | 56 | Signature validation on `/connectConversationRelay`, `/handoff`, `/twilioStatusCallback` and the WebSocket |
+| `http_bot` | 37 | HTTP chatbot service, timeouts, error message, `ask-chatbot` |
+| `openai` | 117 | OpenAI turns, tool calls (parallel included), errors, reasoning effort, interruption |
+| `outbound` | 33 | `POST /outboundCall`: auth, rate limit, validation, Twilio errors, edge and region |
+| `routes` | 41 | Every HTTP route, trailing slash and case rules, malformed bodies, `/conversation`, `/updateResponseService` |
+| `startup` | 27 | Environment validation, port retry, missing or malformed assets |
+| `twiml` | 31 | The `<ConversationRelay>` TwiML for each configuration shape |
+| `ws` | 40 | The Conversation Relay WebSocket: setup, prompts, DTMF, interruption, silence, languages, close |
 
-### Skipped Tests (3)
+The 3 ignored scenarios have recordings containing V8 error text that Rust can't reproduce (listed in `EXPECTED_DIFFERENCES` in `tests/replay.rs`).
 
-Some tests are skipped because `ServerConfig.fromEnv()` loads from actual .env files in the server directory, making it difficult to test validation of missing variables without mocking or environment manipulation:
+### Integration suites
+- `startup`: initialisation order, next-port retry, a missing initial context.
+- `sessions`: sockets opening and closing leave no tasks behind.
+- `boundaries`: only `src/adapters/` imports the three API crates.
+- `harness_unit`: fixtures consistent and secret-free, fakes behave as scripted.
 
-1. **Validation of missing required variables**: Hard to test because .env.dev provides all required values
-2. **Default PORT behavior**: Always loads PORT from .env files
-3. **Fail-fast integration**: ServerConfig loads complete config from .env files
+### Soak and fuzz
+Soak and fuzz tests are being added by a separate unit of work and are not part of this snapshot.
 
-**Mitigation**: The validation logic is sound (verified by code review), and the `forTesting()` factory method provides full control for unit testing. In production, missing variables will cause immediate startup failure with clear error messages.
-
-## 🚀 Future Enhancements
-
-As the IoC refactoring progresses through phases, add tests for:
-
-- **Phase 2**: External client injection
-- **Phase 3**: Tool factory pattern
-- **Phase 4**: IoC container
-
-## ✨ Benefits Demonstrated
-
-1. **Type Safety**: TypeScript catches config misuse at compile time
-2. **Test Speed**: Fast test execution without real external services
-3. **Reliability**: Tests don't depend on external services or network
-4. **Clarity**: Clear test names describe exactly what's being verified
-5. **Maintainability**: Well-organized test structure easy to extend
-
----
-
-**Last Updated**: February 13, 2026
-**Test Framework**: Vitest 4.0.18
-**Total Test Files**: 4
-**Total Tests**: 44 (41 passed, 3 skipped)
+## Not covered by `cargo test`
+- Calls to the real Twilio, OpenAI or Anthropic APIs. Everything uses loopback fakes. Real behaviour is checked by a manual test call.
+- The three crates' own tests: run `cargo test` in each of `crates/*` (the CI workflow does).

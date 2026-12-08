@@ -7,7 +7,7 @@ description: Add or change a context (the LLM system prompt) for Conversation Re
 
 A **context** is the system prompt the LLM gets for a call: a markdown file `server/assets/<key>.md`. The key is the file name without `.md`, and must match `^[A-Za-z0-9_-]+$`. Every call starts on the context named by `AssetLoader.initialContext` in `server/assets/serverConfig.json` (shipped: `defaultContext`) unless told otherwise.
 
-Contexts are only used when `RESPONSE_SERVICE_TYPE` is `openai` or `anthropic`. In `http` mode (and `simple-tac` on the `v4.simple-tac` branch) the prompt lives in the external bot; say so if that's the mode the user runs.
+Contexts are only used when `RESPONSE_SERVICE_TYPE` is `openai` or `anthropic`. In `http` mode the prompt lives in the external bot; say so if that's the mode the user runs.
 
 ## 1. Decide what the user wants
 
@@ -31,11 +31,13 @@ It's spoken, not read:
 - Say numbers, dates and codes as they should be heard.
 - The greeting is not in the context. It's `welcomeGreeting` in `serverConfig.json` (use the **edit-server-config** skill).
 
+**Tests and `defaultContext.md`:** two recorded replay scenarios (`openai_shipped_instructions`, `anthropic_shipped_system`) pin the exact text of the shipped `defaultContext.md`, so editing that file fails them. A new `<key>.md` doesn't affect any test. If the user wants to change the default prompt, prefer a new context plus `AssetLoader.initialContext` (see the **edit-server-config** skill; note that changing `serverConfig.json` has its own test effects), or tell the user those two tests fail and why. Don't re-record to fix them.
+
 Keep edits to `defaultContext.md` surgical. Its Style and Response sections are tuned for voice, so don't rewrite them unless asked.
 
 ## 3. Incorporate tools
 
-Every registered tool is offered in every context; there are no per-context tool lists. List them with `ls server/src/tools/cr server/src/tools/llm`. Each tool's `description` already tells the model *what* it does. The context should say **when and how to use them in this use case**, by exact tool name:
+Every registered tool is offered in every context; there are no per-context tool lists. The call-control tools are in `server/src/tools/cr.rs`; `send-sms`, `change-context` and `ask-chatbot` are in `server/src/tools/llm.rs`. Each tool's `description` already tells the model *what* it does. The context should say **when and how to use them in this use case**, by exact tool name:
 - the business rules, e.g. "Only call `live-agent-handoff` after confirming the caller's name and reason."
 - the order, e.g. "Ask for the account number, then call `ask-chatbot` with it."
 - when *not* to use one, e.g. "Never call `switch-language` unless the caller asks for a language." (`defaultContext.md` has this rule.)
@@ -64,10 +66,10 @@ New context files are git-ignored on purpose, so users' own prompts stay local. 
 
 ## 7. Verify
 
-- Contexts are read on first use, then cached for the life of the process. **Restart the server after any edit.**
-- No code changes are needed for a context, so there's nothing to compile or test.
+- Contexts are plain files read at runtime from `ASSETS_DIR` (default `./assets`, relative to `server/`), on first use, then cached for the life of the process. **Restart the server after any edit** (stop it, then `cd server && cargo run`; an unchanged binary isn't rebuilt).
+- No code changes are needed for a context, so there's nothing to compile or test. A missing `initialContext` file stops the server at startup.
 - Offer a test call. The log shows `Loaded context '<key>' (N characters)` and `Using context '<key>' for this call`.
 
 ## Branches
 
-`v4.outbound` already has `outboundContext.md`, which outbound calls select by default. Context loading is the same on all branches. Make shared changes on `main` (in a worktree under `.claude/worktrees/`) and merge main into the others. Ask before pushing.
+Context loading is the same everywhere the Rust server runs. Make shared changes in a worktree under `.claude/worktrees/`. Ask before pushing.
