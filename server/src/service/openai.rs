@@ -898,6 +898,29 @@ mod tests {
         assert_eq!(input_types(&r.service.history()), ["function_call", "function_call_output", "assistant"]);
     }
 
+    #[tokio::test]
+    async fn the_real_change_context_tool_resets_history_through_the_epoch_path() {
+        let contexts = temp_assets("realswitch");
+        let keys = contexts.list_keys();
+        let tools = registry(vec![crate::tools::llm::change_context(contexts, keys)]);
+        let r = rig_with(
+            "realswitch",
+            vec![
+                Script::Events(text(&["first"])),
+                Script::Events(tool_turn(&[], "change-context", "{\"newContext\":\"campaign\",\"handoffSummary\":\"wants a refund\"}")),
+                Script::Events(text(&["ok"])),
+            ],
+            tools,
+            None,
+        );
+        r.prompt("hello").await;
+        assert_eq!(input_types(&r.service.history()), ["user", "assistant"]);
+        r.prompt("switch").await;
+        assert_eq!(r.service.instructions().unwrap(), "Campaign prompt\n\nContext handoff summary: wants a refund");
+        // The old turns are gone; the history restarts with the pair and the follow-up reply.
+        assert_eq!(input_types(&r.service.history()), ["function_call", "function_call_output", "assistant"]);
+    }
+
     // ---- OpenAIResponseService.stream.test.ts: reasoning effort ----------------------------------------------------------
 
     #[tokio::test]

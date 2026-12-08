@@ -70,6 +70,19 @@ pub trait Tool: Send + Sync {
             "strict": self.strict(),
         })
     }
+
+    /// The Anthropic `tools` entry: `strict` only when the tool is strict.
+    fn to_anthropic(&self) -> Value {
+        let mut entry = serde_json::json!({
+            "name": self.name(),
+            "description": self.description(),
+            "input_schema": self.parameters(),
+        });
+        if self.strict() {
+            entry["strict"] = Value::Bool(true);
+        }
+        entry
+    }
 }
 
 #[derive(Default)]
@@ -108,6 +121,11 @@ impl ToolRegistry {
     /// The `tools` array of a Responses request.
     pub fn list_for_openai(&self) -> Vec<Value> {
         self.tools.iter().map(|t| t.to_openai()).collect()
+    }
+
+    /// The `tools` array of a Messages request.
+    pub fn list_for_anthropic(&self) -> Vec<Value> {
+        self.tools.iter().map(|t| t.to_anthropic()).collect()
     }
 }
 
@@ -243,5 +261,101 @@ mod tests {
         assert_eq!(out.result.message, "enabled parameter is required and must be boolean");
         assert!(out.result.action.is_none());
         assert!(call(&registry, "send-dtmf", Value::Null).await.is_err());
+    }
+
+    // ---- tool-registry.test.ts (plan test 18) --------------------------------------------------------------------------
+
+    #[test]
+    fn lists_an_empty_registry_for_anthropic_as_empty() {
+        assert!(ToolRegistry::new().list_for_anthropic().is_empty());
+    }
+
+    struct Fixed {
+        name: &'static str,
+        strict: bool,
+        parameters: Value,
+    }
+
+    #[async_trait]
+    impl Tool for Fixed {
+        fn name(&self) -> &str {
+            self.name
+        }
+        fn description(&self) -> &str {
+            "d"
+        }
+        fn parameters(&self) -> &Value {
+            &self.parameters
+        }
+        fn strict(&self) -> bool {
+            self.strict
+        }
+        async fn call(&self, _args: Value, _ctx: &ToolCtx) -> Result<ToolOutput, String> {
+            unreachable!()
+        }
+    }
+
+    #[test]
+    fn maps_parameters_to_input_schema_and_sets_strict_only_for_strict_tools() {
+        let parameters =
+            json!({"type": "object", "properties": {"q": {"type": "string"}}, "required": ["q"], "additionalProperties": false});
+        let registry = ToolRegistry::new()
+            .register(Arc::new(Fixed { name: "loose", strict: false, parameters: parameters.clone() }))
+            .register(Arc::new(Fixed { name: "tight", strict: true, parameters: parameters.clone() }));
+        assert_eq!(
+            serde_json::to_string(&registry.list_for_anthropic()).unwrap(),
+            serde_json::to_string(&json!([
+                {"name": "loose", "description": "d", "input_schema": parameters},
+                {"name": "tight", "description": "d", "input_schema": parameters, "strict": true},
+            ]))
+            .unwrap()
+        );
+    }
+
+    /// The recorded Anthropic request carries the tools Node built; the Rust definitions must serialise to the same bytes.
+    #[test]
+    fn serialises_the_tools_byte_equal_to_the_anthropic_recording() {
+        let recorded: Value =
+            serde_json::from_str(include_str!("../../tests/fixtures/recordings/anthropic/anthropic_base_bare.json")).unwrap();
+        let registry = build_default_registry(&ServerConfig::for_testing(), &contexts(&["defaultContext"]), Arc::new(NoTwilio));
+        assert_eq!(
+            serde_json::to_string(&registry.list_for_anthropic()).unwrap(),
+            serde_json::to_string(&recorded["transcript"]["llm"]["anthropic"][0]["body"]["tools"]).unwrap()
+        );
+    }
+
+    // ---- cr/actions.test.ts (plan test 22) -----------------------------------------------------------------------------
+
+    #[tokio::test]
+    async fn maps_each_call_tool_to_its_action_and_requests_none_without_a_language() {
+        let registry = build_default_registry(&ServerConfig::for_testing(), &contexts(&["defaultContext"]), Arc::new(NoTwilio));
+        let action = |name: &'static str, args: Value| {
+            let registry = &registry;
+            async move { call(registry, name, args).await.unwrap().result.action }
+        };
+        assert_eq!(
+            action("end-call", json!({"conversationSummary": "s"})).await,
+            Some(CallAction::EndCall {
+                handoff_data: Some(r#"{"reasonCode":"end-call","reason":"Ending the call","conversationSummary":"s"}"#.into())
+            })
+        );
+        assert_eq!(
+            action("live-agent-handoff", json!({"summary": "s"})).await,
+            Some(CallAction::EndCall { handoff_data: Some(r#"{"reasonCode":"live-agent-handoff","reason":"s"}"#.into()) })
+        );
+        assert_eq!(action("send-dtmf", json!({"dtmfDigit": "6"})).await, Some(CallAction::SendDigits { digits: "6".into() }));
+        assert_eq!(
+            action("play-media", json!({"source": "https://x/a.mp3", "loop": 2})).await,
+            Some(CallAction::Play { source: "https://x/a.mp3".into(), loop_: Some(2.0), interruptible: None, preemptible: None })
+        );
+        assert_eq!(
+            action("switch-language", json!({"ttsLanguage": "fr-FR"})).await,
+            Some(CallAction::Language { tts_language: Some("fr-FR".into()), transcription_language: None })
+        );
+        assert_eq!(action("set-listen-mode", json!({"enabled": true})).await, Some(CallAction::ListenMode { enabled: true }));
+        assert_eq!(action("set-silence-detection", json!({"enabled": false})).await, Some(CallAction::Silence { enabled: false }));
+        let none = call(&registry, "switch-language", json!({})).await.unwrap();
+        assert!(!none.result.success);
+        assert!(none.result.action.is_none());
     }
 }
