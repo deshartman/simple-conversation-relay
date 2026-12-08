@@ -47,6 +47,7 @@ http-body-util = "0.1"
 hyper = { version = "1", features = ["http1", "server"] }
 hyper-util = { version = "0.1", features = ["tokio"] }
 libtest-mimic = "0.8"
+proptest = "1"
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "json", "stream"] }
 rcgen = { version = "0.14", default-features = false, features = ["ring", "pem"] }
 serde = { version = "1", features = ["derive"] }
