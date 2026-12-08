@@ -14,7 +14,7 @@ publish = false
 default = ["rest", "twiml", "signature", "relay", "json", "rustls"]
 # Skeleton: the features below gain their optional dependencies in the phase that implements them
 # (rest: reqwest, serde, thiserror, tokio; signature: hmac, sha1, sha2, base64, url [done];
-# relay: serde, thiserror; axum: axum, http, bytes, form_urlencoded;
+# relay: serde, thiserror [done]; axum: axum, http, bytes, form_urlencoded;
 # tracing: tracing; rustls / native-tls forward to reqwest).
 rest = ["json"]
 # TwiML writer and verbs. Zero dependencies on its own.
@@ -22,7 +22,7 @@ twiml = []
 # `attrs_from_json` for twiml (serde_json with preserve_order, see README caveat).
 json = ["dep:serde_json", "serde_json/preserve_order", "serde_json/float_roundtrip"]
 signature = ["dep:hmac", "dep:sha1", "dep:sha2", "dep:base64", "dep:url"]
-relay = ["json"]
+relay = ["json", "dep:serde", "dep:thiserror"]
 axum = ["signature"]
 rustls = []
 native-tls = []
@@ -35,6 +35,8 @@ sha1 = { version = "0.11.0", optional = true }
 sha2 = { version = "0.11.3", optional = true }
 base64 = { version = "0.23.1", optional = true }
 url = { version = "2.5.9", optional = true }
+serde = { version = "1.0.229", features = ["derive"], optional = true }
+thiserror = { version = "2.0.21", optional = true }
 
 [dev-dependencies]
 quick-xml = "0.42.0"
@@ -55,3 +57,7 @@ required-features = ["signature"]
 [[test]]
 name = "signature_negative"
 required-features = ["signature"]
+
+[[test]]
+name = "relay_roundtrip"
+required-features = ["relay"]

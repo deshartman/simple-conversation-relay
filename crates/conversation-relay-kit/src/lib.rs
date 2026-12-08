@@ -10,13 +10,15 @@
 //! | `twiml` | [`twiml`] | implemented |
 //! | `json` | `attrs_from_json` for [`twiml`] | implemented |
 //! | `signature` | [`signature`] webhook and WebSocket signature validation | implemented |
-//! | `relay` | WebSocket frame types | planned |
+//! | `relay` | [`relay`] WebSocket frame types | implemented |
 //! | `rest` | create a call, send an SMS | planned |
 //!
 //! Behaviour follows twilio-node 6.4.0; see `NOTICE`.
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
+#[cfg(feature = "relay")]
+pub mod relay;
 #[cfg(feature = "signature")]
 pub mod signature;
 #[cfg(feature = "twiml")]
