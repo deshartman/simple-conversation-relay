@@ -1,6 +1,6 @@
 //! Response services: the "brain" behind a call. A service gets call events from the session (or from `/conversation`)
-//! and answers through an output sink (`ResponseService.d.ts`). Phase 1 holds the server-owned `LlmProvider` port; the
-//! stub bot is Phase 3, the real `HttpBot` Phase 4, and the OpenAI and Anthropic turn loops Phases 5 and 7.
+//! and answers through an output sink (`ResponseService.d.ts`). `provider` is the server-owned `LlmProvider` port;
+//! `http_bot` is the HTTP chatbot service; the OpenAI and Anthropic turn loops arrive in Phases 5 and 7.
 use crate::relay::action::{ActionOutcome, ToolResult};
 use futures_util::future::BoxFuture;
 use serde_json::Value;
@@ -9,8 +9,8 @@ use tokio::sync::oneshot;
 use tokio::task::JoinHandle;
 
 pub mod factory;
+pub mod http_bot;
 pub mod provider;
-pub mod stub;
 
 pub use factory::create_response_service;
 

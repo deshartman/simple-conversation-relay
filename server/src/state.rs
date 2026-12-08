@@ -7,6 +7,7 @@ use crate::assets::{CachedAssets, ContextStore};
 use crate::config::ServerConfig;
 use crate::http::guards::RateLimiter;
 use crate::relay::actor::SessionHandle;
+use crate::service::Service;
 use crate::twilio::{SignatureValidator, TwilioRest};
 use serde_json::Value;
 use std::collections::HashMap;
@@ -63,6 +64,8 @@ pub struct Inner {
     /// `callReference` -> the properties an outbound call was placed with (and when).
     pub param_data: Mutex<HashMap<String, (Value, Instant)>>,
     pub ws_sessions: SessionRegistry,
+    /// `/conversation` sessions by id (`conversationSessionMap`). Never evicted, as in Node.
+    pub conversation_sessions: Mutex<HashMap<String, Arc<dyn Service>>>,
 }
 
 #[derive(Clone)]
@@ -113,6 +116,7 @@ impl AppState {
             outbound_limiter,
             param_data: Mutex::default(),
             ws_sessions: SessionRegistry::default(),
+            conversation_sessions: Mutex::default(),
         })))
     }
 }

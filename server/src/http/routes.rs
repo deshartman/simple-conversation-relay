@@ -171,7 +171,7 @@ async fn dispatch(State(state): State<AppState>, req: Request) -> Response {
         (Some(Route::ConnectConversationRelay), &Method::POST) => connect_conversation_relay(&ctx),
         (Some(Route::Handoff), &Method::POST) => handoff(&ctx),
         (Some(Route::TwilioStatusCallback), &Method::POST) => twilio_status_callback(&ctx),
-        (Some(Route::Conversation), &Method::POST) => conversation(&ctx),
+        (Some(Route::Conversation), &Method::POST) => conversation(&ctx).await,
         (Some(Route::UpdateResponseService), &Method::POST) => update_response_service(&ctx).await,
         _ => not_found(),
     }
@@ -284,18 +284,23 @@ fn twilio_status_callback(ctx: &Ctx) -> Response {
     json_response(200, &json!({"success": true}))
 }
 
-fn conversation(ctx: &Ctx) -> Response {
+async fn conversation(ctx: &Ctx) -> Response {
     // `const { sessionId, message } = req.body` on an undefined body is a TypeError caught by the route's try/catch.
     let Some(body) = &ctx.body else {
         let message = "request body is missing";
         tracing::error!(target: "Server", "/conversation: Error: {message}");
         return json_response(500, &json!({"success": false, "error": message}));
     };
-    if !body.get("message").is_some_and(truthy) {
+    let Some(message) = body.get("message").filter(|m| truthy(m)) else {
         return json_response(400, &json!({"success": false, "error": "Message is required"}));
+    };
+    match super::conversation::chat(&ctx.state, body.get("sessionId"), message).await {
+        Ok((session_id, response)) => json_response(200, &json!({"success": true, "sessionId": session_id, "response": response})),
+        Err(message) => {
+            tracing::error!(target: "Server", "/conversation: Error: {message}");
+            json_response(500, &json!({"success": false, "error": message}))
+        }
     }
-    // The response service arrives in Phase 4 (HttpBot) and Phases 5 and 7.
-    json_response(500, &json!({"success": false, "error": "no response service is wired in yet"}))
 }
 
 async fn update_response_service(ctx: &Ctx) -> Response {
