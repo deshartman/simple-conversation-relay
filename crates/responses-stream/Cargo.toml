@@ -2,5 +2,13 @@
 name = "responses-stream"
 version = "0.1.0"
 edition = "2024"
+rust-version = "1.88"
+description = "Small, lenient, streaming-only client for the OpenAI Responses API (unofficial)"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/<owner>/responses-stream"
+readme = "README.md"
+keywords = ["openai", "responses", "sse", "streaming", "llm"]
+categories = ["api-bindings", "asynchronous", "web-programming::http-client"]
+publish = false
 
 [dependencies]
