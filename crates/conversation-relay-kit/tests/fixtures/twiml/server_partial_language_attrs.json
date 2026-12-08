@@ -1,0 +1,25 @@
+{
+  "name": "server_partial_language_attrs",
+  "description": "Language entries emit only the attributes that are set",
+  "generator": "twilio@6.4.0 xmlbuilder@13.0.2 qs@6.17.1 node@22.23.4",
+  "kind": "server_recipe",
+  "server_base_url": "h.test",
+  "config": {
+    "ttsProvider": "Google",
+    "dtmfDetection": false,
+    "hints": "a,b",
+    "interruptible": false
+  },
+  "languages": {
+    "en-US": {
+      "voice": "Journey"
+    },
+    "de-DE": {
+      "ttsProvider": "ElevenLabs",
+      "speechModel": "x",
+      "transcriptionProvider": ""
+    }
+  },
+  "call_parameters": {},
+  "expected_xml_file": "server_partial_language_attrs.xml"
+}

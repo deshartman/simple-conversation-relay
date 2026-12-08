@@ -1,0 +1,1 @@
+{"name":"play_loop","description":"Play with loop attribute and a URL text node","generator":"twilio@6.4.0 xmlbuilder@13.0.2 qs@6.17.1 node@22.23.4","kind":"tree","tree":{"name":"Response","attrs":[],"children":[{"name":"Play","attrs":[["loop",3]],"children":[],"text":"https://demo.twilio.com/docs/classic.mp3"}]},"expected_xml_file":"play_loop.xml"}

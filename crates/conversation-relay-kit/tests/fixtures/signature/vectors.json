@@ -1,0 +1,1129 @@
+{
+  "generator": "twilio@6.4.0 xmlbuilder@13.0.2 qs@6.17.1 node@22.23.4",
+  "note": "Fake token 12345 (the Twilio docs example). params are ordered pairs; repeated keys are arrays in node. verdict = twilio.validateRequest (false + node_threw when node throws).",
+  "expected_signature": [
+    {
+      "name": "twilio_docs_example",
+      "description": "Twilio security docs example (token 12345); docs value L/OH5YylLD5NRKLltdqwSvS0BnU=",
+      "token": "12345",
+      "url": "https://example.com/myapp.php?foo=1&bar=2",
+      "params": [
+        [
+          "Digits",
+          "1234"
+        ],
+        [
+          "To",
+          "+18005551212"
+        ],
+        [
+          "From",
+          "+14158675310"
+        ],
+        [
+          "Caller",
+          "+14158675310"
+        ],
+        [
+          "CallSid",
+          "CA1234567890ABCDE"
+        ]
+      ],
+      "docs_expected": "L/OH5YylLD5NRKLltdqwSvS0BnU=",
+      "expected_signature": "L/OH5YylLD5NRKLltdqwSvS0BnU="
+    },
+    {
+      "name": "sha256_docs_params",
+      "description": "Same request with HMAC_SHA256",
+      "token": "12345",
+      "url": "https://example.com/myapp.php?foo=1&bar=2",
+      "params": [
+        [
+          "Digits",
+          "1234"
+        ],
+        [
+          "To",
+          "+18005551212"
+        ],
+        [
+          "From",
+          "+14158675310"
+        ],
+        [
+          "Caller",
+          "+14158675310"
+        ],
+        [
+          "CallSid",
+          "CA1234567890ABCDE"
+        ]
+      ],
+      "algorithm": "HMAC_SHA256",
+      "expected_signature": "qMztBq0IANMH/q0K9sCfKQJLylezvRdRzRS647SAVow="
+    },
+    {
+      "name": "sha256_lowercase_algorithm",
+      "description": "Algorithm name compare is case-insensitive",
+      "token": "12345",
+      "url": "https://example.com/a",
+      "params": [
+        [
+          "a",
+          "1"
+        ]
+      ],
+      "algorithm": "hmac_sha256",
+      "expected_signature": "hwxgpfmEmGk2spyspyJIaq+MK7pVnMgm6azs+cUJxPY="
+    },
+    {
+      "name": "no_params",
+      "description": "Empty params sign the URL alone (WebSocket upgrade shape)",
+      "token": "12345",
+      "url": "wss://example.ngrok.test/conversation-relay?x=1",
+      "params": [],
+      "expected_signature": "WvYWEyXrK83VOkHrrdlUtVEtYW0="
+    },
+    {
+      "name": "array_params_dedupe",
+      "description": "a=1&a=2&a=1 signs a1a2",
+      "token": "12345",
+      "url": "https://example.com/p",
+      "params": [
+        [
+          "a",
+          "1"
+        ],
+        [
+          "a",
+          "2"
+        ],
+        [
+          "a",
+          "1"
+        ]
+      ],
+      "expected_signature": "0Uopr2vYtaAJCA67I7eZTPwcL6c="
+    },
+    {
+      "name": "array_params_sorted_values",
+      "description": "array values are sorted",
+      "token": "12345",
+      "url": "https://example.com/p",
+      "params": [
+        [
+          "a",
+          "b"
+        ],
+        [
+          "a",
+          "a"
+        ],
+        [
+          "z",
+          "1"
+        ]
+      ],
+      "expected_signature": "nwdILA7ngWKuT4HIgjgD6LTiI2U="
+    },
+    {
+      "name": "key_sort_case_sensitive",
+      "description": "keys sort by UTF-16 code unit: uppercase before lowercase",
+      "token": "12345",
+      "url": "https://example.com/p",
+      "params": [
+        [
+          "b",
+          "1"
+        ],
+        [
+          "B",
+          "2"
+        ],
+        [
+          "a",
+          "3"
+        ],
+        [
+          "A",
+          "4"
+        ]
+      ],
+      "expected_signature": "ZLxS+bn06MWIAqe45CGaOVPwOe0="
+    },
+    {
+      "name": "key_sort_utf16_astral_vs_bmp",
+      "description": "astral key (surrogate pair) sorts before U+E000..U+FFFF by UTF-16 order, after it by code point",
+      "token": "12345",
+      "url": "https://example.com/p",
+      "params": [
+        [
+          "",
+          "1"
+        ],
+        [
+          "😀",
+          "2"
+        ],
+        [
+          "￿",
+          "3"
+        ],
+        [
+          "z",
+          "4"
+        ]
+      ],
+      "expected_signature": "Xe6wL82mzJcCyg2iEZ1P/x2y2KQ="
+    },
+    {
+      "name": "unicode_values",
+      "description": "non-ASCII values are signed as UTF-8",
+      "token": "12345",
+      "url": "https://example.com/p",
+      "params": [
+        [
+          "Body",
+          "héllo 😀 日本"
+        ]
+      ],
+      "expected_signature": "5NHkmYorRqgS88wXjt2QqNXaxwY="
+    },
+    {
+      "name": "empty_value",
+      "description": "empty value contributes the key alone",
+      "token": "12345",
+      "url": "https://example.com/p",
+      "params": [
+        [
+          "a",
+          ""
+        ],
+        [
+          "b",
+          "2"
+        ]
+      ],
+      "expected_signature": "jbOS/b9C/w6+hWFqdIDM3L0md2o="
+    },
+    {
+      "name": "url_with_port_signed_verbatim",
+      "description": "expected signature does not touch the URL",
+      "token": "12345",
+      "url": "https://example.com:443/p?x=1",
+      "params": [
+        [
+          "a",
+          "1"
+        ]
+      ],
+      "expected_signature": "53vSHw6g1/FeD2c1hk2o+sGpR9U="
+    },
+    {
+      "name": "token_case_matters",
+      "description": "token is used verbatim",
+      "token": "AbC",
+      "url": "https://example.com/p",
+      "params": [
+        [
+          "a",
+          "1"
+        ]
+      ],
+      "expected_signature": "Li/mbfUCHoJNHB9B2ric0/InZsI="
+    },
+    {
+      "name": "empty_token",
+      "description": "empty key is accepted by node HMAC",
+      "token": "",
+      "url": "https://example.com/p",
+      "params": [
+        [
+          "a",
+          "1"
+        ]
+      ],
+      "expected_signature": "Z2mtzfPOizKNR5YUbMwYKdXRvwE="
+    }
+  ],
+  "validate_request": [
+    {
+      "name": "valid_sha1",
+      "token": "12345",
+      "signature": "L/OH5YylLD5NRKLltdqwSvS0BnU=",
+      "url": "https://example.com/myapp.php?foo=1&bar=2",
+      "params": [
+        [
+          "Digits",
+          "1234"
+        ],
+        [
+          "To",
+          "+18005551212"
+        ],
+        [
+          "From",
+          "+14158675310"
+        ],
+        [
+          "Caller",
+          "+14158675310"
+        ],
+        [
+          "CallSid",
+          "CA1234567890ABCDE"
+        ]
+      ],
+      "verdict": true,
+      "node_threw": false
+    },
+    {
+      "name": "valid_sha256",
+      "token": "12345",
+      "signature": "qMztBq0IANMH/q0K9sCfKQJLylezvRdRzRS647SAVow=",
+      "url": "https://example.com/myapp.php?foo=1&bar=2",
+      "params": [
+        [
+          "Digits",
+          "1234"
+        ],
+        [
+          "To",
+          "+18005551212"
+        ],
+        [
+          "From",
+          "+14158675310"
+        ],
+        [
+          "Caller",
+          "+14158675310"
+        ],
+        [
+          "CallSid",
+          "CA1234567890ABCDE"
+        ]
+      ],
+      "algorithm": "HMAC_SHA256",
+      "verdict": true,
+      "node_threw": false
+    },
+    {
+      "name": "sha1_signature_with_sha256_algorithm",
+      "token": "12345",
+      "signature": "L/OH5YylLD5NRKLltdqwSvS0BnU=",
+      "url": "https://example.com/myapp.php?foo=1&bar=2",
+      "params": [
+        [
+          "Digits",
+          "1234"
+        ],
+        [
+          "To",
+          "+18005551212"
+        ],
+        [
+          "From",
+          "+14158675310"
+        ],
+        [
+          "Caller",
+          "+14158675310"
+        ],
+        [
+          "CallSid",
+          "CA1234567890ABCDE"
+        ]
+      ],
+      "algorithm": "HMAC_SHA256",
+      "verdict": false,
+      "node_threw": false
+    },
+    {
+      "name": "sha256_signature_with_default_algorithm",
+      "token": "12345",
+      "signature": "qMztBq0IANMH/q0K9sCfKQJLylezvRdRzRS647SAVow=",
+      "url": "https://example.com/myapp.php?foo=1&bar=2",
+      "params": [
+        [
+          "Digits",
+          "1234"
+        ],
+        [
+          "To",
+          "+18005551212"
+        ],
+        [
+          "From",
+          "+14158675310"
+        ],
+        [
+          "Caller",
+          "+14158675310"
+        ],
+        [
+          "CallSid",
+          "CA1234567890ABCDE"
+        ]
+      ],
+      "verdict": false,
+      "node_threw": false
+    },
+    {
+      "name": "unsupported_algorithm",
+      "token": "12345",
+      "signature": "L/OH5YylLD5NRKLltdqwSvS0BnU=",
+      "url": "https://example.com/myapp.php?foo=1&bar=2",
+      "params": [
+        [
+          "Digits",
+          "1234"
+        ],
+        [
+          "To",
+          "+18005551212"
+        ],
+        [
+          "From",
+          "+14158675310"
+        ],
+        [
+          "Caller",
+          "+14158675310"
+        ],
+        [
+          "CallSid",
+          "CA1234567890ABCDE"
+        ]
+      ],
+      "algorithm": "HMAC_SHA512",
+      "verdict": false,
+      "node_threw": false
+    },
+    {
+      "name": "empty_algorithm_defaults_sha1",
+      "token": "12345",
+      "signature": "L/OH5YylLD5NRKLltdqwSvS0BnU=",
+      "url": "https://example.com/myapp.php?foo=1&bar=2",
+      "params": [
+        [
+          "Digits",
+          "1234"
+        ],
+        [
+          "To",
+          "+18005551212"
+        ],
+        [
+          "From",
+          "+14158675310"
+        ],
+        [
+          "Caller",
+          "+14158675310"
+        ],
+        [
+          "CallSid",
+          "CA1234567890ABCDE"
+        ]
+      ],
+      "algorithm": "",
+      "verdict": true,
+      "node_threw": false
+    },
+    {
+      "name": "first_char_changed",
+      "token": "12345",
+      "signature": "A/OH5YylLD5NRKLltdqwSvS0BnU=",
+      "url": "https://example.com/myapp.php?foo=1&bar=2",
+      "params": [
+        [
+          "Digits",
+          "1234"
+        ],
+        [
+          "To",
+          "+18005551212"
+        ],
+        [
+          "From",
+          "+14158675310"
+        ],
+        [
+          "Caller",
+          "+14158675310"
+        ],
+        [
+          "CallSid",
+          "CA1234567890ABCDE"
+        ]
+      ],
+      "verdict": false,
+      "node_threw": false
+    },
+    {
+      "name": "shorter_signature",
+      "token": "12345",
+      "signature": "L/OH5YylLD5NRKLltdqwSvS0BnU",
+      "url": "https://example.com/myapp.php?foo=1&bar=2",
+      "params": [
+        [
+          "Digits",
+          "1234"
+        ],
+        [
+          "To",
+          "+18005551212"
+        ],
+        [
+          "From",
+          "+14158675310"
+        ],
+        [
+          "Caller",
+          "+14158675310"
+        ],
+        [
+          "CallSid",
+          "CA1234567890ABCDE"
+        ]
+      ],
+      "verdict": false,
+      "node_threw": false
+    },
+    {
+      "name": "longer_signature",
+      "token": "12345",
+      "signature": "L/OH5YylLD5NRKLltdqwSvS0BnU=A",
+      "url": "https://example.com/myapp.php?foo=1&bar=2",
+      "params": [
+        [
+          "Digits",
+          "1234"
+        ],
+        [
+          "To",
+          "+18005551212"
+        ],
+        [
+          "From",
+          "+14158675310"
+        ],
+        [
+          "Caller",
+          "+14158675310"
+        ],
+        [
+          "CallSid",
+          "CA1234567890ABCDE"
+        ]
+      ],
+      "verdict": false,
+      "node_threw": false
+    },
+    {
+      "name": "empty_signature",
+      "token": "12345",
+      "signature": "",
+      "url": "https://example.com/myapp.php?foo=1&bar=2",
+      "params": [
+        [
+          "Digits",
+          "1234"
+        ],
+        [
+          "To",
+          "+18005551212"
+        ],
+        [
+          "From",
+          "+14158675310"
+        ],
+        [
+          "Caller",
+          "+14158675310"
+        ],
+        [
+          "CallSid",
+          "CA1234567890ABCDE"
+        ]
+      ],
+      "verdict": false,
+      "node_threw": false
+    },
+    {
+      "name": "not_base64_signature",
+      "token": "12345",
+      "signature": "!!!not base64!!!",
+      "url": "https://example.com/myapp.php?foo=1&bar=2",
+      "params": [
+        [
+          "Digits",
+          "1234"
+        ],
+        [
+          "To",
+          "+18005551212"
+        ],
+        [
+          "From",
+          "+14158675310"
+        ],
+        [
+          "Caller",
+          "+14158675310"
+        ],
+        [
+          "CallSid",
+          "CA1234567890ABCDE"
+        ]
+      ],
+      "verdict": false,
+      "node_threw": false
+    },
+    {
+      "name": "wrong_token",
+      "token": "54321",
+      "signature": "L/OH5YylLD5NRKLltdqwSvS0BnU=",
+      "url": "https://example.com/myapp.php?foo=1&bar=2",
+      "params": [
+        [
+          "Digits",
+          "1234"
+        ],
+        [
+          "To",
+          "+18005551212"
+        ],
+        [
+          "From",
+          "+14158675310"
+        ],
+        [
+          "Caller",
+          "+14158675310"
+        ],
+        [
+          "CallSid",
+          "CA1234567890ABCDE"
+        ]
+      ],
+      "verdict": false,
+      "node_threw": false
+    },
+    {
+      "name": "extra_param",
+      "token": "12345",
+      "signature": "L/OH5YylLD5NRKLltdqwSvS0BnU=",
+      "url": "https://example.com/myapp.php?foo=1&bar=2",
+      "params": [
+        [
+          "Digits",
+          "1234"
+        ],
+        [
+          "To",
+          "+18005551212"
+        ],
+        [
+          "From",
+          "+14158675310"
+        ],
+        [
+          "Caller",
+          "+14158675310"
+        ],
+        [
+          "CallSid",
+          "CA1234567890ABCDE"
+        ],
+        [
+          "Extra",
+          "1"
+        ]
+      ],
+      "verdict": false,
+      "node_threw": false
+    },
+    {
+      "name": "missing_param",
+      "token": "12345",
+      "signature": "L/OH5YylLD5NRKLltdqwSvS0BnU=",
+      "url": "https://example.com/myapp.php?foo=1&bar=2",
+      "params": [
+        [
+          "To",
+          "+18005551212"
+        ],
+        [
+          "From",
+          "+14158675310"
+        ],
+        [
+          "Caller",
+          "+14158675310"
+        ],
+        [
+          "CallSid",
+          "CA1234567890ABCDE"
+        ]
+      ],
+      "verdict": false,
+      "node_threw": false
+    },
+    {
+      "name": "tampered_param",
+      "token": "12345",
+      "signature": "L/OH5YylLD5NRKLltdqwSvS0BnU=",
+      "url": "https://example.com/myapp.php?foo=1&bar=2",
+      "params": [
+        [
+          "Digits",
+          "1235"
+        ],
+        [
+          "To",
+          "+18005551212"
+        ],
+        [
+          "From",
+          "+14158675310"
+        ],
+        [
+          "Caller",
+          "+14158675310"
+        ],
+        [
+          "CallSid",
+          "CA1234567890ABCDE"
+        ]
+      ],
+      "verdict": false,
+      "node_threw": false
+    },
+    {
+      "name": "wrong_host",
+      "token": "12345",
+      "signature": "L/OH5YylLD5NRKLltdqwSvS0BnU=",
+      "url": "https://example.org/myapp.php?foo=1&bar=2",
+      "params": [
+        [
+          "Digits",
+          "1234"
+        ],
+        [
+          "To",
+          "+18005551212"
+        ],
+        [
+          "From",
+          "+14158675310"
+        ],
+        [
+          "Caller",
+          "+14158675310"
+        ],
+        [
+          "CallSid",
+          "CA1234567890ABCDE"
+        ]
+      ],
+      "verdict": false,
+      "node_threw": false
+    },
+    {
+      "name": "query_order_changed",
+      "token": "12345",
+      "signature": "L/OH5YylLD5NRKLltdqwSvS0BnU=",
+      "url": "https://example.com/myapp.php?bar=2&foo=1",
+      "params": [
+        [
+          "Digits",
+          "1234"
+        ],
+        [
+          "To",
+          "+18005551212"
+        ],
+        [
+          "From",
+          "+14158675310"
+        ],
+        [
+          "Caller",
+          "+14158675310"
+        ],
+        [
+          "CallSid",
+          "CA1234567890ABCDE"
+        ]
+      ],
+      "verdict": false,
+      "node_threw": false
+    },
+    {
+      "name": "signed_with_port_443_received_without",
+      "token": "12345",
+      "signature": "VnnJnJ+zNo8Q1JQyyVjRMFhOq8A=",
+      "url": "https://example.com/p",
+      "params": [],
+      "verdict": true,
+      "node_threw": false
+    },
+    {
+      "name": "signed_without_port_received_with_443",
+      "token": "12345",
+      "signature": "kBVg+5Mrkedl76wME1gknaV4jCE=",
+      "url": "https://example.com:443/p",
+      "params": [],
+      "verdict": true,
+      "node_threw": false
+    },
+    {
+      "name": "http_port_80_added",
+      "token": "12345",
+      "signature": "mXl82eCrsL2CA0q7oPwJk9rqHrM=",
+      "url": "http://example.com/p",
+      "params": [],
+      "verdict": true,
+      "node_threw": false
+    },
+    {
+      "name": "https_url_signed_with_80_is_not_added",
+      "token": "12345",
+      "signature": "ylnIlajTWaMny98SaLCIVd1CYFU=",
+      "url": "https://example.com/p",
+      "params": [],
+      "verdict": false,
+      "node_threw": false
+    },
+    {
+      "name": "uppercase_scheme_port",
+      "token": "12345",
+      "signature": "GjNpwQKVAU1Ekw+/z1YM5icZ2EM=",
+      "url": "HTTPS://example.com/p",
+      "params": [],
+      "verdict": true,
+      "node_threw": false
+    },
+    {
+      "name": "userinfo_port_toggle",
+      "token": "12345",
+      "signature": "vn9E1v58RJdiOm2HOKASBccZ1RE=",
+      "url": "https://u:p@example.com/p",
+      "params": [],
+      "verdict": true,
+      "node_threw": false
+    },
+    {
+      "name": "ipv6_port_toggle",
+      "token": "12345",
+      "signature": "Yt66F1CvBCDDI/PY7E1gXi7SuSk=",
+      "url": "https://[::1]/p",
+      "params": [],
+      "verdict": true,
+      "node_threw": false
+    },
+    {
+      "name": "ipv6_with_port_given",
+      "token": "12345",
+      "signature": "hC8XUS9+nvip4JI4dN63dFDqlIk=",
+      "url": "https://[::1]:8080/p",
+      "params": [],
+      "verdict": true,
+      "node_threw": false
+    },
+    {
+      "name": "single_quote_signed_raw_received_raw",
+      "token": "12345",
+      "signature": "Pjswl5M1egEBCSjFjokyAWbFUgM=",
+      "url": "https://example.com/p?a=it's",
+      "params": [],
+      "verdict": true,
+      "node_threw": false
+    },
+    {
+      "name": "single_quote_signed_escaped_received_raw",
+      "token": "12345",
+      "signature": "WM5u8iHcC1n26tZSpf/izfqlMOo=",
+      "url": "https://example.com/p?a=it's",
+      "params": [],
+      "verdict": true,
+      "node_threw": false
+    },
+    {
+      "name": "single_quote_signed_raw_received_escaped",
+      "token": "12345",
+      "signature": "Pjswl5M1egEBCSjFjokyAWbFUgM=",
+      "url": "https://example.com/p?a=it%27s",
+      "params": [],
+      "verdict": true,
+      "node_threw": false
+    },
+    {
+      "name": "single_quote_signed_escaped_received_escaped",
+      "token": "12345",
+      "signature": "WM5u8iHcC1n26tZSpf/izfqlMOo=",
+      "url": "https://example.com/p?a=it%27s",
+      "params": [],
+      "verdict": true,
+      "node_threw": false
+    },
+    {
+      "name": "legacy_querystring_reencode",
+      "token": "12345",
+      "signature": "DSbBqzukNYlK9PAutp8YbI3Ojj8=",
+      "url": "https://example.com/p?a=1&a=2&b=it%27s+x&c&d=%E9",
+      "params": [],
+      "verdict": true,
+      "node_threw": false
+    },
+    {
+      "name": "normalized_url_only",
+      "token": "12345",
+      "signature": "AEmpcJ7zz7Ap/m5CRWSSahKvo5I=",
+      "url": "https://example.com/a b",
+      "params": [],
+      "verdict": true,
+      "node_threw": false
+    },
+    {
+      "name": "unparsable_url_node_throws",
+      "token": "12345",
+      "signature": "L/OH5YylLD5NRKLltdqwSvS0BnU=",
+      "url": "https://",
+      "params": [],
+      "verdict": false,
+      "node_threw": true,
+      "node_error": "Invalid URL"
+    },
+    {
+      "name": "no_scheme_url",
+      "token": "12345",
+      "signature": "JxSLrxV2duVPpGN75RY5QEPNUVk=",
+      "url": "example.com/p",
+      "params": [],
+      "verdict": true,
+      "node_threw": false
+    },
+    {
+      "name": "array_param_matches",
+      "token": "12345",
+      "signature": "0Uopr2vYtaAJCA67I7eZTPwcL6c=",
+      "url": "https://example.com/p",
+      "params": [
+        [
+          "a",
+          "2"
+        ],
+        [
+          "a",
+          "1"
+        ],
+        [
+          "a",
+          "1"
+        ]
+      ],
+      "verdict": true,
+      "node_threw": false
+    },
+    {
+      "name": "ws_upgrade_url_only",
+      "token": "12345",
+      "signature": "Sf2ck6uwlUAmMqCno5a+SBOSMnc=",
+      "url": "wss://example.ngrok.test/conversation-relay",
+      "params": [],
+      "verdict": true,
+      "node_threw": false
+    },
+    {
+      "name": "ws_upgrade_with_query",
+      "token": "12345",
+      "signature": "nPsWb76CPFltMep6DVhFNAKzzgQ=",
+      "url": "wss://example.ngrok.test/conversation-relay?cs=abc&x=1",
+      "params": [],
+      "verdict": true,
+      "node_threw": false
+    }
+  ],
+  "validate_request_with_body": [
+    {
+      "name": "valid_json_body",
+      "token": "12345",
+      "signature": "hPXmLwIy3Fgqv1i9KPmH/HhQ6zo=",
+      "url": "https://example.com/myapp?bodySHA256=5ccde7145dfb8f56479710896586cb9d5911809d83afbe34627818790db0aec9",
+      "body": "{\"CallSid\":\"CA1234567890ABCDE\",\"Caller\":\"+12349013030\"}",
+      "expected_body_hash": "5ccde7145dfb8f56479710896586cb9d5911809d83afbe34627818790db0aec9",
+      "verdict": true,
+      "node_threw": false
+    },
+    {
+      "name": "body_tampered",
+      "token": "12345",
+      "signature": "hPXmLwIy3Fgqv1i9KPmH/HhQ6zo=",
+      "url": "https://example.com/myapp?bodySHA256=5ccde7145dfb8f56479710896586cb9d5911809d83afbe34627818790db0aec9",
+      "body": "{\"CallSid\":\"CA2234567890ABCDE\",\"Caller\":\"+12349013030\"}",
+      "expected_body_hash": "d305922c36448aa0d721014897a9543a97dd32407cfb95490c4fcdfd1969bd47",
+      "verdict": false,
+      "node_threw": false
+    },
+    {
+      "name": "body_whitespace_changed",
+      "token": "12345",
+      "signature": "hPXmLwIy3Fgqv1i9KPmH/HhQ6zo=",
+      "url": "https://example.com/myapp?bodySHA256=5ccde7145dfb8f56479710896586cb9d5911809d83afbe34627818790db0aec9",
+      "body": "{\"CallSid\":\"CA1234567890ABCDE\", \"Caller\":\"+12349013030\"}",
+      "expected_body_hash": "592afc0f494ac299ac32f623ff1774af16c4d2fb3bea91f84436b55817a97e9e",
+      "verdict": false,
+      "node_threw": false
+    },
+    {
+      "name": "body_empty",
+      "token": "12345",
+      "signature": "hPXmLwIy3Fgqv1i9KPmH/HhQ6zo=",
+      "url": "https://example.com/myapp?bodySHA256=5ccde7145dfb8f56479710896586cb9d5911809d83afbe34627818790db0aec9",
+      "body": "",
+      "expected_body_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "verdict": false,
+      "node_threw": false
+    },
+    {
+      "name": "signature_wrong",
+      "token": "12345",
+      "signature": "xPXmLwIy3Fgqv1i9KPmH/HhQ6zo=",
+      "url": "https://example.com/myapp?bodySHA256=5ccde7145dfb8f56479710896586cb9d5911809d83afbe34627818790db0aec9",
+      "body": "{\"CallSid\":\"CA1234567890ABCDE\",\"Caller\":\"+12349013030\"}",
+      "expected_body_hash": "5ccde7145dfb8f56479710896586cb9d5911809d83afbe34627818790db0aec9",
+      "verdict": false,
+      "node_threw": false
+    },
+    {
+      "name": "hash_param_wrong_but_signed",
+      "token": "12345",
+      "signature": "I0aFADXcJQjpBKSjWqNlhcpQA8Y=",
+      "url": "https://example.com/myapp?bodySHA256=00",
+      "body": "{\"CallSid\":\"CA1234567890ABCDE\",\"Caller\":\"+12349013030\"}",
+      "expected_body_hash": "5ccde7145dfb8f56479710896586cb9d5911809d83afbe34627818790db0aec9",
+      "verdict": false,
+      "node_threw": false
+    },
+    {
+      "name": "hash_param_missing",
+      "token": "12345",
+      "signature": "XqNa/0zb23Pa5OkAE2d03kJM920=",
+      "url": "https://example.com/myapp",
+      "body": "{\"CallSid\":\"CA1234567890ABCDE\",\"Caller\":\"+12349013030\"}",
+      "expected_body_hash": "5ccde7145dfb8f56479710896586cb9d5911809d83afbe34627818790db0aec9",
+      "verdict": false,
+      "node_threw": false
+    },
+    {
+      "name": "hash_param_duplicated_first_wins",
+      "token": "12345",
+      "signature": "36N1IawSikUvbbsg7Mn2MWmXCVE=",
+      "url": "https://example.com/myapp?bodySHA256=5ccde7145dfb8f56479710896586cb9d5911809d83afbe34627818790db0aec9&bodySHA256=00",
+      "body": "{\"CallSid\":\"CA1234567890ABCDE\",\"Caller\":\"+12349013030\"}",
+      "expected_body_hash": "5ccde7145dfb8f56479710896586cb9d5911809d83afbe34627818790db0aec9",
+      "verdict": true,
+      "node_threw": false
+    },
+    {
+      "name": "hash_uppercase",
+      "token": "12345",
+      "signature": "A/JLmhP6u3sRC882pAEDzV/uW6c=",
+      "url": "https://example.com/myapp?bodySHA256=5CCDE7145DFB8F56479710896586CB9D5911809D83AFBE34627818790DB0AEC9",
+      "body": "{\"CallSid\":\"CA1234567890ABCDE\",\"Caller\":\"+12349013030\"}",
+      "expected_body_hash": "5ccde7145dfb8f56479710896586cb9d5911809d83afbe34627818790db0aec9",
+      "verdict": false,
+      "node_threw": false
+    },
+    {
+      "name": "valid_sha256_algorithm",
+      "token": "12345",
+      "signature": "bNW5BEDQoCNGdNC4oeTL3z8cX5HL2J/Es9KW4G8s//4=",
+      "url": "https://example.com/myapp?bodySHA256=5ccde7145dfb8f56479710896586cb9d5911809d83afbe34627818790db0aec9",
+      "body": "{\"CallSid\":\"CA1234567890ABCDE\",\"Caller\":\"+12349013030\"}",
+      "algorithm": "HMAC_SHA256",
+      "expected_body_hash": "5ccde7145dfb8f56479710896586cb9d5911809d83afbe34627818790db0aec9",
+      "verdict": true,
+      "node_threw": false
+    },
+    {
+      "name": "unicode_body",
+      "token": "12345",
+      "signature": "wyx9MWJWbbajrk/Z3ppWnvj0Tkk=",
+      "url": "https://example.com/m?bodySHA256=0f38fa99834d109cf7f021fad0977b3e2f18b1f68fb5cc4d4e315c05a97b7fd2",
+      "body": "{\"t\":\"héllo 😀\"}",
+      "expected_body_hash": "0f38fa99834d109cf7f021fad0977b3e2f18b1f68fb5cc4d4e315c05a97b7fd2",
+      "verdict": true,
+      "node_threw": false
+    }
+  ],
+  "signature_algorithm_header": [
+    {
+      "header": "algorithm=HMAC_SHA256",
+      "algorithm": "HMAC_SHA256"
+    },
+    {
+      "header": "key=webhooks_sharedkey_abc,algorithm=HMAC_SHA256",
+      "algorithm": "HMAC_SHA256"
+    },
+    {
+      "header": " algorithm = HMAC_SHA1 ",
+      "algorithm": "HMAC_SHA1"
+    },
+    {
+      "header": "algorithm=hmac_sha256",
+      "algorithm": "hmac_sha256"
+    },
+    {
+      "header": "algorithm=",
+      "algorithm": "HMAC_SHA1"
+    },
+    {
+      "header": "algorithm",
+      "algorithm": "HMAC_SHA1"
+    },
+    {
+      "header": "foo=bar",
+      "algorithm": "HMAC_SHA1"
+    },
+    {
+      "header": "",
+      "algorithm": "HMAC_SHA1"
+    },
+    {
+      "header": "algorithm=HMAC_SHA512",
+      "algorithm": "HMAC_SHA512"
+    },
+    {
+      "header": "algorithm=HMAC_SHA256,algorithm=HMAC_SHA1",
+      "algorithm": "HMAC_SHA256"
+    },
+    {
+      "header": "algorithm=,algorithm=HMAC_SHA256",
+      "algorithm": "HMAC_SHA256"
+    },
+    {
+      "header": "Algorithm=HMAC_SHA256",
+      "algorithm": "HMAC_SHA1"
+    },
+    {
+      "header": "key=a=b,algorithm=HMAC_SHA256",
+      "algorithm": "HMAC_SHA256"
+    },
+    {
+      "header": ",,algorithm=HMAC_SHA256",
+      "algorithm": "HMAC_SHA256"
+    },
+    {
+      "header": "algorithm=HMAC_SHA256;x",
+      "algorithm": "HMAC_SHA256;x"
+    },
+    {
+      "header": null,
+      "algorithm": "HMAC_SHA1"
+    }
+  ]
+}

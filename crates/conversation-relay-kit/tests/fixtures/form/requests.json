@@ -1,0 +1,352 @@
+{
+  "generator": "twilio@6.4.0 xmlbuilder@13.0.2 qs@6.17.1 node@22.23.4",
+  "note": "request is what twilio 6.4.0 hands to axios: method, url, headers, and the exact urlencoded body. Credentials are fake.",
+  "credentials": {
+    "account_sid": "AC00000000000000000000000000000000",
+    "auth_token": "0123456789abcdef0123456789abcdef"
+  },
+  "requests": [
+    {
+      "name": "server_outbound_call",
+      "description": "The server's makeOutboundCall parameters, twiml given as a VoiceResponse object",
+      "resource": "calls.create",
+      "params": {
+        "to": "+15550100001",
+        "from": "+15550100002",
+        "twiml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Response><Connect action=\"https://h/handoff\"><ConversationRelay url=\"wss://h/x\" interruptible=\"true\"/></Connect></Response>",
+        "record": true,
+        "statusCallback": "https://example.ngrok.test/twilioStatusCallback",
+        "statusCallbackMethod": "POST",
+        "statusCallbackEvent": [
+          "initiated",
+          "ringing",
+          "answered",
+          "completed"
+        ]
+      },
+      "twiml_xml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Response><Connect action=\"https://h/handoff\"><ConversationRelay url=\"wss://h/x\" interruptible=\"true\"/></Connect></Response>",
+      "request": {
+        "method": "post",
+        "url": "https://api.twilio.com/2010-04-01/Accounts/AC00000000000000000000000000000000/Calls.json",
+        "headers": {
+          "Accept": "application/json",
+          "Content-Type": "application/x-www-form-urlencoded",
+          "User-Agent": "twilio-node/6.4.0 (darwin arm64) node/v22.23.4",
+          "Accept-Charset": "utf-8",
+          "Connection": "keep-alive",
+          "Authorization": "Basic QUMwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDowMTIzNDU2Nzg5YWJjZGVmMDEyMzQ1Njc4OWFiY2RlZg=="
+        },
+        "data": "To=%2B15550100001&From=%2B15550100002&StatusCallback=https%3A%2F%2Fexample.ngrok.test%2FtwilioStatusCallback&StatusCallbackEvent=initiated&StatusCallbackEvent=ringing&StatusCallbackEvent=answered&StatusCallbackEvent=completed&StatusCallbackMethod=POST&Record=true&Twiml=%3C%3Fxml%20version%3D%221.0%22%20encoding%3D%22UTF-8%22%3F%3E%3CResponse%3E%3CConnect%20action%3D%22https%3A%2F%2Fh%2Fhandoff%22%3E%3CConversationRelay%20url%3D%22wss%3A%2F%2Fh%2Fx%22%20interruptible%3D%22true%22%2F%3E%3C%2FConnect%3E%3C%2FResponse%3E",
+        "maxRedirects": 0,
+        "timeout": 30000
+      }
+    },
+    {
+      "name": "call_with_url",
+      "description": "url instead of twiml",
+      "resource": "calls.create",
+      "params": {
+        "to": "+15550100001",
+        "from": "+15550100002",
+        "url": "https://h/voice?a=1&b=2"
+      },
+      "request": {
+        "method": "post",
+        "url": "https://api.twilio.com/2010-04-01/Accounts/AC00000000000000000000000000000000/Calls.json",
+        "headers": {
+          "Accept": "application/json",
+          "Content-Type": "application/x-www-form-urlencoded",
+          "User-Agent": "twilio-node/6.4.0 (darwin arm64) node/v22.23.4",
+          "Accept-Charset": "utf-8",
+          "Connection": "keep-alive",
+          "Authorization": "Basic QUMwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDowMTIzNDU2Nzg5YWJjZGVmMDEyMzQ1Njc4OWFiY2RlZg=="
+        },
+        "data": "To=%2B15550100001&From=%2B15550100002&Url=https%3A%2F%2Fh%2Fvoice%3Fa%3D1%26b%3D2",
+        "maxRedirects": 0,
+        "timeout": 30000
+      }
+    },
+    {
+      "name": "call_with_twiml_string",
+      "description": "twiml as a plain string",
+      "resource": "calls.create",
+      "params": {
+        "to": "+15550100001",
+        "from": "+15550100002",
+        "twiml": "<Response a=\"b\"/>"
+      },
+      "request": {
+        "method": "post",
+        "url": "https://api.twilio.com/2010-04-01/Accounts/AC00000000000000000000000000000000/Calls.json",
+        "headers": {
+          "Accept": "application/json",
+          "Content-Type": "application/x-www-form-urlencoded",
+          "User-Agent": "twilio-node/6.4.0 (darwin arm64) node/v22.23.4",
+          "Accept-Charset": "utf-8",
+          "Connection": "keep-alive",
+          "Authorization": "Basic QUMwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDowMTIzNDU2Nzg5YWJjZGVmMDEyMzQ1Njc4OWFiY2RlZg=="
+        },
+        "data": "To=%2B15550100001&From=%2B15550100002&Twiml=%3CResponse%20a%3D%22b%22%2F%3E",
+        "maxRedirects": 0,
+        "timeout": 30000
+      }
+    },
+    {
+      "name": "call_record_false",
+      "description": "record false is sent as Record=false",
+      "resource": "calls.create",
+      "params": {
+        "to": "+15550100001",
+        "from": "+15550100002",
+        "url": "https://h/v",
+        "record": false
+      },
+      "request": {
+        "method": "post",
+        "url": "https://api.twilio.com/2010-04-01/Accounts/AC00000000000000000000000000000000/Calls.json",
+        "headers": {
+          "Accept": "application/json",
+          "Content-Type": "application/x-www-form-urlencoded",
+          "User-Agent": "twilio-node/6.4.0 (darwin arm64) node/v22.23.4",
+          "Accept-Charset": "utf-8",
+          "Connection": "keep-alive",
+          "Authorization": "Basic QUMwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDowMTIzNDU2Nzg5YWJjZGVmMDEyMzQ1Njc4OWFiY2RlZg=="
+        },
+        "data": "To=%2B15550100001&From=%2B15550100002&Record=false&Url=https%3A%2F%2Fh%2Fv",
+        "maxRedirects": 0,
+        "timeout": 30000
+      }
+    },
+    {
+      "name": "call_unicode_and_specials",
+      "description": "UTF-8, space, and * ( ) ! ' in values",
+      "resource": "calls.create",
+      "params": {
+        "to": "+1 555/é~*()!'",
+        "from": "+15550100002",
+        "url": "https://h/v?x=日 本"
+      },
+      "request": {
+        "method": "post",
+        "url": "https://api.twilio.com/2010-04-01/Accounts/AC00000000000000000000000000000000/Calls.json",
+        "headers": {
+          "Accept": "application/json",
+          "Content-Type": "application/x-www-form-urlencoded",
+          "User-Agent": "twilio-node/6.4.0 (darwin arm64) node/v22.23.4",
+          "Accept-Charset": "utf-8",
+          "Connection": "keep-alive",
+          "Authorization": "Basic QUMwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDowMTIzNDU2Nzg5YWJjZGVmMDEyMzQ1Njc4OWFiY2RlZg=="
+        },
+        "data": "To=%2B1%20555%2F%C3%A9~%2A%28%29%21%27&From=%2B15550100002&Url=https%3A%2F%2Fh%2Fv%3Fx%3D%E6%97%A5%20%E6%9C%AC",
+        "maxRedirects": 0,
+        "timeout": 30000
+      }
+    },
+    {
+      "name": "call_empty_string",
+      "description": "empty string value emits Key=",
+      "resource": "calls.create",
+      "params": {
+        "to": "+15550100001",
+        "from": "",
+        "url": "https://h/v"
+      },
+      "request": {
+        "method": "post",
+        "url": "https://api.twilio.com/2010-04-01/Accounts/AC00000000000000000000000000000000/Calls.json",
+        "headers": {
+          "Accept": "application/json",
+          "Content-Type": "application/x-www-form-urlencoded",
+          "User-Agent": "twilio-node/6.4.0 (darwin arm64) node/v22.23.4",
+          "Accept-Charset": "utf-8",
+          "Connection": "keep-alive",
+          "Authorization": "Basic QUMwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDowMTIzNDU2Nzg5YWJjZGVmMDEyMzQ1Njc4OWFiY2RlZg=="
+        },
+        "data": "To=%2B15550100001&From=&Url=https%3A%2F%2Fh%2Fv",
+        "maxRedirects": 0,
+        "timeout": 30000
+      }
+    },
+    {
+      "name": "call_empty_array",
+      "description": "empty array emits nothing",
+      "resource": "calls.create",
+      "params": {
+        "to": "+15550100001",
+        "from": "+15550100002",
+        "url": "https://h/v",
+        "statusCallbackEvent": []
+      },
+      "request": {
+        "method": "post",
+        "url": "https://api.twilio.com/2010-04-01/Accounts/AC00000000000000000000000000000000/Calls.json",
+        "headers": {
+          "Accept": "application/json",
+          "Content-Type": "application/x-www-form-urlencoded",
+          "User-Agent": "twilio-node/6.4.0 (darwin arm64) node/v22.23.4",
+          "Accept-Charset": "utf-8",
+          "Connection": "keep-alive",
+          "Authorization": "Basic QUMwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDowMTIzNDU2Nzg5YWJjZGVmMDEyMzQ1Njc4OWFiY2RlZg=="
+        },
+        "data": "To=%2B15550100001&From=%2B15550100002&Url=https%3A%2F%2Fh%2Fv",
+        "maxRedirects": 0,
+        "timeout": 30000
+      }
+    },
+    {
+      "name": "call_undefined_skipped",
+      "description": "undefined values are skipped (JS only; Rust Option::None)",
+      "resource": "calls.create",
+      "params": {
+        "to": "+15550100001",
+        "from": "+15550100002",
+        "url": "https://h/v"
+      },
+      "request": {
+        "method": "post",
+        "url": "https://api.twilio.com/2010-04-01/Accounts/AC00000000000000000000000000000000/Calls.json",
+        "headers": {
+          "Accept": "application/json",
+          "Content-Type": "application/x-www-form-urlencoded",
+          "User-Agent": "twilio-node/6.4.0 (darwin arm64) node/v22.23.4",
+          "Accept-Charset": "utf-8",
+          "Connection": "keep-alive",
+          "Authorization": "Basic QUMwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDowMTIzNDU2Nzg5YWJjZGVmMDEyMzQ1Njc4OWFiY2RlZg=="
+        },
+        "data": "To=%2B15550100001&From=%2B15550100002&Url=https%3A%2F%2Fh%2Fv",
+        "maxRedirects": 0,
+        "timeout": 30000
+      }
+    },
+    {
+      "name": "call_plus_in_value",
+      "description": "plus and ampersand in a value",
+      "resource": "calls.create",
+      "params": {
+        "to": "+15550100001",
+        "from": "+15550100002",
+        "url": "https://h/v?a=b&c=d+e"
+      },
+      "request": {
+        "method": "post",
+        "url": "https://api.twilio.com/2010-04-01/Accounts/AC00000000000000000000000000000000/Calls.json",
+        "headers": {
+          "Accept": "application/json",
+          "Content-Type": "application/x-www-form-urlencoded",
+          "User-Agent": "twilio-node/6.4.0 (darwin arm64) node/v22.23.4",
+          "Accept-Charset": "utf-8",
+          "Connection": "keep-alive",
+          "Authorization": "Basic QUMwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDowMTIzNDU2Nzg5YWJjZGVmMDEyMzQ1Njc4OWFiY2RlZg=="
+        },
+        "data": "To=%2B15550100001&From=%2B15550100002&Url=https%3A%2F%2Fh%2Fv%3Fa%3Db%26c%3Dd%2Be",
+        "maxRedirects": 0,
+        "timeout": 30000
+      }
+    },
+    {
+      "name": "sms_basic",
+      "description": "messages.create field order To, From, Body",
+      "resource": "messages.create",
+      "params": {
+        "body": "Hello there",
+        "from": "+15550100002",
+        "to": "+15550100001"
+      },
+      "request": {
+        "method": "post",
+        "url": "https://api.twilio.com/2010-04-01/Accounts/AC00000000000000000000000000000000/Messages.json",
+        "headers": {
+          "Accept": "application/json",
+          "Content-Type": "application/x-www-form-urlencoded",
+          "User-Agent": "twilio-node/6.4.0 (darwin arm64) node/v22.23.4",
+          "Accept-Charset": "utf-8",
+          "Connection": "keep-alive",
+          "Authorization": "Basic QUMwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDowMTIzNDU2Nzg5YWJjZGVmMDEyMzQ1Njc4OWFiY2RlZg=="
+        },
+        "data": "To=%2B15550100001&From=%2B15550100002&Body=Hello%20there",
+        "maxRedirects": 0,
+        "timeout": 30000
+      }
+    },
+    {
+      "name": "sms_special_chars",
+      "description": "newline, emoji, percent, ampersand in body",
+      "resource": "messages.create",
+      "params": {
+        "body": "Line1\nLine2 😀 100% a&b=c ~ * ' ( ) !",
+        "from": "+15550100002",
+        "to": "+15550100001"
+      },
+      "request": {
+        "method": "post",
+        "url": "https://api.twilio.com/2010-04-01/Accounts/AC00000000000000000000000000000000/Messages.json",
+        "headers": {
+          "Accept": "application/json",
+          "Content-Type": "application/x-www-form-urlencoded",
+          "User-Agent": "twilio-node/6.4.0 (darwin arm64) node/v22.23.4",
+          "Accept-Charset": "utf-8",
+          "Connection": "keep-alive",
+          "Authorization": "Basic QUMwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDowMTIzNDU2Nzg5YWJjZGVmMDEyMzQ1Njc4OWFiY2RlZg=="
+        },
+        "data": "To=%2B15550100001&From=%2B15550100002&Body=Line1%0ALine2%20%F0%9F%98%80%20100%25%20a%26b%3Dc%20~%20%2A%20%27%20%28%20%29%20%21",
+        "maxRedirects": 0,
+        "timeout": 30000
+      }
+    },
+    {
+      "name": "sms_empty_body",
+      "description": "empty body",
+      "resource": "messages.create",
+      "params": {
+        "body": "",
+        "from": "+15550100002",
+        "to": "+15550100001"
+      },
+      "request": {
+        "method": "post",
+        "url": "https://api.twilio.com/2010-04-01/Accounts/AC00000000000000000000000000000000/Messages.json",
+        "headers": {
+          "Accept": "application/json",
+          "Content-Type": "application/x-www-form-urlencoded",
+          "User-Agent": "twilio-node/6.4.0 (darwin arm64) node/v22.23.4",
+          "Accept-Charset": "utf-8",
+          "Connection": "keep-alive",
+          "Authorization": "Basic QUMwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDowMTIzNDU2Nzg5YWJjZGVmMDEyMzQ1Njc4OWFiY2RlZg=="
+        },
+        "data": "To=%2B15550100001&From=%2B15550100002&Body=",
+        "maxRedirects": 0,
+        "timeout": 30000
+      }
+    },
+    {
+      "name": "call_api_key_auth",
+      "description": "API key credentials; accountSid option supplies the path SID",
+      "resource": "calls.create",
+      "params": {
+        "to": "+15550100001",
+        "from": "+15550100002",
+        "url": "https://h/v"
+      },
+      "credentials": {
+        "username": "SK00000000000000000000000000000000",
+        "password": "fakefakefakefakefakefakefakefake",
+        "account_sid": "AC00000000000000000000000000000000"
+      },
+      "request": {
+        "method": "post",
+        "url": "https://api.twilio.com/2010-04-01/Accounts/AC00000000000000000000000000000000/Calls.json",
+        "headers": {
+          "Accept": "application/json",
+          "Content-Type": "application/x-www-form-urlencoded",
+          "User-Agent": "twilio-node/6.4.0 (darwin arm64) node/v22.23.4",
+          "Accept-Charset": "utf-8",
+          "Connection": "keep-alive",
+          "Authorization": "Basic U0swMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDpmYWtlZmFrZWZha2VmYWtlZmFrZWZha2VmYWtlZmFrZQ=="
+        },
+        "data": "To=%2B15550100001&From=%2B15550100002&Url=https%3A%2F%2Fh%2Fv",
+        "maxRedirects": 0,
+        "timeout": 30000
+      }
+    }
+  ]
+}

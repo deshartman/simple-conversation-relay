@@ -1,0 +1,110 @@
+{
+  "name": "server_per_call_parameters",
+  "description": "Per-call parameters override config values of the same name and each name is emitted once",
+  "generator": "twilio@6.4.0 xmlbuilder@13.0.2 qs@6.17.1 node@22.23.4",
+  "kind": "server_recipe",
+  "server_base_url": "example.ngrok.test",
+  "config": {
+    "welcomeGreeting": "Hello there! How can I assist you with Conversation Relay today?",
+    "welcomeGreetingInterruptible": "any",
+    "transcriptionLanguage": "multi",
+    "hints": "",
+    "interruptible": "any",
+    "interruptSensitivity": "medium",
+    "dtmfDetection": true,
+    "partialPrompts": false,
+    "profanityFilter": false,
+    "reportInputDuringAgentSpeech": false,
+    "preemptible": false,
+    "debug": "",
+    "elevenlabsTextNormalization": "",
+    "intelligenceService": "",
+    "transcriptionProvider": "Deepgram",
+    "ttsLanguage": "multi",
+    "ttsProvider": "ElevenLabs",
+    "voice": "IKne3meq5aSn9XLyUdCD",
+    "speechModel": "nova-3-general",
+    "languages": [
+      {
+        "code": "en-AU",
+        "ttsProvider": "ElevenLabs",
+        "voice": "IKne3meq5aSn9XLyUdCD",
+        "transcriptionProvider": "Deepgram",
+        "speechModel": "nova-3-general"
+      },
+      {
+        "code": "en-NZ",
+        "ttsProvider": "ElevenLabs",
+        "voice": "VEWZvLXUrFL3O7dUnBSW",
+        "transcriptionProvider": "Deepgram",
+        "speechModel": "nova-3-general"
+      },
+      {
+        "code": "fr-FR",
+        "ttsProvider": "ElevenLabs",
+        "voice": "IKne3meq5aSn9XLyUdCD",
+        "transcriptionProvider": "Deepgram",
+        "speechModel": "nova-3-general"
+      },
+      {
+        "code": "es-ES",
+        "ttsProvider": "ElevenLabs",
+        "voice": "IKne3meq5aSn9XLyUdCD",
+        "transcriptionProvider": "Deepgram",
+        "speechModel": "nova-3-general"
+      }
+    ],
+    "parameters": [
+      {
+        "name": "callReference",
+        "value": "cfg"
+      },
+      {
+        "name": "keep",
+        "value": 7
+      },
+      {
+        "name": "",
+        "value": "x"
+      },
+      {
+        "name": "nov"
+      }
+    ]
+  },
+  "languages": {
+    "en-AU": {
+      "code": "en-AU",
+      "ttsProvider": "ElevenLabs",
+      "voice": "IKne3meq5aSn9XLyUdCD",
+      "transcriptionProvider": "Deepgram",
+      "speechModel": "nova-3-general"
+    },
+    "en-NZ": {
+      "code": "en-NZ",
+      "ttsProvider": "ElevenLabs",
+      "voice": "VEWZvLXUrFL3O7dUnBSW",
+      "transcriptionProvider": "Deepgram",
+      "speechModel": "nova-3-general"
+    },
+    "fr-FR": {
+      "code": "fr-FR",
+      "ttsProvider": "ElevenLabs",
+      "voice": "IKne3meq5aSn9XLyUdCD",
+      "transcriptionProvider": "Deepgram",
+      "speechModel": "nova-3-general"
+    },
+    "es-ES": {
+      "code": "es-ES",
+      "ttsProvider": "ElevenLabs",
+      "voice": "IKne3meq5aSn9XLyUdCD",
+      "transcriptionProvider": "Deepgram",
+      "speechModel": "nova-3-general"
+    }
+  },
+  "call_parameters": {
+    "callReference": "ref-123",
+    "extra": "a&b \"c\""
+  },
+  "expected_xml_file": "server_per_call_parameters.xml"
+}

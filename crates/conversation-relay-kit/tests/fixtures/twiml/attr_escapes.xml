@@ -1,0 +1,1 @@
+<?xml version="1.0" encoding="UTF-8"?><Response><N amp="a&amp;b" lt="a&lt;b" gt="a>b" quot="a&quot;b" apos="a'b" tab="a&#x9;b" lf="a&#xA;b" cr="a&#xD;b" crlf="a&#xD;&#xA;b" literal_entity="&amp;amp;&amp;lt;" ctrl="ab" del="ab" nbsp="a b" emoji="😀" cjk="日本語" lsep="a b" bom="﻿x"/></Response>

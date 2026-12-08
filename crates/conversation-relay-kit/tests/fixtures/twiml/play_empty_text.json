@@ -1,0 +1,1 @@
+{"name":"play_empty_text","description":"Empty text yields no text node","generator":"twilio@6.4.0 xmlbuilder@13.0.2 qs@6.17.1 node@22.23.4","kind":"tree","tree":{"name":"Response","attrs":[],"children":[{"name":"Play","attrs":[],"children":[],"text":""}]},"expected_xml_file":"play_empty_text.xml"}

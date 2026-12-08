@@ -1,0 +1,1 @@
+<?xml version="1.0" encoding="UTF-8"?><Response><N flat="a b" nested="a b,c" null_inside="1  z" empty="" bools="true false" floats="1 2.5" empty_nested="" empty_then_a=" a" single_nested="a" deep="x y,z,1" one="only" strs="a b c"/></Response>

@@ -1,0 +1,1 @@
+{"name":"connect_self_closing","description":"Element without children or text self-closes","generator":"twilio@6.4.0 xmlbuilder@13.0.2 qs@6.17.1 node@22.23.4","kind":"tree","tree":{"name":"Response","attrs":[],"children":[{"name":"Connect","attrs":[["action","u"]],"children":[]}]},"expected_xml_file":"connect_self_closing.xml"}

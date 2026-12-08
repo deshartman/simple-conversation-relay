@@ -1,0 +1,1 @@
+{"name":"generic_say","description":"Escape-hatch element with text and attributes","generator":"twilio@6.4.0 xmlbuilder@13.0.2 qs@6.17.1 node@22.23.4","kind":"tree","tree":{"name":"Response","attrs":[],"children":[{"name":"Say","attrs":[["voice","alice"],["language","en-GB"]],"children":[],"text":"Hello & welcome > <all>"}]},"expected_xml_file":"generic_say.xml"}

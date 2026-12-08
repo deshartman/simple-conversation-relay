@@ -1,0 +1,13 @@
+{
+  "name": "server_minimal_config",
+  "description": "Only a greeting: no languages, no ttsLanguage, so no synthetic Parameters",
+  "generator": "twilio@6.4.0 xmlbuilder@13.0.2 qs@6.17.1 node@22.23.4",
+  "kind": "server_recipe",
+  "server_base_url": "example.ngrok.test",
+  "config": {
+    "welcomeGreeting": "Hi"
+  },
+  "languages": {},
+  "call_parameters": {},
+  "expected_xml_file": "server_minimal_config.xml"
+}
