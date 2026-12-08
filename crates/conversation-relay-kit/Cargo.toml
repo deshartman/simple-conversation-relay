@@ -23,11 +23,11 @@ twiml = []
 json = ["dep:serde_json", "serde_json/preserve_order", "serde_json/float_roundtrip"]
 signature = ["dep:hmac", "dep:sha1", "dep:sha2", "dep:base64", "dep:url"]
 relay = ["json", "dep:serde", "dep:thiserror"]
-axum = ["signature"]
+axum = ["signature", "dep:axum"]
 # TLS backends forward to reqwest and only matter with `rest`.
 rustls = ["reqwest?/rustls"]
 native-tls = ["reqwest?/native-tls"]
-tracing = []
+tracing = ["dep:tracing"]
 
 [dependencies]
 serde_json = { version = "1.0.157", optional = true }
@@ -40,10 +40,13 @@ serde = { version = "1.0.229", features = ["derive"], optional = true }
 thiserror = { version = "2.0.21", optional = true }
 reqwest = { version = "0.13.5", default-features = false, optional = true }
 tokio = { version = "1.54.1", features = ["time"], optional = true }
+axum = { version = "0.8.9", default-features = false, optional = true }
+tracing = { version = "0.1.44", optional = true }
 
 [dev-dependencies]
 quick-xml = "0.42.0"
 wiremock = "0.6.5"
+tower = { version = "0.5", features = ["util"] }
 tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "test-util", "time"] }
 serde_json = { version = "1.0.157", features = ["preserve_order", "float_roundtrip"] }
 
@@ -78,3 +81,11 @@ required-features = ["rest"]
 [[test]]
 name = "rest_host_table"
 required-features = ["rest"]
+
+[[test]]
+name = "rest_retry"
+required-features = ["rest"]
+
+[[test]]
+name = "axum_signature"
+required-features = ["axum"]

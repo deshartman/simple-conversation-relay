@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use super::HttpClient;
 use super::error::Error;
+use super::retry::RetryPolicy;
 
 /// The default API origin.
 pub const DEFAULT_BASE_URL: &str = "https://api.twilio.com";
@@ -140,6 +141,7 @@ pub struct ClientConfig {
     pub(crate) edge: Option<String>,
     pub(crate) region: Option<String>,
     pub(crate) timeout: Duration,
+    pub(crate) retry: RetryPolicy,
     pub(crate) user_agent_suffix: Option<String>,
     pub(crate) http_client: Option<HttpClient>,
 }
@@ -153,6 +155,7 @@ impl ClientConfig {
             edge: None,
             region: None,
             timeout: DEFAULT_TIMEOUT,
+            retry: RetryPolicy::none(),
             user_agent_suffix: None,
             http_client: None,
         }
@@ -202,6 +205,13 @@ impl ClientConfig {
     #[must_use]
     pub fn timeout(mut self, timeout: Duration) -> Self {
         self.timeout = timeout;
+        self
+    }
+
+    /// Retry policy (default [`RetryPolicy::none`]: one attempt).
+    #[must_use]
+    pub fn retry(mut self, retry: RetryPolicy) -> Self {
+        self.retry = retry;
         self
     }
 

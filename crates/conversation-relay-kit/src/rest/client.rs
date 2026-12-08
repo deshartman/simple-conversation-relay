@@ -1,6 +1,7 @@
 use std::sync::Arc;
+use std::time::Duration;
 
-use reqwest::header::{ACCEPT, CONTENT_TYPE, HeaderMap, HeaderValue, USER_AGENT};
+use reqwest::header::{ACCEPT, CONTENT_TYPE, HeaderMap, HeaderValue, RETRY_AFTER, USER_AGENT};
 use serde_json::Value;
 
 use super::HttpClient;
@@ -9,12 +10,14 @@ use super::endpoint::{Endpoint, Method, Response};
 use super::error::{ApiError, Error, body_prefix};
 use super::form::Form;
 use super::resources::{Calls, Messages};
+use super::retry::RetryPolicy;
 
 struct Inner {
     http: HttpClient,
     credentials: Credentials,
     base_url: String,
-    timeout: std::time::Duration,
+    timeout: Duration,
+    retry: RetryPolicy,
     user_agent: String,
 }
 
@@ -46,6 +49,11 @@ impl Client {
     pub fn new(config: ClientConfig) -> Result<Client, Error> {
         let base_url = config.effective_base_url();
         let user_agent = user_agent(config.user_agent_suffix.as_deref());
+        if HeaderValue::from_str(&user_agent).is_err() {
+            return Err(Error::Config(
+                "user agent suffix is not a valid header value".into(),
+            ));
+        }
         let http = match config.http_client {
             Some(c) => c,
             None => reqwest::Client::builder()
@@ -59,6 +67,7 @@ impl Client {
                 credentials: config.credentials,
                 base_url,
                 timeout: config.timeout,
+                retry: config.retry,
                 user_agent,
             }),
         })
@@ -130,10 +139,36 @@ impl Client {
         if !path.starts_with('/') {
             return Err(Error::Config(format!("path must start with '/': {path}")));
         }
-        self.send_once(&method, path, form).await
+        let policy = &self.inner.retry;
+        let mut retries = 0;
+        loop {
+            match self.send_once(&method, path, form).await {
+                Ok(reply) => return Ok(reply),
+                Err((err, retry_after)) => {
+                    if retries >= policy.retries() || !policy.should_retry(&err) {
+                        return Err(err);
+                    }
+                    retries += 1;
+                    let delay = policy.delay_for(retries, retry_after);
+                    #[cfg(feature = "tracing")]
+                    tracing::warn!(
+                        retry = retries,
+                        delay_ms = delay.as_millis() as u64,
+                        error = %err,
+                        "retrying twilio request"
+                    );
+                    policy.sleep(delay).await;
+                }
+            }
+        }
     }
 
-    async fn send_once(&self, method: &Method, path: &str, form: &Form) -> Result<RawReply, Error> {
+    async fn send_once(
+        &self,
+        method: &Method,
+        path: &str,
+        form: &Form,
+    ) -> Result<RawReply, (Error, Option<Duration>)> {
         let inner = &self.inner;
         let (user, pass) = inner.credentials.basic_auth();
         let url = format!("{}{}", inner.base_url, path);
@@ -144,21 +179,21 @@ impl Client {
             .header(CONTENT_TYPE, "application/x-www-form-urlencoded")
             .header(ACCEPT, "application/json")
             .header("Accept-Charset", "utf-8")
-            .header(
-                USER_AGENT,
-                HeaderValue::from_str(&inner.user_agent)
-                    .map_err(|_| Error::Config("user agent suffix is not a valid header".into()))?,
-            )
+            .header(USER_AGENT, &inner.user_agent)
             .timeout(inner.timeout)
             .body(form.encode())
             .send()
             .await
-            .map_err(map_reqwest)?;
+            .map_err(|e| (map_reqwest(e), None))?;
         let status = response.status().as_u16();
         let headers = response.headers().clone();
-        let body = response.text().await.map_err(map_reqwest)?;
+        let body = response.text().await.map_err(|e| (map_reqwest(e), None))?;
         if !(200..300).contains(&status) {
-            return Err(Error::Api(Box::new(ApiError::from_response(status, body))));
+            let retry_after = retry_after(&headers);
+            return Err((
+                Error::Api(Box::new(ApiError::from_response(status, body))),
+                retry_after,
+            ));
         }
         Ok(RawReply {
             status,
@@ -166,6 +201,18 @@ impl Client {
             body,
         })
     }
+}
+
+/// A numeric `Retry-After` (seconds). HTTP dates are not parsed.
+fn retry_after(headers: &HeaderMap) -> Option<Duration> {
+    let secs = headers
+        .get(RETRY_AFTER)?
+        .to_str()
+        .ok()?
+        .trim()
+        .parse::<u64>()
+        .ok()?;
+    Some(Duration::from_secs(secs))
 }
 
 fn map_reqwest(e: reqwest::Error) -> Error {

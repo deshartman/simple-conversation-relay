@@ -6,6 +6,9 @@
 //! A non-2xx status is an [`Error::Api`]; a 2xx body is decoded into [`Call`] or [`Message`]
 //! (`sid`, `status`) with the whole JSON kept in [`Response::raw`].
 //!
+//! Retries are off by default; [`RetryPolicy::twilio_node`] retries HTTP 429 like twilio-node's
+//! `autoRetry`.
+//!
 //! TLS comes from the `rustls` (default) or `native-tls` feature; with neither, only `http://`
 //! base URLs work.
 //!
@@ -32,6 +35,7 @@ mod endpoint;
 mod error;
 pub mod form;
 mod resources;
+mod retry;
 
 /// The `reqwest` client type accepted by [`ClientConfig::http_client`]. This is a deliberate
 /// coupling: a major `reqwest` bump is a breaking change of this crate.
@@ -45,3 +49,4 @@ pub use endpoint::{Endpoint, Method, Response};
 pub use error::{ApiError, Error};
 pub use form::{Form, FormValue};
 pub use resources::{Call, Calls, CreateCall, CreateMessage, HttpMethod, Message, Messages};
+pub use retry::{RetryPolicy, SleepFuture};

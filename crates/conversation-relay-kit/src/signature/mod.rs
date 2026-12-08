@@ -17,6 +17,8 @@
 //! ```
 
 mod algo;
+#[cfg(feature = "axum")]
+pub mod axum;
 mod params;
 mod querystring;
 mod url;
