@@ -9,7 +9,7 @@
 //! |---|---|---|
 //! | `twiml` | [`twiml`] | implemented |
 //! | `json` | `attrs_from_json` for [`twiml`] | implemented |
-//! | `signature` | webhook signature validation | planned |
+//! | `signature` | [`signature`] webhook and WebSocket signature validation | implemented |
 //! | `relay` | WebSocket frame types | planned |
 //! | `rest` | create a call, send an SMS | planned |
 //!
@@ -17,5 +17,7 @@
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
+#[cfg(feature = "signature")]
+pub mod signature;
 #[cfg(feature = "twiml")]
 pub mod twiml;
