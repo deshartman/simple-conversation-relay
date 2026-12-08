@@ -117,7 +117,7 @@ pub fn build_spec(sc: &Scenario, fakes: &Fakes, port: u16, shipped_dir: &Path, f
     Ok(ServerSpec { env, assets })
 }
 
-struct Conn {
+pub struct Conn {
     out: Mutex<Vec<(Value, u128)>>,
     close: Mutex<Option<(u16, String)>>,
     notify: Notify,
@@ -128,15 +128,15 @@ struct Conn {
     closed: std::sync::atomic::AtomicBool,
 }
 
-struct Ctx {
-    port: u16,
-    client: reqwest::Client,
-    fakes: Arc<Fakes>,
-    conns: HashMap<String, Arc<Conn>>,
-    failed_upgrades: Vec<(String, Value)>,
-    started: Instant,
-    http: Vec<Value>,
-    vars: HashMap<String, String>,
+pub struct Ctx {
+    pub port: u16,
+    pub client: reqwest::Client,
+    pub fakes: Arc<Fakes>,
+    pub conns: HashMap<String, Arc<Conn>>,
+    pub failed_upgrades: Vec<(String, Value)>,
+    pub started: Instant,
+    pub http: Vec<Value>,
+    pub vars: HashMap<String, String>,
 }
 
 fn subst(cx: &Ctx, s: &str) -> String {
@@ -345,7 +345,7 @@ async fn ws_expect(c: &Conn, n: Option<usize>, until: &Option<Value>, timeout: D
     }
 }
 
-async fn run_steps(sc: &Scenario, cx: &mut Ctx) -> Result<()> {
+pub async fn run_steps(sc: &Scenario, cx: &mut Ctx) -> Result<()> {
     for (i, step) in sc.steps.iter().enumerate() {
         let ctx = || format!("step {i} of {}", sc.id);
         match step {
@@ -364,8 +364,24 @@ async fn run_steps(sc: &Scenario, cx: &mut Ctx) -> Result<()> {
                 };
                 let is_setup = rec["type"] == "setup";
                 c.frames_in.lock().unwrap().push((rec, cx.started.elapsed().as_millis()));
+                // A server that closes the socket straight away (the 1008 on a bad signature) may do so before the next
+                // step runs. The frame is recorded as sent either way and the recorded close code decides the outcome;
+                // Node's slower upgrade handling is what let the recording's send win that race.
+                let closed_by_peer = |c: &Conn| c.closed.load(std::sync::atomic::Ordering::SeqCst) || c.close.lock().unwrap().is_some();
                 match c.sink.lock().await.as_mut() {
-                    Some(s) => s.send(Message::text(txt)).await.with_context(ctx)?,
+                    Some(s) => {
+                        if let Err(e) = s.send(Message::text(txt)).await {
+                            use tokio_tungstenite::tungstenite::{Error as WsError, error::ProtocolError};
+                            let closing = matches!(
+                                e,
+                                WsError::ConnectionClosed | WsError::AlreadyClosed | WsError::Protocol(ProtocolError::SendAfterClosing)
+                            );
+                            if !closing && !closed_by_peer(&c) {
+                                return Err(e).with_context(ctx);
+                            }
+                        }
+                    }
+                    None if closed_by_peer(&c) => {}
                     None => bail!("socket already closed ({})", ctx()),
                 }
                 // Twilio never follows `setup` with a `prompt` within milliseconds. Node handles frames concurrently, so a
@@ -424,7 +440,7 @@ async fn run_steps(sc: &Scenario, cx: &mut Ctx) -> Result<()> {
     Ok(())
 }
 
-fn collect(sc: &Scenario, cx: &Ctx, startup: Value) -> Value {
+pub fn collect(sc: &Scenario, cx: &Ctx, startup: Value) -> Value {
     let mut ws = Map::new();
     for (name, c) in &cx.conns {
         let f = |v: &Vec<(Value, u128)>| v.iter().map(|(f, t)| json!({"frame": f, "t_ms": t})).collect::<Vec<_>>();
@@ -466,7 +482,7 @@ pub struct NodeRun {
     pub fixtures: PathBuf,
 }
 
-fn free_port_run(count: u16) -> u16 {
+pub fn free_port_run(count: u16) -> u16 {
     loop {
         let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let p = l.local_addr().unwrap().port();

@@ -38,6 +38,7 @@ pub fn corrupt(sig: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[allow(unused_imports)] // the replay test target compiles this module without its #[test] fns
     use super::*;
 
     #[test]

@@ -1,32 +1,51 @@
 [package]
 name = "simple-conversation-relay"
-version = "5.0.0-phase0"
+version = "5.0.0-dev"
 edition = "2024"
 rust-version = "1.88"
 publish = false
-description = "Conversation Relay backend. Phase 0 holds only the recorder, fakes and replay harness (see .claude/plans/v5-rust-port.md)."
+description = "Conversation Relay backend in Rust (v5.rust). Parity with the Node server at v4.16.4; see .claude/plans/v5-rust-port.md."
 
-# Phase 0: no library or binary yet. Everything here is the recorder, the fakes and the replay
-# harness (tests/support/, examples/). Phase 1 turns this into the real server manifest.
+[lib]
+name = "simple_conversation_relay"
+path = "src/lib.rs"
+
+# The three API crates are local path dependencies for now: there are no git tags yet (the plan's
+# `git = ..., tag = ...` form comes with the tags, before the v5.0.0 release). Only `src/adapters/`
+# imports them (tests/boundaries.rs). The two LLM crates are declared for Phases 5 and 7.
+[dependencies]
+conversation-relay-kit = { path = "../../../../03_Personal/Rust/conversation-relay-kit", default-features = false, features = ["rest", "twiml", "signature", "relay", "rustls"] }
+responses-stream = { path = "../../../../03_Personal/Rust/responses-stream" }
+claude-messages-stream = { path = "../../../../03_Personal/Rust/claude-messages-stream" }
+
+async-trait = "0.1"
+dotenvy = "0.15"
+futures-util = "0.3"
+regex = "1"
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+sha2 = "0.11"
+subtle = "2"
+thiserror = "2"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync", "signal", "net", "io-util", "fs"] }
+tokio-util = "0.7"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["fmt", "env-filter"] }
+
 [dev-dependencies]
 anyhow = "1"
 axum = { version = "0.8", features = ["ws"] }
 base64 = "0.22"
 bytes = "1"
-futures-util = "0.3"
 hmac = "0.13"
 http-body-util = "0.1"
 hyper = { version = "1", features = ["http1", "server"] }
 hyper-util = { version = "0.1", features = ["tokio"] }
-percent-encoding = "2"
+libtest-mimic = "0.8"
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "json", "stream"] }
 rcgen = { version = "0.14", default-features = false, features = ["ring", "pem"] }
-regex = "1"
-reqwest = { version = "0.13", default-features = false, features = ["native-tls", "stream", "json"] }
 serde = { version = "1", features = ["derive"] }
-serde_json = { version = "1", features = ["preserve_order"] }
 sha1 = "0.11"
-sha2 = "0.11"
-tokio = { version = "1", features = ["full"] }
+tokio = { version = "1", features = ["full", "test-util"] }
 tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
 tokio-stream = "0.1"
 tokio-tungstenite = "0.30"
@@ -36,3 +55,7 @@ url = "2"
 name = "capture_llm"
 path = "examples/capture_llm.rs"
 test = true
+
+[[test]]
+name = "replay_auth"
+harness = false
