@@ -23,6 +23,12 @@
 
 This is a reference implementation aimed at introducing the key concepts of Conversation Relay. The key here is to ensure it is a workable environment that can be used to understand the basic concepts of Conversation Relay. It is intentionally simple and only the minimum has been done to ensure the understanding is focussed on the core concepts.
 
+## Release v4.16.4 - Starting Context in AssetLoader
+
+Test suite 361 → 365.
+
+**🗂️ Starting context:** set `AssetLoader.initialContext` in `serverConfig.json` to choose the context every call starts on, inbound included (shipped: `"defaultContext"`). The file is checked at startup. A per-call `contextKey`, `/updateResponseService` and `change-context` still switch it. This replaces the v4.16.3 suggestion of a `contextKey` `<Parameter>`.
+
 ## Release v4.16.3 - Farewell Before a Transfer, Contexts and Skills
 
 Fixes on top of v4.16.2. Test suite 335 → 361.
