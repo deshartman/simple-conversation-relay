@@ -8,6 +8,7 @@
 
 use std::collections::VecDeque;
 
+use crate::client::FrameHook;
 use crate::error::{DecodeSource, Error};
 use crate::event::{Decoded, Event, EventKind, decode_frame};
 use crate::sse::{RawFrame, SseDecoder, SseError};
@@ -18,6 +19,18 @@ pub(crate) struct EventPipeline {
     queue: VecDeque<Result<Event, Error>>,
     saw_terminal: bool,
     finished: bool,
+    on_frame: Option<FrameHook>,
+}
+
+/// Map a framing problem to the error callers see.
+pub(crate) fn sse_error(e: SseError) -> Error {
+    match e {
+        SseError::InvalidUtf8 { lossy } => Error::Decode {
+            raw_frame: lossy,
+            source: DecodeSource::Utf8,
+        },
+        SseError::FrameTooLarge => Error::FrameTooLarge,
+    }
 }
 
 impl EventPipeline {
@@ -31,7 +44,13 @@ impl EventPipeline {
             queue: VecDeque::new(),
             saw_terminal: false,
             finished: false,
+            on_frame: None,
         }
+    }
+
+    /// Call `hook` with every frame before it is decoded.
+    pub(crate) fn set_frame_hook(&mut self, hook: Option<FrameHook>) {
+        self.on_frame = hook;
     }
 
     /// Feed a body chunk.
@@ -86,17 +105,18 @@ impl EventPipeline {
                 break;
             }
             match frame {
-                Ok(frame) => match decode_frame(frame) {
-                    Ok(Decoded::Event(event)) => self.accept(*event),
-                    Ok(Decoded::Done) => self.end(),
-                    Ok(Decoded::Skip) => {}
-                    Err(e) => self.queue.push_back(Err(e)),
-                },
-                Err(SseError::InvalidUtf8 { lossy }) => self.queue.push_back(Err(Error::Decode {
-                    raw_frame: lossy,
-                    source: DecodeSource::Utf8,
-                })),
-                Err(SseError::FrameTooLarge) => self.queue.push_back(Err(Error::FrameTooLarge)),
+                Ok(frame) => {
+                    if let Some(hook) = &self.on_frame {
+                        hook(&frame);
+                    }
+                    match decode_frame(frame) {
+                        Ok(Decoded::Event(event)) => self.accept(*event),
+                        Ok(Decoded::Done) => self.end(),
+                        Ok(Decoded::Skip) => {}
+                        Err(e) => self.queue.push_back(Err(e)),
+                    }
+                }
+                Err(e) => self.queue.push_back(Err(sse_error(e))),
             }
         }
     }

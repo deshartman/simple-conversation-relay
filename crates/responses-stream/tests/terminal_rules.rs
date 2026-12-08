@@ -91,3 +91,19 @@ fn empty_input_is_stream_ended() {
     assert_eq!(r.len(), 1);
     assert!(matches!(r[0], Err(Error::StreamEnded)));
 }
+
+#[test]
+fn failed_fixture_yields_api_error_and_ignores_the_trailing_error_frame() {
+    // tests/fixtures/failed.sse: created, response.failed, then an `error` frame.
+    let r = decode_sse_bytes(include_bytes!("fixtures/failed.sse"));
+    assert_eq!(r.len(), 3, "created, failed, Api; nothing after: {r:?}");
+    assert!(r[0].is_ok());
+    assert!(matches!(
+        r[1].as_ref().unwrap().kind(),
+        EventKind::Failed { .. }
+    ));
+    let Err(Error::Api { error, .. }) = &r[2] else {
+        panic!("expected Api, got {:?}", r[2]);
+    };
+    assert_eq!(error.code.as_deref(), Some("server_error"));
+}

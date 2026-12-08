@@ -95,7 +95,9 @@ pub enum Error {
     /// The stream ended without a terminal event.
     #[error("stream ended without a terminal event")]
     StreamEnded,
-    /// The operation was cancelled.
+    /// The operation was cancelled. Reserved for callers that wrap this crate's futures
+    /// (for example to report a cancelled turn); this crate itself never returns it,
+    /// because cancelling is dropping and nobody is left to receive an error.
     #[error("cancelled")]
     Cancelled,
 }

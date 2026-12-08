@@ -14,13 +14,16 @@ use crate::error::{Error, TimeoutKind};
 use crate::event::ApiErrorBody;
 use crate::request::Request;
 use crate::retry::{self, RetryConfig};
-use crate::stream::ResponseStream;
-use crate::transport::{ReqwestTransport, SendError, Transport, TransportResponse};
+use crate::sse::RawFrame;
+use crate::stream::{RawFrameStream, ResponseStream};
+use crate::transport::{BodyStream, ReqwestTransport, SendError, Transport, TransportResponse};
 
 /// Largest error body read from a non-2xx response.
 const MAX_ERROR_BODY: usize = 64 * 1024;
 
-/// What a successful connect learned.
+/// What a successful connect learned: returned by [`Client::stream_with_meta`] and
+/// [`Client::stream_raw_with_meta`]. Useful for logging `x-request-id` and for parity
+/// tests that compare response headers.
 #[derive(Debug, Clone)]
 #[non_exhaustive]
 pub struct ResponseMeta {
@@ -32,11 +35,45 @@ pub struct ResponseMeta {
     pub retries: u32,
 }
 
+/// What an [`ClientBuilder::on_request`] hook sees: one outgoing attempt, exactly as it
+/// is sent. The Authorization header value is marked sensitive, so `Debug` redacts it.
+#[derive(Debug, Clone)]
+#[non_exhaustive]
+pub struct RequestInfo {
+    /// Always `POST`.
+    pub method: reqwest::Method,
+    /// The full URL (`{base}/responses`).
+    pub url: Url,
+    /// The request headers.
+    pub headers: HeaderMap,
+    /// The request body bytes (the same bytes on every retry).
+    pub body: Bytes,
+}
+
+type RequestHook = Arc<dyn Fn(&RequestInfo) + Send + Sync>;
+pub(crate) type FrameHook = Arc<dyn Fn(&RawFrame) + Send + Sync>;
+
+#[derive(Clone, Default)]
+struct Hooks {
+    on_request: Option<RequestHook>,
+    on_raw_frame: Option<FrameHook>,
+}
+
+impl std::fmt::Debug for Hooks {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Hooks")
+            .field("on_request", &self.on_request.is_some())
+            .field("on_raw_frame", &self.on_raw_frame.is_some())
+            .finish()
+    }
+}
+
 /// Builds a [`Client`].
 #[derive(Debug, Default)]
 pub struct ClientBuilder {
     config: ClientConfig,
     http: Option<reqwest::Client>,
+    hooks: Hooks,
 }
 
 impl ClientBuilder {
@@ -126,9 +163,28 @@ impl ClientBuilder {
         self
     }
 
+    /// Call `hook` with every outgoing attempt (once per retry too) just before it is
+    /// sent. For logging and parity tests; keep it fast, it runs inline.
+    pub fn on_request(mut self, hook: impl Fn(&RequestInfo) + Send + Sync + 'static) -> Self {
+        self.hooks.on_request = Some(Arc::new(hook));
+        self
+    }
+
+    /// Call `hook` with every SSE frame of every stream this client returns, before
+    /// the frame is decoded into an event (so it also sees `[DONE]` and frames that
+    /// fail to decode). Keep it fast, it runs inline.
+    pub fn on_raw_frame(mut self, hook: impl Fn(&RawFrame) + Send + Sync + 'static) -> Self {
+        self.hooks.on_raw_frame = Some(Arc::new(hook));
+        self
+    }
+
     /// Validate and build.
     pub fn build(self) -> Result<Client, Error> {
-        Client::from_parts(self.config, self.http)
+        let mut client = Client::from_parts(self.config, self.http)?;
+        Arc::get_mut(&mut client.inner)
+            .expect("client was just created")
+            .hooks = self.hooks;
+        Ok(client)
     }
 }
 
@@ -136,6 +192,7 @@ struct Inner {
     config: ClientConfig,
     url: Url,
     transport: Box<dyn Transport>,
+    hooks: Hooks,
 }
 
 /// A client for `POST {base}/responses` with `stream: true`. Cheap to clone.
@@ -163,6 +220,31 @@ impl Client {
     /// Start a builder with the defaults (base URL `https://api.openai.com/v1`).
     pub fn builder() -> ClientBuilder {
         ClientBuilder::default()
+    }
+
+    /// Build a client from the environment: `OPENAI_API_KEY` (required),
+    /// `OPENAI_BASE_URL` (default `https://api.openai.com/v1`), and the optional
+    /// `OPENAI_ORG_ID` / `OPENAI_PROJECT_ID`. Empty values count as unset. Everything
+    /// else keeps its default; use [`Client::builder`] for more control.
+    pub fn from_env() -> Result<Client, Error> {
+        Self::from_env_with(|k| std::env::var(k).ok())
+    }
+
+    fn from_env_with(get: impl Fn(&str) -> Option<String>) -> Result<Client, Error> {
+        let get = |k: &str| get(k).filter(|v| !v.is_empty());
+        let key = get("OPENAI_API_KEY")
+            .ok_or_else(|| Error::Config("OPENAI_API_KEY is not set".into()))?;
+        let mut b = Client::builder().api_key(key);
+        if let Some(v) = get("OPENAI_BASE_URL") {
+            b = b.base_url(v);
+        }
+        if let Some(v) = get("OPENAI_ORG_ID") {
+            b = b.organization(v);
+        }
+        if let Some(v) = get("OPENAI_PROJECT_ID") {
+            b = b.project(v);
+        }
+        b.build()
     }
 
     /// Build from a complete config.
@@ -194,6 +276,7 @@ impl Client {
                 config,
                 url,
                 transport,
+                hooks: Hooks::default(),
             }),
         }
     }
@@ -214,6 +297,12 @@ impl Client {
         build_headers(&self.inner.config)
     }
 
+    /// The exact request body bytes [`Client::stream`] would send for `request`
+    /// (see [`Request::build_body`]). For parity tests against another client.
+    pub fn build_request_body(&self, request: &Request) -> Result<Bytes, Error> {
+        request.build_body()
+    }
+
     /// Send the request and return its event stream. Returns once the first body byte
     /// has arrived; connection, header and pre-first-byte failures are retried per the
     /// retry settings, nothing after that is. Dropping the returned future (or stream)
@@ -227,6 +316,49 @@ impl Client {
         &self,
         request: Request,
     ) -> Result<(ResponseMeta, ResponseStream), Error> {
+        let (meta, body, first, idle) = self.connect(request).await?;
+        let stream = ResponseStream::new(
+            body,
+            first,
+            idle,
+            self.inner.config.max_frame_size,
+            self.inner.hooks.on_raw_frame.clone(),
+        );
+        Ok((meta, stream))
+    }
+
+    /// Like [`Client::stream`] but yields the SSE frames undecoded, as
+    /// [`RawFrame`]s, with no event decoding and no terminal-event
+    /// rules (a `response.failed` is just a frame; `[DONE]` is yielded as a frame).
+    /// Connect, retry, idle timeout and drop-to-cancel behave exactly as for
+    /// [`Client::stream`]. The stream ends at EOF or after the first `Err`
+    /// (transport error, idle timeout); decode problems (`Error::Decode` for invalid
+    /// UTF-8, `Error::FrameTooLarge`) are yielded without ending it.
+    pub async fn stream_raw(&self, request: Request) -> Result<RawFrameStream, Error> {
+        self.stream_raw_with_meta(request).await.map(|(_, s)| s)
+    }
+
+    /// Like [`Client::stream_raw`], also returning status, headers and the retry count.
+    pub async fn stream_raw_with_meta(
+        &self,
+        request: Request,
+    ) -> Result<(ResponseMeta, RawFrameStream), Error> {
+        let (meta, body, first, idle) = self.connect(request).await?;
+        let stream = RawFrameStream::new(
+            body,
+            first,
+            idle,
+            self.inner.config.max_frame_size,
+            self.inner.hooks.on_raw_frame.clone(),
+        );
+        Ok((meta, stream))
+    }
+
+    /// Send, retrying before the first body byte; returns the body and its first chunk.
+    async fn connect(
+        &self,
+        request: Request,
+    ) -> Result<(ResponseMeta, BodyStream, Bytes, Option<Duration>), Error> {
         let cfg = &self.inner.config;
         let body = request.build_body()?;
         let headers = build_headers(cfg)?;
@@ -235,9 +367,9 @@ impl Client {
         let mut retries = 0u32;
         loop {
             match self.attempt(&body, &headers, idle, &retry_cfg).await {
-                Ok((mut meta, stream)) => {
+                Ok((mut meta, body, first)) => {
                     meta.retries = retries;
-                    return Ok((meta, stream));
+                    return Ok((meta, body, first, idle));
                 }
                 Err(failed) => {
                     if !failed.retryable || retries >= retry_cfg.max_retries {
@@ -267,9 +399,17 @@ impl Client {
         headers: &HeaderMap,
         idle: Option<Duration>,
         retry_cfg: &RetryConfig,
-    ) -> Result<(ResponseMeta, ResponseStream), Failed> {
+    ) -> Result<(ResponseMeta, BodyStream, Bytes), Failed> {
         let cfg = &self.inner.config;
         let transport_retry = retry_cfg.retry_on_connect_error;
+        if let Some(hook) = &self.inner.hooks.on_request {
+            hook(&RequestInfo {
+                method: reqwest::Method::POST,
+                url: self.inner.url.clone(),
+                headers: headers.clone(),
+                body: body.clone(),
+            });
+        }
         let send = self
             .inner
             .transport
@@ -332,10 +472,7 @@ impl Client {
                 }
             }
         };
-        Ok((
-            meta,
-            ResponseStream::new(body, first, idle, cfg.max_frame_size),
-        ))
+        Ok((meta, body, first))
     }
 
     async fn http_failure(&self, response: TransportResponse, read_timeout: Duration) -> Failed {

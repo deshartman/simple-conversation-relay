@@ -601,3 +601,29 @@ async fn http_error_exposes_retry_after_and_request_id() {
     assert_eq!(request_id.as_deref(), Some("req_fake"));
     assert!(retryable);
 }
+
+#[test]
+fn from_env_reads_key_base_org_and_project() {
+    let env = |k: &str| match k {
+        "OPENAI_API_KEY" => Some("sk-test-FAKE".to_owned()),
+        "OPENAI_BASE_URL" => Some("http://localhost:4000/v1".to_owned()),
+        "OPENAI_ORG_ID" => Some("org-fake".to_owned()),
+        "OPENAI_PROJECT_ID" => Some(String::new()),
+        _ => None,
+    };
+    let c = Client::from_env_with(env).unwrap();
+    assert_eq!(c.url().as_str(), "http://localhost:4000/v1/responses");
+    let h = c.build_headers().unwrap();
+    assert_eq!(h["authorization"], "Bearer sk-test-FAKE");
+    assert_eq!(h["openai-organization"], "org-fake");
+    assert!(h.get("openai-project").is_none(), "empty counts as unset");
+}
+
+#[test]
+fn from_env_requires_the_key_and_defaults_the_base() {
+    let err = Client::from_env_with(|_| None).unwrap_err();
+    assert!(matches!(err, Error::Config(_)), "{err:?}");
+    let c = Client::from_env_with(|k| (k == "OPENAI_API_KEY").then(|| "sk-test-FAKE".to_owned()))
+        .unwrap();
+    assert_eq!(c.url().as_str(), "https://api.openai.com/v1/responses");
+}

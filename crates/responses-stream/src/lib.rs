@@ -19,10 +19,11 @@ pub mod stream;
 mod transport;
 
 pub use accumulate::{FunctionCall, FunctionCallAccumulator};
-pub use client::{Client, ClientBuilder, ResponseMeta};
+pub use client::{Client, ClientBuilder, RequestInfo, ResponseMeta};
 pub use config::{ApiKey, ClientConfig};
 pub use error::{Error, TimeoutKind};
 pub use event::{ApiErrorBody, Event, EventKind, OutputItem, ResponseSummary, Usage};
 pub use request::{Request, Tool, ToolChoice};
 pub use retry::RetryConfig;
-pub use stream::ResponseStream;
+pub use sse::RawFrame;
+pub use stream::{RawFrameStream, ResponseStream};
