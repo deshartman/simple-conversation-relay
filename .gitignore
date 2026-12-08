@@ -24,3 +24,10 @@ server/assets/*
 !server/assets/serverConfig.json
 !server/assets/defaultToolManifest.json
 !server/assets/defaultContext.md
+
+# Claude Code: share the project skills only (plans, worktrees, local settings stay local).
+# A global ignore of .claude/ hides the whole folder, so re-include it, re-ignore its
+# contents, then un-ignore skills/.
+!.claude/
+.claude/*
+!.claude/skills/
