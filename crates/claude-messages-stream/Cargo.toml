@@ -2,5 +2,36 @@
 name = "claude-messages-stream"
 version = "0.1.0"
 edition = "2024"
+rust-version = "1.88"
+license = "MIT OR Apache-2.0"
+description = "Unofficial streaming client for the Anthropic Messages API: live events and the assembled final message from one stream."
+readme = "README.md"
+keywords = ["anthropic", "claude", "llm", "sse", "streaming"]
+categories = ["api-bindings", "asynchronous"]
+publish = false
+
+[features]
+default = ["rustls"]
+rustls = ["reqwest/rustls"]
+native-tls = ["reqwest/native-tls"]
+tracing = ["dep:tracing"]
+replay = []
 
 [dependencies]
+bytes = "1.12"
+fastrand = "2.5"
+futures-core = "0.3"
+futures-util = { version = "0.3", default-features = false }
+http = "1"
+httpdate = "1"
+reqwest = { version = "0.13.5", default-features = false, features = ["stream"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+thiserror = "2"
+tokio = { version = "1.54", default-features = false, features = ["time"] }
+tracing = { version = "0.1", optional = true }
+
+[dev-dependencies]
+pretty_assertions = "1"
+proptest = "1"
+tokio = { version = "1.54", features = ["full"] }
