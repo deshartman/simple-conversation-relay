@@ -387,11 +387,10 @@ or do you want a general walk-through?"
 
 A call picks its context in one of three ways:
 
-1. **Per call**: `contextKey` as a call parameter. For outbound calls, put it in `properties` of `POST /outboundCall`; it reaches the session as `customParameters.contextKey`.
-2. **Mid-call**: `POST /updateResponseService` with `{ callSid, contextKey }`, or the model calls the `change-context` tool.
-3. **Every call**: add `{ "name": "contextKey", "value": "<key>" }` to `ConversationRelay.Configuration.parameters` in `serverConfig.json`. It is emitted on every call's TwiML, inbound included, and a per-call `contextKey` overrides it. Inbound calls (Twilio's voice webhook to `/connectConversationRelay`) have no other way to pick a context; choosing one per phone number is not supported.
-
-Otherwise the call uses `defaultContext`. An unknown key at setup falls back to the default.
+1. **Starting context, every call**: `AssetLoader.initialContext` in `server/assets/serverConfig.json` names the context calls start on (shipped: `"defaultContext"`). The file must exist, or the server will not start. Inbound calls (Twilio's voice webhook to `/connectConversationRelay`) carry no `contextKey`, so they always start here; choosing one per phone number is not supported.
+2. **Per call**: `contextKey` as a call parameter. For outbound calls, put it in `properties` of `POST /outboundCall`; it reaches the session as `customParameters.contextKey`.
+3. **Mid-call**: `POST /updateResponseService` with `{ callSid, contextKey }`, or the model calls the `change-context` tool.
+A per-call `contextKey` overrides the starting context. An unknown key at setup falls back to the starting context.
 
 **Per-Call Configuration:**
 ```typescript
@@ -562,13 +561,14 @@ Two kinds of asset, owned by different layers:
 - **Contexts (LLM prompts)** — `server/assets/<key>.md`. SCR does **not** load
   these. Only a ResponseService that owns its prompt reads them, through
   `ContextStore`, on first use (then cached until restart):
-  - `OpenAIResponseService` and `AnthropicResponseService` use `defaultContext.md`,
-    or the file named by `customParameters.contextKey` on the call's setup.
+  - `OpenAIResponseService` and `AnthropicResponseService` use the context named by
+    `AssetLoader.initialContext` (`defaultContext.md` unless changed), or the file named by `customParameters.contextKey` on the call's setup.
 
 ```json
 {
   "AssetLoader": {
-    "assetLoaderType": "file"
+    "assetLoaderType": "file",
+    "initialContext": "defaultContext"
   }
 }
 ```
