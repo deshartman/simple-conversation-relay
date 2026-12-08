@@ -4,7 +4,7 @@
 
 ### Low-latency acknowledgement and Handler
 
-Removes dead air between the caller finishing and the LLM speaking. Test bed only; every setting is in memory. Tests: **504 passing** (with v4.16.3 merged).
+Removes dead air between the caller finishing and the LLM speaking. Test bed only; every setting is in memory. Tests: **508 passing** (with v4.16.4 merged).
 
 #### ✨ Features
 
@@ -40,6 +40,18 @@ Removes dead air between the caller finishing and the LLM speaking. Test bed onl
 
 #### ⚠️ Notes
 - The hold clip uses the ConversationAgent project's `typing.mp3`, which has no recorded licence. Confirm before anything leaves the test bed.
+
+## Release v4.16.4
+
+### Choose the starting context in `AssetLoader`
+
+Test suite: **361 -> 365**.
+
+- **New:** `serverConfig.json` `AssetLoader.initialContext` names the context (`server/assets/<key>.md`) every call starts on, inbound included. The shipped value is `"defaultContext"`, so behaviour is unchanged.
+- The default context is now loaded at startup. A missing or misspelt file stops the server with an error naming `AssetLoader.initialContext`, instead of failing the first call.
+- A per-call `contextKey` (outbound `properties`), `POST /updateResponseService` and the `change-context` tool still override it.
+- Use this instead of a `contextKey` entry in `ConversationRelay.Configuration.parameters`, which v4.16.3 suggested. Those parameters go to Twilio in the TwiML, so they're for your own per-call values, not server loading config.
+- The README, `add-context` and `edit-server-config` skills are updated to match.
 
 ## Release v4.16.3
 
