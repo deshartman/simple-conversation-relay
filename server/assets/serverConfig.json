@@ -67,7 +67,8 @@
         }
     },
     "AssetLoader": {
-        "assetLoaderType": "file"
+        "assetLoaderType": "file",
+        "initialContext": "defaultContext"
     },
     "Server": {
         "ListenMode": {

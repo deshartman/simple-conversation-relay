@@ -117,6 +117,13 @@ class CachedAssetsService {
         return languages;
     }
 
+    /** `AssetLoader.initialContext`: the context key calls start on, or undefined when unset. */
+    getInitialContextKey(): string | undefined {
+        this.ensureInitialized();
+        const key = this.cache!.serverConfig.AssetLoader?.initialContext;
+        return typeof key === 'string' && key.trim() !== '' ? key.trim() : undefined;
+    }
+
     getServerConfig(key?: string): any {
         this.ensureInitialized();
         if (key) return (this.cache!.serverConfig as any)[key] || null;

@@ -5,13 +5,14 @@ description: Add or change a context (the LLM system prompt) for Conversation Re
 
 # Add or change a context
 
-A **context** is the system prompt the LLM gets for a call: a markdown file `server/assets/<key>.md`. The key is the file name without `.md`, and must match `^[A-Za-z0-9_-]+$`. Every call starts on `defaultContext.md` unless told otherwise.
+A **context** is the system prompt the LLM gets for a call: a markdown file `server/assets/<key>.md`. The key is the file name without `.md`, and must match `^[A-Za-z0-9_-]+$`. Every call starts on the context named by `AssetLoader.initialContext` in `server/assets/serverConfig.json` (shipped: `defaultContext`) unless told otherwise.
 
 Contexts are only used when `RESPONSE_SERVICE_TYPE` is `openai` or `anthropic`. In `http` mode (and `simple-tac` on the `v4.simple-tac` branch) the prompt lives in the external bot; say so if that's the mode the user runs.
 
 ## 1. Decide what the user wants
 
 - **Change the agent for every call** → edit `server/assets/defaultContext.md`.
+- **Start every call on a different context** → write `<key>.md`, then set `AssetLoader.initialContext` to `<key>` (see the **edit-server-config** skill). The file must exist or the server won't start. Don't use `serverConfig.json` `parameters` for this.
 - **A different agent for some calls** → a new `<key>.md`, plus how those calls select it (step 4).
 - **Switch agents during a call** (triage → billing) → new contexts plus the `change-context` tool (step 5).
 
@@ -47,7 +48,7 @@ If the use case needs a tool that doesn't exist yet, use the **add-tool** skill 
 
 - **Outbound calls**: `POST /outboundCall` with `properties.contextKey: "<key>"`. It becomes a `<Parameter>` on the TwiML, and the service loads it at setup.
 - **An active call**: `POST /updateResponseService` with `{ "callSid": "CA…", "contextKey": "<key>" }`. It returns 400 if the key has no file and 404 if the call isn't connected.
-- **Inbound calls** get `defaultContext.md`, or whatever `contextKey` is set in `serverConfig.json` `ConversationRelay.Configuration.parameters` (that list is emitted on every call, inbound included; a per-call `contextKey` wins). See the **edit-server-config** skill. Twilio's voice webhook to `/connectConversationRelay` sends no `contextKey` itself, and choosing a context per inbound number isn't supported (it would be a code change, e.g. a `?contextKey=` on the webhook URL), so **ask the user** before building one.
+- **Inbound calls** start on `AssetLoader.initialContext`. Twilio's voice webhook to `/connectConversationRelay` sends no `contextKey`, and choosing a context per inbound number isn't supported (it would be a code change, e.g. a `?contextKey=` on the webhook URL), so **ask the user** before building one.
 - An unknown `contextKey` at setup falls back to the default and logs `contextKey '<key>' not found`.
 
 ## 5. Mid-call switching (`change-context` tool)
