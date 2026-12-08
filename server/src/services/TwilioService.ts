@@ -135,7 +135,9 @@ class TwilioService extends EventEmitter {
      *
      * @param {string} serverBaseUrl - Base URL for the Conversation Relay WebSocket server (without wss:// prefix)
      * @param {CachedAssetsService} cachedAssetsService - Service for accessing configuration
-     * @param {Record<string, string>} parameters - Optional parameters to pass to Conversation Relay (e.g., callReference, contextKey, manifestKey)
+     * @param {Record<string, string>} parameters - Optional per-call parameters to pass to Conversation Relay (e.g., callReference, contextKey, manifestKey).
+     *   Emitted as <Parameter>s together with the `parameters` array in the ConversationRelay config ({ name, value } entries,
+     *   skipped when name or value is empty); a per-call value overrides a config value of the same name.
      * @returns {Promise<twilio.twiml.VoiceResponse|null>} The TwiML response object if successful, null if generation fails
      */
     async connectConversationRelay(serverBaseUrl: string, cachedAssetsService: CachedAssetsService, parameters?: Record<string, string>): Promise<twilio.twiml.VoiceResponse | null> {
@@ -211,15 +213,25 @@ class TwilioService extends EventEmitter {
                 });
             }
 
-            // Add all parameters dynamically
-            if (parameters) {
-                Object.entries(parameters).forEach(([name, value]) => {
-                    conversationRelay.parameter({
-                        name,
-                        value
-                    });
+            // Config parameters first, then per-call ones: a per-call value
+            // overrides a config value of the same name, and each name is
+            // emitted once. Config entries without a name or value are skipped.
+            const mergedParameters: Record<string, string> = {};
+            if (Array.isArray(configParameters)) {
+                configParameters.forEach((entry: any) => {
+                    if (entry && typeof entry.name === 'string' && entry.name !== '' &&
+                        entry.value !== undefined && entry.value !== null && entry.value !== '') {
+                        mergedParameters[entry.name] = String(entry.value);
+                    }
                 });
             }
+            Object.assign(mergedParameters, parameters);
+            Object.entries(mergedParameters).forEach(([name, value]) => {
+                conversationRelay.parameter({
+                    name,
+                    value
+                });
+            });
 
             // logOut('TwilioService', `Generated TwiML using Helper for call: ${response.toString()}`);
 

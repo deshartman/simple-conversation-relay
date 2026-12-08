@@ -42,4 +42,57 @@ describe('TwilioService.connectConversationRelay', () => {
         expect(xml).not.toContain('crLanguages');
         expect(xml).not.toContain('crTtsLanguage');
     });
+
+    describe('config parameters', () => {
+        const count = (xml: string, name: string) => xml.split(`<Parameter name="${name}"`).length - 1;
+
+        it('emits config parameters as <Parameter>s', async () => {
+            const twiml = await service.connectConversationRelay(
+                'example.ngrok.dev',
+                fakeAssets({ voice: 'v1', parameters: [{ name: 'contextKey', value: 'sales' }] }, {})
+            );
+            expect(twiml!.toString()).toContain('<Parameter name="contextKey" value="sales"/>');
+        });
+
+        it('lets per-call parameters override config ones, emitting each name once', async () => {
+            const twiml = await service.connectConversationRelay(
+                'example.ngrok.dev',
+                fakeAssets({ voice: 'v1', parameters: [{ name: 'contextKey', value: 'sales' }, { name: 'other', value: 'x' }] }, {}),
+                { contextKey: 'support' }
+            );
+            const xml = twiml!.toString();
+            expect(count(xml, 'contextKey')).toBe(1);
+            expect(xml).toContain('<Parameter name="contextKey" value="support"/>');
+            expect(xml).toContain('<Parameter name="other" value="x"/>');
+        });
+
+        it('skips config entries with an empty name or value', async () => {
+            const twiml = await service.connectConversationRelay(
+                'example.ngrok.dev',
+                fakeAssets({ voice: 'v1', parameters: [
+                    { name: 'callReference', value: '' },
+                    { name: 'a', value: null },
+                    { name: 'b' },
+                    { name: '', value: 'v' },
+                ] }, {})
+            );
+            expect(twiml!.toString()).not.toContain('<Parameter');
+        });
+
+        it('emits no <Parameter> when there are no parameters at all', async () => {
+            const twiml = await service.connectConversationRelay('example.ngrok.dev', fakeAssets({ voice: 'v1' }, {}));
+            expect(twiml!.toString()).not.toContain('<Parameter');
+        });
+
+        it('tolerates a config parameters value that is not an array', async () => {
+            const twiml = await service.connectConversationRelay(
+                'example.ngrok.dev',
+                fakeAssets({ voice: 'v1', parameters: { contextKey: 'sales' } }, {}),
+                { callReference: 'r' }
+            );
+            const xml = twiml!.toString();
+            expect(xml).toContain('<Parameter name="callReference" value="r"/>');
+            expect(xml).not.toContain('contextKey');
+        });
+    });
 });

@@ -446,25 +446,26 @@ class OpenAIResponseService implements ResponseService {
                                     }
                                 );
 
-                                // A tool that ends the call is terminal: there
-                                // is nothing left to say. Generating a follow-up
-                                // makes the model deliver a second farewell on
-                                // top of the one it already spoke, and the
-                                // caller hears the goodbye twice.
+                                // A tool that ends the call is terminal. If the model
+                                // already spoke this turn, a follow-up would make it
+                                // deliver a second farewell on top of the first, so
+                                // none is generated. If nothing was said, the caller
+                                // would be cut off in silence, so the follow-up is
+                                // the farewell (tool_choice 'none': words only).
                                 //
-                                // We deliberately do NOT stop reading this
-                                // stream — `response.completed` must still fire
-                                // its `last: true` token, because the session
-                                // defers the terminal frame until the final text
-                                // token. Skip that and the call never hangs up.
+                                // Either way the turn sends exactly one `last: true`,
+                                // because the session defers the terminal frame until
+                                // it. Without a farewell, the outer `response.completed`
+                                // sends it; with one, the farewell stream does, after
+                                // its tokens. Skip it and the call never hangs up.
                                 //
                                 // Whether it ended the call is the transport's
                                 // answer, not something this service works out.
-                                const isTerminal =
-                                    executed.outcome?.terminal === true ||
-                                    executed.outcome?.spoken === true;
+                                const isSpoken = executed.outcome?.spoken === true;
+                                const isTerminal = executed.outcome?.terminal === true;
+                                const farewell = isTerminal && !isSpoken && this.emittedThisTurn.trim() === '';
 
-                                if (isTerminal) {
+                                if ((isTerminal || isSpoken) && !farewell) {
                                     logOut(
                                         'OpenAIResponseService',
                                         `Tool '${currentToolCall.name}' is terminal or already spoken — skipping follow-up generation`
@@ -477,6 +478,12 @@ class OpenAIResponseService implements ResponseService {
                                         `Turn superseded during tool '${currentToolCall.name}' — skipping follow-up generation`
                                     );
                                 } else {
+                                    if (farewell) {
+                                        logOut(
+                                            'OpenAIResponseService',
+                                            `Tool '${currentToolCall.name}' is terminal and nothing was said — generating a farewell`
+                                        );
+                                    }
                                     const tools = this.registry.listForOpenAI();
                                     const instructions = await this.loadInstructions();
                                     if (this.isStale(generation)) break;
@@ -485,11 +492,14 @@ class OpenAIResponseService implements ResponseService {
                                         input: this.inputMessages,
                                         tools:
                                             tools.length > 0 ? (tools as unknown as any) : undefined,
+                                        ...(farewell ? { tool_choice: 'none' as const } : {}),
                                         stream: true,
                                         instructions: withFillerNote(instructions),
                                         ...this.reasoning(),
                                     });
                                     await this.processStream(followUpStream, generation);
+                                    // Only after it finished: if it threw, it never sent
+                                    // its `last: true`, so the outer completion must.
                                     followedUp = true;
                                 }
                             } else {
