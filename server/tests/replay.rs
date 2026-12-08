@@ -30,15 +30,13 @@ const EXPECTED_DIFFERENCES: &[(&str, &str)] = &[
 /// The phase that makes a scenario pass, for those that need a phase after the one being gated (None: due now).
 fn later_phase(sc: &Scenario) -> Option<&'static str> {
     match sc.family.as_str() {
-        "ws" => return Some("phase3"),
         "http_bot" => return Some("phase4"),
         "openai" => return Some("phase5"),
         "anthropic" => return Some("phase7"),
         _ => {}
     }
     match sc.id.as_str() {
-        // These need a live WebSocket session (Phase 3) or a response service (Phase 4).
-        "routes_update_http_service_context_event" | "startup_serverconfig_missing_sections" => Some("phase3"),
+        // These need a response service (Phase 4).
         "auth_unguarded_conversation_no_signature" => Some("phase4"),
         id if id.starts_with("routes_conversation_")
             && !matches!(id, "routes_conversation_missing_message" | "routes_conversation_empty_body") =>

@@ -1,6 +1,6 @@
-//! The WebSocket route `/conversation-relay`. Phase 2 verifies the upgrade signature and accepts frames; the session
-//! behind it arrives in Phase 3. Like express-ws, an upgrade for any other path is accepted and then closed without a
-//! status code (1005).
+//! The WebSocket route `/conversation-relay`: verify the upgrade signature, then hand the socket to the session actor
+//! (`relay/actor.rs`). Like express-ws, an upgrade for any other path is accepted and then closed without a status
+//! code (1005).
 use super::guards;
 use crate::state::AppState;
 use axum::extract::FromRequestParts;
@@ -43,11 +43,8 @@ pub async fn upgrade(state: &AppState, is_relay_path: bool, parts: &mut Parts) -
             drain(socket).await;
         }));
     }
-    Some(ws.on_upgrade(|socket| async move {
-        // Phase 3 replaces this with the session actor; for now frames are read and ignored until the peer leaves.
-        drain(socket).await;
-        tracing::info!(target: "WS", "Client ws disconnected");
-    }))
+    let state = state.clone();
+    Some(ws.on_upgrade(|socket| crate::relay::actor::serve(state, socket)))
 }
 
 /// Read until the peer closes, so the closing handshake completes.

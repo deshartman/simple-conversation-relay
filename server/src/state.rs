@@ -6,6 +6,7 @@ use crate::adapters::twilio::{
 use crate::assets::{CachedAssets, ContextStore};
 use crate::config::ServerConfig;
 use crate::http::guards::RateLimiter;
+use crate::relay::actor::SessionHandle;
 use crate::twilio::{SignatureValidator, TwilioRest};
 use serde_json::Value;
 use std::collections::HashMap;
@@ -23,15 +24,32 @@ pub struct Overrides {
     pub twilio_rest: Option<Arc<dyn TwilioRest>>,
 }
 
-/// Live WebSocket sessions by call SID. Phase 3 puts the session handles here; until then it is always empty.
+/// Live WebSocket sessions by call SID (`wsSessionsMap`). A second socket with the same SID replaces the first's entry,
+/// and either one closing removes it, as in Node.
 #[derive(Default)]
 pub struct SessionRegistry {
-    sessions: Mutex<HashMap<String, ()>>,
+    sessions: Mutex<HashMap<String, SessionHandle>>,
 }
 
 impl SessionRegistry {
-    pub fn contains(&self, call_sid: &str) -> bool {
-        self.sessions.lock().unwrap().contains_key(call_sid)
+    pub fn insert(&self, call_sid: String, handle: SessionHandle) {
+        self.sessions.lock().unwrap().insert(call_sid, handle);
+    }
+
+    pub fn get(&self, call_sid: &str) -> Option<SessionHandle> {
+        self.sessions.lock().unwrap().get(call_sid).cloned()
+    }
+
+    pub fn remove(&self, call_sid: &str) {
+        self.sessions.lock().unwrap().remove(call_sid);
+    }
+
+    pub fn len(&self) -> usize {
+        self.sessions.lock().unwrap().len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
     }
 }
 

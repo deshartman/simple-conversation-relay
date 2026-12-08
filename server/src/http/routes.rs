@@ -4,6 +4,7 @@
 use super::body::{self, BODY_LIMIT};
 use super::guards::{self, Reject};
 use crate::js::{js_string, truthy};
+use crate::service::ServiceError;
 use crate::state::{AppState, PARAMETER_DATA_TTL};
 use axum::Router;
 use axum::body::Body;
@@ -171,7 +172,7 @@ async fn dispatch(State(state): State<AppState>, req: Request) -> Response {
         (Some(Route::Handoff), &Method::POST) => handoff(&ctx),
         (Some(Route::TwilioStatusCallback), &Method::POST) => twilio_status_callback(&ctx),
         (Some(Route::Conversation), &Method::POST) => conversation(&ctx),
-        (Some(Route::UpdateResponseService), &Method::POST) => update_response_service(&ctx),
+        (Some(Route::UpdateResponseService), &Method::POST) => update_response_service(&ctx).await,
         _ => not_found(),
     }
 }
@@ -273,11 +274,13 @@ fn twilio_status_callback(ctx: &Ctx) -> Response {
     }
     let Some(status) = &ctx.body else { return internal_error() };
     tracing::info!(target: "Server", "Received Twilio status callback for call SID {}: {status}", status.get("CallSid").map(js_string).unwrap_or_else(|| "undefined".into()));
-    // Phase 3: a live session for this CallSid gets the evaluated status injected into its prompt.
+    // A live session for this CallSid gets the evaluated status.
     if let Some(call_sid) = status.get("CallSid").map(js_string)
-        && ctx.state.ws_sessions.contains(&call_sid)
-        && let Some(_evaluated) = crate::twilio::status::evaluate_status_callback(status)
-    {}
+        && let Some(session) = ctx.state.ws_sessions.get(&call_sid)
+        && let Some(evaluated) = crate::twilio::status::evaluate_status_callback(status)
+    {
+        session.status(evaluated);
+    }
     json_response(200, &json!({"success": true}))
 }
 
@@ -295,7 +298,7 @@ fn conversation(ctx: &Ctx) -> Response {
     json_response(500, &json!({"success": false, "error": "no response service is wired in yet"}))
 }
 
-fn update_response_service(ctx: &Ctx) -> Response {
+async fn update_response_service(ctx: &Ctx) -> Response {
     let Some(request_data) = &ctx.body else {
         let message = "request body is missing";
         tracing::error!(target: "Server", "Error updating response service: {message}");
@@ -307,10 +310,24 @@ fn update_response_service(ctx: &Ctx) -> Response {
     }
     let call_sid = request_data.get("callSid").filter(|v| truthy(v));
     let context_key = request_data.get("contextKey").filter(|v| truthy(v));
-    let (Some(call_sid), Some(_context_key)) = (call_sid, context_key) else {
+    let (Some(call_sid), Some(context_key)) = (call_sid, context_key) else {
         return json_response(400, &json!({"success": false, "error": "callSid and contextKey are required"}));
     };
     let call_sid = js_string(call_sid);
-    // Phase 3: the session exists only while its WebSocket is open; the context switch is applied by the session.
-    json_response(404, &json!({"success": false, "error": format!("Session not found for call SID: {call_sid}")}))
+    let not_found = || json_response(404, &json!({"success": false, "error": format!("Session not found for call SID: {call_sid}")}));
+    let Some(session) = ctx.state.ws_sessions.get(&call_sid) else { return not_found() };
+    // The service resolves and applies the key; the transport only relays it.
+    let Some(done) = session.switch_context(js_string(context_key)).await else { return not_found() };
+    let result = match done {
+        Some(handle) => handle.await.unwrap_or_else(|e| Err(ServiceError::Other(e.to_string()))),
+        None => Ok(()),
+    };
+    match result {
+        Ok(()) => json_response(200, &json!({"success": true})),
+        Err(ServiceError::ContextNotFound(message)) => json_response(400, &json!({"success": false, "error": message})),
+        Err(ServiceError::Other(message)) => {
+            tracing::error!(target: "Server", "Error updating response service: {message}");
+            json_response(500, &json!({"success": false, "error": message}))
+        }
+    }
 }

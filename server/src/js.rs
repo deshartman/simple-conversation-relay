@@ -142,6 +142,19 @@ pub fn truthy(v: &Value) -> bool {
     }
 }
 
+/// `crypto.randomUUID()`: a random version 4 UUID (std's per-instance hasher keys are random, so no extra dependency).
+pub fn random_uuid() -> String {
+    use std::hash::{BuildHasher, Hasher};
+    let mut bytes = [0u8; 16];
+    for half in bytes.chunks_mut(8) {
+        half.copy_from_slice(&std::collections::hash_map::RandomState::new().build_hasher().finish().to_le_bytes());
+    }
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    let h: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
+    format!("{}-{}-{}-{}-{}", &h[..8], &h[8..12], &h[12..16], &h[16..20], &h[20..])
+}
+
 pub fn as_object(v: &Value) -> Option<&Map<String, Value>> {
     v.as_object()
 }
@@ -183,6 +196,15 @@ mod tests {
         }
         assert_eq!(js_string(&json!([1, null, "a"])), "1,,a");
         assert_eq!(js_string(&json!({"a": 1})), "[object Object]");
+    }
+
+    #[test]
+    fn random_uuids_are_version_4_and_differ() {
+        let (a, b) = (random_uuid(), random_uuid());
+        assert_ne!(a, b);
+        assert_eq!(a.len(), 36);
+        assert_eq!(&a[14..15], "4");
+        assert!(matches!(&a[19..20], "8" | "9" | "a" | "b"));
     }
 
     #[test]
