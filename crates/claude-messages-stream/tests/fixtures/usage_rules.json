@@ -1,0 +1,37 @@
+{
+  "id": "msg_01FAKE000000000000000001",
+  "type": "message",
+  "role": "assistant",
+  "model": "claude-fake-model",
+  "content": [
+    {
+      "type": "text",
+      "text": "No."
+    }
+  ],
+  "stop_reason": "refusal",
+  "stop_sequence": null,
+  "usage": {
+    "input_tokens": 30,
+    "cache_creation_input_tokens": 5,
+    "cache_read_input_tokens": 7,
+    "output_tokens": 42,
+    "server_tool_use": {
+      "web_search_requests": 0
+    },
+    "service_tier": "standard",
+    "output_tokens_details": {
+      "thinking_tokens": 10
+    },
+    "future_counter": 9
+  },
+  "stop_details": {
+    "type": "refusal",
+    "category": "fake_category",
+    "explanation": "fake explanation"
+  },
+  "container": {
+    "id": "container_fake",
+    "expires_at": "2026-12-08T00:00:00Z"
+  }
+}

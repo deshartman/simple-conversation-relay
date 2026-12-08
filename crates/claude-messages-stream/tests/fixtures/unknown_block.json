@@ -1,0 +1,31 @@
+{
+  "id": "msg_01FAKE000000000000000001",
+  "type": "message",
+  "role": "assistant",
+  "model": "claude-fake-model",
+  "content": [
+    {
+      "type": "future_block",
+      "x": 1,
+      "nested": {
+        "k": [
+          1,
+          2,
+          3
+        ]
+      }
+    },
+    {
+      "type": "text",
+      "text": "Hi."
+    }
+  ],
+  "stop_reason": "end_turn",
+  "stop_sequence": null,
+  "usage": {
+    "input_tokens": 25,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0,
+    "output_tokens": 6
+  }
+}

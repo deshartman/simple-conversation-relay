@@ -1,0 +1,20 @@
+claude-messages-stream
+Copyright (c) 2026 claude-messages-stream contributors
+
+This product includes software derived from anthropic-sdk-typescript
+(https://github.com/anthropics/anthropic-sdk-typescript), version 1.17.0,
+Copyright 2023 Anthropic, PBC, licensed under the Apache License, Version 2.0
+(http://www.apache.org/licenses/LICENSE-2.0).
+
+Derived parts: the message accumulation rules in src/accumulator.rs (from
+src/lib/MessageStream.ts #accumulateMessage and src/internal/message-stream-utils.ts).
+Later phases add the retry classification and backoff constants (src/retry.rs)
+and header handling (from src/client.ts).
+
+Changes: translated from TypeScript to Rust; tool input JSON is parsed strictly
+at content_block_stop by default (opt-in lenient mode ports the SDK's partial
+parser, src/partial_json.rs, from src/_vendor/partial-json-parser/parser.ts);
+the partial tool input buffer is kept in a side table.
+
+This crate is an unofficial community crate. Not affiliated with, endorsed by,
+or sponsored by Anthropic, PBC.
