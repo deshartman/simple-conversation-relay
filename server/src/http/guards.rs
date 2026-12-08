@@ -130,6 +130,15 @@ pub fn outbound_auth(api_key: Option<&str>, authorization: Option<&str>) -> Resu
     Ok(())
 }
 
+/// The same bearer check for the routes that were open in Node (`/conversation`, `/updateResponseService`): enforced only
+/// when `OUTBOUND_API_KEY` is configured, so a deployment without one behaves as before (plan section 9.1 and 9.2).
+pub fn bearer_if_configured(api_key: Option<&str>, authorization: Option<&str>) -> Result<(), Reject> {
+    match api_key.filter(|k| !k.is_empty()) {
+        Some(_) => outbound_auth(api_key, authorization),
+        None => Ok(()),
+    }
+}
+
 /// Canonical E.164: `+`, a non-zero leading digit, then 1 to 14 more digits.
 pub fn is_e164(s: &str) -> bool {
     let Some(rest) = s.strip_prefix('+') else { return false };

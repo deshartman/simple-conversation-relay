@@ -350,6 +350,19 @@ pub async fn run_steps(sc: &Scenario, cx: &mut Ctx) -> Result<()> {
         let ctx = || format!("step {i} of {}", sc.id);
         match step {
             Step::Http { name, method, path, headers, body, sign, save } => {
+                // Phase 8 deviation (plan section 9.1/9.2, fixtures/recordings/DEVIATIONS.md): these two routes now need the
+                // bearer when the key is set. The recorded requests carry none, so the replay adds it; the recordings stay as is.
+                let route = path.split('?').next().unwrap_or("");
+                let mut with_auth;
+                let headers = if matches!(route, "/conversation" | "/updateResponseService")
+                    && !headers.iter().any(|(k, _)| k.eq_ignore_ascii_case("authorization"))
+                {
+                    with_auth = headers.clone();
+                    with_auth.push(("authorization".into(), "Bearer fake-outbound-key".into()));
+                    &with_auth
+                } else {
+                    headers
+                };
                 run_http(cx, name, method, path, headers, body, sign, save).await.with_context(ctx)?
             }
             Step::WsConnect { conn, path, headers, sign, host } => {

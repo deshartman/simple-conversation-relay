@@ -5,7 +5,7 @@ use crate::service::provider::{LlmError, LlmProvider, ToolChoice, TurnEvent, Tur
 use async_trait::async_trait;
 use claude_messages_stream::client::AuthScheme;
 use claude_messages_stream::request::{OutputConfig, SystemBlock, Tool, ToolChoice as WireToolChoice};
-use claude_messages_stream::{Client, Delta, Error, MessagesRequest, StreamEvent};
+use claude_messages_stream::{Client, Delta, Error, MessagesRequest, RetryConfig, StreamEvent};
 use futures_util::StreamExt;
 use serde_json::Value;
 use std::sync::Arc;
@@ -15,13 +15,15 @@ use tokio_util::sync::CancellationToken;
 /// The `anthropic-version` the crate sends by default; the Phase 0 recordings assert `main` sends the same value.
 pub const ANTHROPIC_VERSION: &str = claude_messages_stream::client::DEFAULT_ANTHROPIC_VERSION;
 
-/// What `new Anthropic({ maxRetries: 1, timeout: 30_000 })` does (plan 3.8): one retry, 30 s to the response headers, no
-/// idle timeout once the body has begun, and `Authorization: Bearer` instead of `x-api-key`. The server-delay cap stays at
-/// the crate default.
+/// What `new Anthropic({ maxRetries: 1, timeout: 30_000 })` does (plan 3.8), plus the two v5 deviations (plan section 9,
+/// items 10 and 11): one retry, 30 s to the response headers, `Authorization: Bearer` instead of `x-api-key`.
 const MAX_RETRIES: u32 = 1;
 const RESPONSE_HEADERS_TIMEOUT: Duration = Duration::from_secs(30);
-/// At or above a year the crate treats an idle timeout as off.
-const NO_IDLE_TIMEOUT: Duration = Duration::from_secs(365 * 24 * 3600);
+/// Node: none, so a stalled stream hangs the turn (parity was a year, which the crate treats as off); 20 s, surfaced on
+/// the handler error path.
+pub const IDLE_TIMEOUT: Duration = Duration::from_secs(20);
+/// Node: the SDK honours `retry-after` up to 2^31-1 ms (hours); 2 s, a longer server delay is ignored for the backoff.
+pub const MAX_SERVER_DELAY: Duration = Duration::from_secs(2);
 
 pub struct AnthropicProvider {
     client: Client,
@@ -42,9 +44,9 @@ impl AnthropicProvider {
             .api_key(config.anthropic_api_key.clone().unwrap_or_default())
             .auth_scheme(AuthScheme::Bearer)
             .http_client(http)
-            .max_retries(MAX_RETRIES)
+            .retry(RetryConfig::default().max_retries(MAX_RETRIES).max_server_delay(MAX_SERVER_DELAY))
             .response_headers_timeout(RESPONSE_HEADERS_TIMEOUT)
-            .idle_timeout(NO_IDLE_TIMEOUT)
+            .idle_timeout(IDLE_TIMEOUT)
             .lenient_tool_input(true)
             .retry_after_success_headers(false)
             .build()

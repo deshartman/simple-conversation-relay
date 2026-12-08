@@ -19,6 +19,9 @@ use std::time::{Duration, Instant};
 /// bounds the map for outbound calls that are never answered. Swept lazily inside `POST /outboundCall`, as in Node.
 pub const PARAMETER_DATA_TTL: Duration = Duration::from_secs(60 * 60);
 
+/// How long a `/conversation` session may sit unused before it is dropped; every use refreshes it.
+pub const CONVERSATION_SESSION_TTL: Duration = Duration::from_secs(30 * 60);
+
 /// Hooks for tests; the real server uses the defaults.
 #[derive(Default)]
 pub struct Overrides {
@@ -55,6 +58,9 @@ impl SessionRegistry {
     }
 }
 
+/// A `/conversation` service and when it was last used.
+pub type ConversationSession = (Arc<dyn Service>, tokio::time::Instant);
+
 pub struct Inner {
     pub config: ServerConfig,
     pub assets: CachedAssets,
@@ -67,8 +73,9 @@ pub struct Inner {
     /// `callReference` -> the properties an outbound call was placed with (and when).
     pub param_data: Mutex<HashMap<String, (Value, Instant)>>,
     pub ws_sessions: SessionRegistry,
-    /// `/conversation` sessions by id (`conversationSessionMap`). Never evicted, as in Node.
-    pub conversation_sessions: Mutex<HashMap<String, Arc<dyn Service>>>,
+    /// `/conversation` sessions by id (`conversationSessionMap`) and when each was last used. Node never evicted these;
+    /// v5 drops one idle for `CONVERSATION_SESSION_TTL` (plan section 9.2). Tokio's clock, so tests can pause it.
+    pub conversation_sessions: Mutex<HashMap<String, ConversationSession>>,
 }
 
 #[derive(Clone)]

@@ -6,35 +6,54 @@ use async_trait::async_trait;
 use futures_util::{Stream, StreamExt};
 use responses_stream::error::DecodeSource;
 use responses_stream::{
-    Client, Error, Event, EventKind, OutputItem, Request, Tool, ToolChoice as WireToolChoice, replay::decode_sse_bytes,
+    Client, Error, Event, EventKind, OutputItem, Request, RetryConfig, Tool, ToolChoice as WireToolChoice, replay::decode_sse_bytes,
 };
 use serde_json::Value;
 use std::collections::VecDeque;
 use std::time::Duration;
 use tokio_util::sync::CancellationToken;
 
-/// The retry and timeout values, in one place (plan 3.8). `PARITY` is what the Node server does through Phase 7 (the SDK's
-/// defaults: `maxRetries` 2, a 10 minute wait for headers, no idle timeout, no server-delay cap, and none of the crate's
-/// own `Cache-Control` header). Phase 8 flips these to the deviation column, with the fixtures updated deliberately.
+/// The retry and timeout values, in one place (plan 3.8). `PARITY` is what the Node server does (the SDK's defaults:
+/// `maxRetries` 2, a 10 minute wait for headers, no idle timeout, no server-delay cap, and none of the crate's own
+/// `Cache-Control` header). `DEVIATION` is what v5 ships (plan section 9, items 10 and 11).
 struct Policy {
     max_retries: u32,
     response_headers_timeout: Duration,
     /// `None`: a stream that goes quiet after its first byte is never timed out, as in Node.
     idle_timeout: Option<Duration>,
+    /// A server-requested retry delay above this is ignored and the computed backoff used.
+    max_server_delay: Duration,
     send_cache_control: bool,
     /// Node never retries once headers arrived (a drop, an empty body or an idle gap after a 2xx is returned as is).
     retry_after_success_headers: bool,
 }
 
+#[allow(dead_code)]
 const PARITY: Policy = Policy {
     max_retries: 2,
     response_headers_timeout: Duration::from_secs(600),
     idle_timeout: None,
+    max_server_delay: Duration::from_millis(i32::MAX as u64),
     send_cache_control: false,
     retry_after_success_headers: false,
 };
 
-const POLICY: Policy = PARITY;
+const DEVIATION: Policy = Policy {
+    // Node: 10 min (SDK default); a live caller will not wait, the crate default is 30 s.
+    response_headers_timeout: Duration::from_secs(30),
+    // Node: none, so a stalled stream hangs the turn; 20 s, surfaced on the handler error path.
+    idle_timeout: Some(IDLE_TIMEOUT),
+    // Node: no cap (a server `retry-after` of hours is honoured); 2 s, a longer one is ignored for the backoff.
+    max_server_delay: MAX_SERVER_DELAY,
+    ..PARITY
+};
+
+/// Longest quiet gap in a response body before the turn fails.
+pub const IDLE_TIMEOUT: Duration = Duration::from_secs(20);
+/// Largest server-requested retry delay that is honoured.
+pub const MAX_SERVER_DELAY: Duration = Duration::from_secs(2);
+
+const POLICY: Policy = DEVIATION;
 
 pub struct OpenAiProvider {
     client: Client,
@@ -51,7 +70,7 @@ impl OpenAiProvider {
             .base_url(config.openai_base_url.clone())
             .api_key(config.openai_api_key.clone())
             .http_client(http)
-            .max_retries(POLICY.max_retries)
+            .retry(RetryConfig::default().max_retries(POLICY.max_retries).max_server_delay(POLICY.max_server_delay))
             .response_headers_timeout(POLICY.response_headers_timeout)
             .send_cache_control(POLICY.send_cache_control)
             .retry_after_success_headers(POLICY.retry_after_success_headers);

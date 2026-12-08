@@ -1,5 +1,15 @@
 # Changelog
 
+## [Unreleased]
+
+### v5.0.0 deviations from v4.16.4 (Rust port)
+
+- `POST /updateResponseService` now requires `Authorization: Bearer <OUTBOUND_API_KEY>` when that key is set; with no key it is open as before.
+- `POST /conversation` has the same bearer guard when the key is set, and a `/conversation` session idle for 30 minutes is dropped (every use refreshes it).
+- LLM streams (OpenAI and Anthropic) fail after 20 s with no data and reach the handler `error` path; v4 could hang the turn.
+- A server-requested retry delay above 2 s is ignored on both LLM clients and the computed backoff is used (v4 honoured hours).
+- The OpenAI wait for response headers is 30 s, not the SDK's 10 minutes.
+
 ## Release v4.16.4
 
 ### Choose the starting context in `AssetLoader`

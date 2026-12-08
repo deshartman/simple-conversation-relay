@@ -3,10 +3,11 @@
 use crate::js::{js_string, random_uuid};
 use crate::relay::action::{ActionOutcome, CallAction};
 use crate::service::{CallEvent, OutputSink, Service, ServiceError, ServiceOutput};
-use crate::state::AppState;
+use crate::state::{AppState, CONVERSATION_SESSION_TTL};
 use serde_json::Value;
 use std::sync::Arc;
 use tokio::sync::mpsc::unbounded_channel;
+use tokio::time::Instant;
 
 /// There is no call here to speak a `say` action, so its text goes into the HTTP reply instead. For a non-empty `say`:
 /// the text to append (with the same leading space the transport uses) and the spoken outcome. Anything else is left
@@ -27,8 +28,14 @@ pub fn say_for_http_reply(action: Option<&CallAction>) -> Option<(String, Action
 /// The reply for one message. `Err` carries the text of the 500 response.
 pub async fn chat(state: &AppState, session_id: Option<&Value>, message: &Value) -> Result<(String, String), String> {
     let existing = session_id.and_then(Value::as_str).and_then(|id| {
-        let sessions = state.conversation_sessions.lock().unwrap();
-        sessions.get(id).map(|service| (id.to_string(), service.clone()))
+        let mut sessions = state.conversation_sessions.lock().unwrap();
+        let now = Instant::now();
+        // Sweep the idle ones here, as `/outboundCall` sweeps `param_data`; a use refreshes the clock.
+        sessions.retain(|_, (_, used)| now.duration_since(*used) <= CONVERSATION_SESSION_TTL);
+        sessions.get_mut(id).map(|(service, used)| {
+            *used = now;
+            (id.to_string(), service.clone())
+        })
     });
     let (current_session_id, service): (String, Arc<dyn Service>) = match existing {
         Some((id, service)) => {
@@ -38,7 +45,7 @@ pub async fn chat(state: &AppState, session_id: Option<&Value>, message: &Value)
         None => {
             let id = random_uuid();
             let service = state.create_service()?;
-            state.conversation_sessions.lock().unwrap().insert(id.clone(), service.clone());
+            state.conversation_sessions.lock().unwrap().insert(id.clone(), (service.clone(), Instant::now()));
             tracing::info!(target: "Server", "/conversation: Created new session {id}");
             (id, service)
         }

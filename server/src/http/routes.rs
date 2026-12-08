@@ -285,6 +285,10 @@ fn twilio_status_callback(ctx: &Ctx) -> Response {
 }
 
 async fn conversation(ctx: &Ctx) -> Response {
+    let auth = header_text(&ctx.headers, "authorization");
+    if let Err(r) = guards::bearer_if_configured(ctx.state.config.outbound_api_key.as_deref(), auth.as_deref()) {
+        return reject(r);
+    }
     // `const { sessionId, message } = req.body` on an undefined body is a TypeError caught by the route's try/catch.
     let Some(body) = &ctx.body else {
         let message = "request body is missing";
@@ -304,6 +308,10 @@ async fn conversation(ctx: &Ctx) -> Response {
 }
 
 async fn update_response_service(ctx: &Ctx) -> Response {
+    let auth = header_text(&ctx.headers, "authorization");
+    if let Err(r) = guards::bearer_if_configured(ctx.state.config.outbound_api_key.as_deref(), auth.as_deref()) {
+        return reject(r);
+    }
     let Some(request_data) = &ctx.body else {
         let message = "request body is missing";
         tracing::error!(target: "Server", "Error updating response service: {message}");

@@ -425,6 +425,11 @@ impl Inner {
         if farewell {
             tracing::info!(target: "OpenAIResponseService", "Tool '{}' is terminal and nothing was said - generating a farewell", call.name);
         }
+        // Nested stream and the 20 s LLM idle timeout: while this follow-up runs, the outer stream is not polled. That is safe
+        // with no extra code: the crate checks the idle deadline only when the stream is polled, and measures it from the last
+        // chunk it read, so a parked stream whose server has already sent the rest (it does, straight after the call's
+        // `arguments.done`) is read to its end afterwards from the socket buffer, with no error. Only real server silence of
+        // 20 s or more fails it. Pinned by `openai_outer_stream_parked_through_a_slow_tool_follow_up_does_not_time_out`.
         let follow_up = async {
             let instructions = self.load_instructions().await?;
             if self.is_stale(generation) {
