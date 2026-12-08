@@ -1,0 +1,38 @@
+{
+  "id": "msg_01FAKE000000000000000001",
+  "type": "message",
+  "role": "assistant",
+  "model": "claude-fake-model",
+  "content": [
+    {
+      "type": "text",
+      "text": "Grass is green and the sky is blue.",
+      "citations": [
+        {
+          "type": "char_location",
+          "cited_text": "The grass is green.",
+          "document_index": 0,
+          "document_title": "Doc A",
+          "start_char_index": 0,
+          "end_char_index": 19
+        },
+        {
+          "type": "char_location",
+          "cited_text": "The sky is blue.",
+          "document_index": 0,
+          "document_title": "Doc A",
+          "start_char_index": 20,
+          "end_char_index": 36
+        }
+      ]
+    }
+  ],
+  "stop_reason": "end_turn",
+  "stop_sequence": null,
+  "usage": {
+    "input_tokens": 25,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0,
+    "output_tokens": 20
+  }
+}

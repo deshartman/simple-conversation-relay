@@ -1,0 +1,44 @@
+{
+  "id": "msg_01FAKE000000000000000001",
+  "type": "message",
+  "role": "assistant",
+  "model": "claude-fake-model",
+  "content": [
+    {
+      "type": "server_tool_use",
+      "id": "srvtoolu_01FAKE",
+      "name": "web_search",
+      "input": {
+        "query": "rust sse parser"
+      }
+    },
+    {
+      "type": "web_search_tool_result",
+      "tool_use_id": "srvtoolu_01FAKE",
+      "content": [
+        {
+          "type": "web_search_result",
+          "url": "https://example.com/a",
+          "title": "A",
+          "encrypted_content": "ENC-FAKE",
+          "page_age": null
+        }
+      ]
+    },
+    {
+      "type": "text",
+      "text": "Found it."
+    }
+  ],
+  "stop_reason": "end_turn",
+  "stop_sequence": null,
+  "usage": {
+    "input_tokens": 25,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0,
+    "output_tokens": 30,
+    "server_tool_use": {
+      "web_search_requests": 1
+    }
+  }
+}
