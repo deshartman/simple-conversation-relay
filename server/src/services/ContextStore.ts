@@ -6,7 +6,7 @@
  * Contexts are `server/assets/<key>.md`, read on first use and then cached.
  */
 
-import { promises as fs } from 'fs';
+import { promises as fs, readdirSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { logOut, logError } from '../utils/logger.js';
@@ -16,6 +16,8 @@ export interface ContextSource {
     get(key: string): Promise<string | null>;
     /** The default context; throws when it cannot be loaded. */
     getDefault(): Promise<string>;
+    /** Keys of the contexts that exist, sorted. Optional: a source that cannot list offers none. */
+    listKeys?(): string[];
 }
 
 /** Thrown when a requested context key has no `.md` file. */
@@ -55,6 +57,19 @@ export class ContextStore implements ContextSource {
             return content;
         } catch {
             return null;
+        }
+    }
+
+    /** Keys of the `.md` files in the contexts directory, sorted. Empty when it cannot be read. */
+    listKeys(): string[] {
+        try {
+            return readdirSync(this.dir)
+                .filter((name) => name.endsWith('.md'))
+                .map((name) => name.slice(0, -3))
+                .filter((key) => KEY_PATTERN.test(key))
+                .sort();
+        } catch {
+            return [];
         }
     }
 

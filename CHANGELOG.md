@@ -1,5 +1,41 @@
 # Changelog
 
+## Release v4.16.3
+
+### A spoken farewell before a transfer or hang-up, contexts and call parameters
+
+Test suite: **335 -> 361**.
+
+### Terminal tools (`live-agent-handoff`, `end-call`)
+
+- **Fix:** when the model called a call-ending tool without saying anything first, the caller heard silence, then the transfer or hang-up. A terminal tool never got a follow-up, so the model had to speak *before* the tool, and Claude often didn't. Now, if nothing was said this turn, one follow-up is generated with tools disabled (`tool_choice: none`), and the deferred `end` frame is sent after its `last: true`. This matches the full TAC version's handoff.
+  - If the model already spoke before the tool, there is no follow-up, so no second goodbye.
+  - A `say` (the `ask-chatbot` reply) still never gets a follow-up.
+  - The `end` frame is still sent if the farewell request fails, returns a tool call anyway, or is cut off by a barge-in.
+  - Applies to both `openai` and `anthropic`.
+
+### Anthropic Response Service
+
+- **Fix:** a turn with a non-terminal tool ended with two `last: true` frames: one after the tool round, one from the follow-up. It now sends exactly one per turn, also when the follow-up errors or is superseded. This is the Anthropic equivalent of the v4.16.2 OpenAI fix.
+### Contexts and call parameters
+
+- **Fix:** the `change-context` tool offered 9 hardcoded contexts (`intent`, `account_balance`, …) that don't exist, so a switch always failed, and the contexts you had added were never offered. Its list is now built at startup from the `server/assets/<key>.md` files, including `defaultContext`. The tool is registered only when there is a context besides the default. Add a file and restart; no code change is needed.
+- **Fix:** `serverConfig.json` `ConversationRelay.Configuration.parameters` was ignored. Its `{ name, value }` entries are now sent as `<Parameter>`s on every call, merged with the per-call parameters: a per-call value wins by name, and empty values are skipped. For example, `{ "name": "contextKey", "value": "sales" }` sets the context for every call, inbound included. The shipped config (`callReference: ""`) produces the same TwiML as before.
+- Context files other than `defaultContext.md` stay git-ignored on purpose, so your own prompts aren't committed.
+
+### Docs
+
+- README: the tool list now has all 10 tools (`ask-chatbot` and `change-context` are conditional), and `ActionOutcome` includes `spoken`. The context sections now cover both `openai` and `anthropic` and the three ways a call picks a context. Example context names are marked as examples, and stale Sync Maps and manifest references are gone.
+- `server/.env.example`: the Sync Maps note is replaced with where contexts, call settings and tools actually live.
+
+### Claude Code skills
+
+- New project skills in `.claude/skills/`, so you can ask Claude Code for a change without knowing the mechanics:
+  - `add-tool` adds or changes an LLM tool: file, schema, call actions, config, registration, tests and docs.
+  - `add-context` adds or changes a system prompt: writing it for voice, telling the model when to use tools, choosing which calls use it, and the `change-context` list.
+  - `edit-server-config` changes `serverConfig.json`: greeting, voice, languages, silence reminders and listen mode.
+- `.gitignore` now tracks `.claude/skills/` only. Plans, worktrees and local settings stay untracked.
+
 ## Release v4.16.2
 
 ### Fixes for OpenAI tool calls, listen mode and config checks

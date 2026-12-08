@@ -37,6 +37,23 @@ describe('change-context Tool', () => {
         };
     });
 
+    describe('Available contexts', () => {
+        it('builds the enum and description from the source keys', () => {
+            const source = { ...mockContexts, listKeys: () => ['defaultContext', 'sales'] };
+            const tool = createChangeContextTool(source as any);
+            const prop = (tool.parameters.properties as any).newContext;
+
+            expect(prop.enum).toEqual(['defaultContext', 'sales']);
+            expect(prop.description).toContain('Available contexts: defaultContext, sales');
+        });
+
+        it('offers an empty enum when the source cannot list', () => {
+            const tool = createChangeContextTool(mockContexts as any);
+
+            expect((tool.parameters.properties as any).newContext.enum).toEqual([]);
+        });
+    });
+
     describe('Factory Pattern', () => {
         it('should create a tool record with handler and schema', () => {
             const tool = createChangeContextTool(mockContexts as any);

@@ -9,6 +9,7 @@ import { createAskChatbotTool } from '../../../../src/tools/llm/ask-chatbot.js';
 import { ServerConfig } from '../../../../src/config/ServerConfig.js';
 import { buildDefaultRegistry } from '../../../../src/tools/index.js';
 
+const contexts = { get: async () => null, getDefault: async () => 'ctx' };
 const ctx = { sessionId: 'CA123', changeContext: vi.fn() };
 const config = (over: Partial<ServerConfig> = {}) =>
     ServerConfig.forTesting({ httpBotUrl: 'http://bot.test/chat', ...over });
@@ -105,7 +106,6 @@ describe('ask-chatbot Tool', () => {
 });
 
 describe('buildDefaultRegistry and ask-chatbot', () => {
-    const contexts = { get: async () => null, getDefault: async () => 'ctx' };
 
     it('omits the tool when HTTP_BOT_URL is unset', () => {
         const registry = buildDefaultRegistry(ServerConfig.forTesting(), contexts);
@@ -117,5 +117,34 @@ describe('buildDefaultRegistry and ask-chatbot', () => {
         const registry = buildDefaultRegistry(config(), contexts);
 
         expect(registry.get('ask-chatbot')).toBeDefined();
+    });
+});
+
+describe('buildDefaultRegistry and change-context', () => {
+    const source = (keys: string[]) => ({
+        get: async () => null,
+        getDefault: async () => 'ctx',
+        listKeys: () => keys,
+    });
+
+    it('omits the tool when only the default context exists', () => {
+        const registry = buildDefaultRegistry(ServerConfig.forTesting(), source(['defaultContext']));
+
+        expect(registry.get('change-context')).toBeUndefined();
+    });
+
+    it('omits the tool when the source cannot list contexts', () => {
+        const registry = buildDefaultRegistry(ServerConfig.forTesting(), contexts);
+
+        expect(registry.get('change-context')).toBeUndefined();
+    });
+
+    it('registers the tool when another context exists', () => {
+        const registry = buildDefaultRegistry(
+            ServerConfig.forTesting(),
+            source(['defaultContext', 'sales'])
+        );
+
+        expect(registry.get('change-context')).toBeDefined();
     });
 });

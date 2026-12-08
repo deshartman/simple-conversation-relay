@@ -252,7 +252,7 @@ describe('AnthropicResponseService — stream handling', () => {
             expect(results.content).toHaveLength(1);
             expect(results.content[0]).toMatchObject({ type: 'tool_result', tool_use_id: 'tu_1' });
             expect(JSON.parse(results.content[0].content)).toMatchObject({ success: true, message: 'ok' });
-            expect(order).toEqual(['toolResult:set-listen-mode', 'last', 'last']);
+            expect(order).toEqual(['toolResult:set-listen-mode', 'last']);
         });
 
         it('tells the model the truth when the transport dropped the action', async () => {
@@ -314,6 +314,139 @@ describe('AnthropicResponseService — stream handling', () => {
             const messages = requests[1].messages;
             expect(messages.map((m: any) => m.role)).toEqual(['user', 'assistant', 'user']);
             expect(messages[2].content.map((r: any) => r.tool_use_id)).toEqual(['tu_a', 'tu_b']);
+        });
+    });
+
+    describe('one last:true per turn', () => {
+        /** A stream that fails as soon as it is read. */
+        const failingStream = () => ({
+            async *[Symbol.asyncIterator]() {
+                throw new Error('overloaded');
+            },
+            finalMessage: async () => ({}),
+            abort: () => {},
+        });
+
+        it('sends a single last:true after the follow-up tokens, not one after the tools too', async () => {
+            queue(toolTurn([toolUse('set-listen-mode', 'tu_1')]), textTurn('Done.'));
+            const { service, lastFlags, tokens } = makeService(registry);
+
+            await service.generateResponse('user', 'mute');
+
+            expect(tokens).toEqual(['Done.']);
+            expect(lastFlags).toEqual([false, true]);
+        });
+
+        it('still sends one last:true across chained tool rounds', async () => {
+            queue(
+                toolTurn([toolUse('set-listen-mode', 'tu_1')]),
+                toolTurn([toolUse('set-listen-mode', 'tu_2')]),
+                textTurn('All done.')
+            );
+            const { service, lastFlags, order } = makeService(registry);
+
+            await service.generateResponse('user', 'x');
+
+            expect(streamMock).toHaveBeenCalledTimes(3);
+            expect(lastFlags).toEqual([false, true]);
+            expect(order).toEqual(['toolResult:set-listen-mode', 'toolResult:set-listen-mode', 'last']);
+        });
+
+        it('sends one last:true when a non-terminal follow-up request throws', async () => {
+            queue(toolTurn([toolUse('set-listen-mode', 'tu_1')]), failingStream());
+            const { service, lastFlags, order, errors } = makeService(registry);
+
+            await expect(service.generateResponse('user', 'x')).rejects.toThrow('overloaded');
+
+            expect(lastFlags.filter(Boolean)).toHaveLength(1);
+            expect(order).toEqual(['toolResult:set-listen-mode', 'last']);
+            expect(errors.map(e => e.message)).toEqual(['overloaded']);
+        });
+
+        describe('farewell after a terminal tool', () => {
+            it('asks for a farewell with tools disabled when nothing was said, and ends after it', async () => {
+                queue(toolTurn([toolUse('end-call', 'tu_1')]), textTurn('Transferring you now.'));
+                let tokensAtResult = -1;
+                const ctx = makeService(registry, e => {
+                    tokensAtResult = ctx.tokens.length;
+                    return { applied: true, terminal: e.toolData.action?.type === 'endCall' };
+                });
+
+                await ctx.service.generateResponse('user', 'get me a human');
+
+                expect(streamMock).toHaveBeenCalledTimes(2);
+                expect(requests[0].tool_choice).toBeUndefined();
+                expect(requests[1].tool_choice).toEqual({ type: 'none' });
+                expect(requests[1].tools.length).toBeGreaterThan(0);
+                const [, assistant, results] = requests[1].messages;
+                expect(assistant.content[0]).toMatchObject({ type: 'tool_use', id: 'tu_1' });
+                expect(results.content[0]).toMatchObject({ type: 'tool_result', tool_use_id: 'tu_1' });
+                // The terminal outcome is recorded before the farewell is spoken.
+                expect(tokensAtResult).toBe(0);
+                expect(ctx.tokens).toEqual(['Transferring you now.']);
+                expect(ctx.lastFlags).toEqual([false, true]);
+                expect(ctx.order).toEqual(['toolResult:end-call', 'last']);
+            });
+
+            it('makes no farewell request when the model spoke before the tool', async () => {
+                queue(toolTurn([toolUse('end-call', 'tu_1')], 'Goodbye.'), textTurn('Never requested'));
+                const { service, lastFlags } = makeService(registry);
+
+                await service.generateResponse('user', 'bye');
+
+                expect(streamMock).toHaveBeenCalledTimes(1);
+                expect(lastFlags).toEqual([false, true]);
+            });
+
+            it('makes no farewell request when an earlier round of the turn already spoke', async () => {
+                queue(
+                    toolTurn([toolUse('set-listen-mode', 'tu_1')]),
+                    toolTurn([toolUse('end-call', 'tu_2')], 'Goodbye.'),
+                    textTurn('Never requested')
+                );
+                const { service, lastFlags, order } = makeService(registry);
+
+                await service.generateResponse('user', 'bye');
+
+                expect(streamMock).toHaveBeenCalledTimes(2);
+                expect(lastFlags).toEqual([false, true]);
+                expect(order).toEqual(['toolResult:set-listen-mode', 'toolResult:end-call', 'last']);
+            });
+
+            it('makes no follow-up for a spoken outcome even when nothing was said', async () => {
+                queue(toolTurn([toolUse('set-listen-mode', 'tu_1')]), textTurn('Never requested'));
+                const { service, lastFlags } = makeService(registry, () => ({
+                    applied: true,
+                    terminal: false,
+                    spoken: true,
+                }));
+
+                await service.generateResponse('user', 'balance?');
+
+                expect(streamMock).toHaveBeenCalledTimes(1);
+                expect(lastFlags).toEqual([true]);
+            });
+
+            it('sends one last:true when the farewell request throws', async () => {
+                queue(toolTurn([toolUse('end-call', 'tu_1')]), failingStream());
+                const { service, lastFlags, order, errors } = makeService(registry);
+
+                await expect(service.generateResponse('user', 'bye')).rejects.toThrow('overloaded');
+
+                expect(lastFlags).toEqual([true]);
+                expect(order).toEqual(['toolResult:end-call', 'last']);
+                expect(errors.map(e => e.message)).toEqual(['overloaded']);
+            });
+
+            it('ends the turn after the farewell even if it returns tool_use', async () => {
+                queue(toolTurn([toolUse('end-call', 'tu_1')]), toolTurn([toolUse('end-call', 'tu_2')], 'Bye.'));
+                const { service, lastFlags } = makeService(registry);
+
+                await service.generateResponse('user', 'bye');
+
+                expect(streamMock).toHaveBeenCalledTimes(2);
+                expect(lastFlags).toEqual([false, true]);
+            });
         });
     });
 
