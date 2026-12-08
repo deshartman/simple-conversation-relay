@@ -1,4 +1,4 @@
-use responses_stream::replay::decode_sse_bytes;
+use responses_stream::replay;
 use responses_stream::{Error, Event, EventKind, FunctionCallAccumulator, OutputItem};
 use serde_json::{Value, json};
 
@@ -8,6 +8,16 @@ const LITELLM: &str = include_str!("fixtures/litellm_missing_fields.sse");
 const UNKNOWN: &str = include_str!("fixtures/unknown_events.sse");
 const FAILED: &str = include_str!("fixtures/failed.sse");
 const CRLF: &str = include_str!("fixtures/crlf.sse");
+
+/// These tests exercise frame decoding. `decode_sse_bytes` also applies the terminal
+/// rules (`Error::Api` after a failure event, `Error::StreamEnded` at EOF without a
+/// terminal event), which `tests/terminal_rules.rs` covers; they are dropped here.
+fn decode_sse_bytes(bytes: &[u8]) -> Vec<Result<Event, Error>> {
+    replay::decode_sse_bytes(bytes)
+        .into_iter()
+        .filter(|r| !matches!(r, Err(Error::Api { .. } | Error::StreamEnded)))
+        .collect()
+}
 
 fn events(text: &str) -> Vec<Event> {
     decode_sse_bytes(text.as_bytes())
@@ -266,7 +276,12 @@ fn type_falls_back_to_sse_event_name() {
 
 #[test]
 fn failed_and_error_events() {
-    let ev = events(FAILED);
+    // The fixture holds a `response.failed` frame followed by an `error` frame. The
+    // live pipeline ends after the first failure (see terminal_rules.rs), so decode
+    // the last frame on its own to cover both event shapes.
+    let (head, last) = FAILED.trim_end().rsplit_once("\n\n").unwrap();
+    let mut ev = events(head);
+    ev.extend(events(last));
     assert_eq!(ev.len(), 3);
     let EventKind::Failed { response, error } = ev[1].kind() else {
         panic!()

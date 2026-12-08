@@ -3,7 +3,10 @@
 use bytes::Bytes;
 use serde_json::{Map, Value, json};
 
+use std::time::Duration;
+
 use crate::error::Error;
+use crate::retry::RetryConfig;
 
 /// A tool definition.
 #[derive(Debug, Clone, PartialEq)]
@@ -82,6 +85,8 @@ pub struct Request {
     tool_choice: Option<ToolChoice>,
     extra: Map<String, Value>,
     raw_body: Option<Vec<u8>>,
+    idle_timeout: Option<Option<Duration>>,
+    retry: Option<RetryConfig>,
 }
 
 impl Request {
@@ -96,6 +101,8 @@ impl Request {
             tool_choice: None,
             extra: Map::new(),
             raw_body: None,
+            idle_timeout: None,
+            retry: None,
         }
     }
 
@@ -146,6 +153,26 @@ impl Request {
     pub fn raw_body(mut self, body: Vec<u8>) -> Self {
         self.raw_body = Some(body);
         self
+    }
+
+    /// Override the client's idle timeout for this request (`None` disables it).
+    pub fn idle_timeout(mut self, idle: Option<Duration>) -> Self {
+        self.idle_timeout = Some(idle);
+        self
+    }
+
+    /// Override the client's retry settings for this request.
+    pub fn retry(mut self, retry: RetryConfig) -> Self {
+        self.retry = Some(retry);
+        self
+    }
+
+    pub(crate) fn idle_timeout_override(&self) -> Option<Option<Duration>> {
+        self.idle_timeout
+    }
+
+    pub(crate) fn retry_override(&self) -> Option<&RetryConfig> {
+        self.retry.as_ref()
     }
 
     /// Serialise the request body.
