@@ -12,3 +12,6 @@ categories = ["api-bindings", "asynchronous", "web-programming::http-client"]
 publish = false
 
 [dependencies]
+bytes = "1.12.2"
+serde_json = { version = "1.0.157", features = ["preserve_order"] }
+thiserror = "2.0.21"
