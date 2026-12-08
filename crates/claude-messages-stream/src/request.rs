@@ -109,6 +109,19 @@ impl OutputConfig {
 }
 
 /// A `POST /v1/messages` request. `stream: true` is always forced.
+///
+/// ```
+/// use claude_messages_stream::{MessagesRequest, OutputConfig, ToolChoice};
+/// use serde_json::json;
+///
+/// let req = MessagesRequest::new("claude-sonnet-4-5", 64, vec![json!({"role": "user", "content": "hi"})])
+///     .system_text("Be brief.")
+///     .tool_choice(ToolChoice::None)
+///     .output_config(OutputConfig::effort(OutputConfig::LOW));
+/// let body = req.to_body_value().unwrap();
+/// assert_eq!(body["stream"], true);
+/// assert_eq!(body["system"][0]["cache_control"]["type"], "ephemeral");
+/// ```
 #[derive(Debug, Clone, PartialEq)]
 pub struct MessagesRequest {
     /// Model name.

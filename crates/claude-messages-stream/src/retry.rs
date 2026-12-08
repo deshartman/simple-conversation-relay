@@ -95,6 +95,17 @@ pub fn server_delay(headers: &HeaderMap, now: SystemTime, max: Duration) -> Opti
 
 /// Default backoff: `min(initial * 2^n, max) * (1 - rand * jitter)` where `n`
 /// is the number of retries already made and `rand` is in `[0, 1)`.
+///
+/// ```
+/// use std::time::Duration;
+/// use claude_messages_stream::RetryConfig;
+/// use claude_messages_stream::retry::backoff;
+///
+/// let cfg = RetryConfig::default();
+/// assert_eq!(backoff(0, &cfg, 0.0), Duration::from_millis(500));
+/// assert_eq!(backoff(1, &cfg, 0.0), Duration::from_secs(1));
+/// assert_eq!(backoff(10, &cfg, 0.0), Duration::from_secs(8)); // capped
+/// ```
 pub fn backoff(retries_made: u32, cfg: &RetryConfig, rand: f64) -> Duration {
     let base = cfg
         .initial_delay

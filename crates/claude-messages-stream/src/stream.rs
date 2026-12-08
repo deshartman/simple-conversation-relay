@@ -15,6 +15,7 @@ use tokio::time::{Instant, Sleep};
 use crate::accumulator::Accumulator;
 use crate::error::{Error, TimeoutKind};
 use crate::event::{StreamEvent, parse_frame};
+use crate::hooks::RawFrameHook;
 use crate::message::Message;
 use crate::sse::{RawFrame, SseParser};
 
@@ -44,6 +45,7 @@ pub struct MessageStream {
     idle: Option<Idle>,
     headers: HeaderMap,
     request_id: Option<String>,
+    on_frame: Option<RawFrameHook>,
 }
 
 impl std::fmt::Debug for MessageStream {
@@ -61,6 +63,7 @@ impl MessageStream {
         headers: HeaderMap,
         idle: Option<Duration>,
         max_frame_size: usize,
+        on_frame: Option<RawFrameHook>,
     ) -> Self {
         let request_id = headers
             .get("request-id")
@@ -81,6 +84,7 @@ impl MessageStream {
             }),
             headers,
             request_id,
+            on_frame,
         }
     }
 
@@ -154,6 +158,9 @@ impl MessageStream {
 
     fn feed_frames(&mut self, frames: Vec<RawFrame>) {
         for frame in frames {
+            if let Some(hook) = &self.on_frame {
+                hook(&frame);
+            }
             let event = match parse_frame(&frame) {
                 Ok(Some(event)) => event,
                 Ok(None) => continue,

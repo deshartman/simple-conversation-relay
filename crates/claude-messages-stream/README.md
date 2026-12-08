@@ -4,7 +4,54 @@ Unofficial community crate. Not affiliated with, endorsed by, or sponsored by An
 
 Streaming client for the Anthropic Messages API: live events and the assembled final message from one stream.
 
-Status: work in progress (phases P0 to P2: SSE parser, events, accumulator).
+Status: 0.x, private git dependency (`publish = false`). Offline-tested; the live round trip against the real API has not been run yet.
+
+## Quick start
+
+```toml
+claude-messages-stream = { git = "ssh://git@github.com/<owner>/claude-messages-stream.git", tag = "v0.1.0" }
+```
+
+```rust
+let client = Client::builder().api_key(key).max_retries(1).build()?;
+let mut stream = client.stream(&req).await?;
+while let Some(event) = stream.next().await {
+    // StreamEvent::ContentBlockDelta { delta: Delta::Text(t), .. } -> speak t
+    let _ = event?;
+}
+let assistant_turn = stream.final_message()?.to_assistant_param(); // append to history
+```
+
+See `examples/stream_to_stdout.rs`. One connection gives both the live events and the assembled message; every event is applied to the accumulator before it is yielded, so `snapshot()` is always current.
+
+## What it is not
+
+| Not included | Why |
+|---|---|
+| batches, files, models, token counting, non-streaming create | out of scope; this is the streaming path only |
+| typed models for every content block | raw `serde_json::Value` round-trips unknown fields |
+| tool-runner loops, Bedrock/Vertex auth, `X-Stainless-*`, WASM | out of scope |
+
+## Timeouts and retries
+
+- `response_headers_timeout` (default 30 s, per attempt) bounds only the wait for response headers, like the official SDK's `timeout`. `idle_timeout` (default 60 s) bounds the gap between body chunks; `Duration::MAX` switches it off. There is no whole-body timeout, and `reqwest`'s `.timeout()` is banned by `clippy.toml` and a test.
+- Retries (`max_retries`, default 2; `RetryConfig` for the full policy) happen only before the first body byte: connection errors, header timeout, `x-should-retry`, 408/409/429/5xx, honouring `retry-after-ms` / `retry-after` up to `max_server_delay`. After the first byte nothing is retried; in-stream `error` events surface as `Err(Error::Api)` and `is_retryable()` plus `ApiErrorBody::kind()` let the caller decide.
+
+## Cancellation
+
+Dropping the `MessageStream` (or the `stream()` future, for example in `tokio::select!` on barge-in) closes the HTTP/1.1 connection. Tested against a raw TCP server.
+
+## Round trip
+
+Content blocks are kept as received (thinking `signature` is replaced, never appended; unknown block and delta types are preserved). `Message::to_assistant_param()` returns them unchanged for the next request. Serialisation uses `serde_json` with `preserve_order`, so the result is semantically identical and byte-stable across re-serialisation, not necessarily byte-identical to the wire text (number formatting).
+
+## Parity hooks
+
+`Client::build_request_body` / `build_headers`, `ClientBuilder::on_request` (API key redacted unless `redact_secrets(false)`), `on_raw_frame`, and `StreamEvent::raw()` expose the exact request and SSE frames for golden-fixture comparisons. Feature `replay` adds `MessageStream::from_sse_bytes` and `replay::decode_sse_bytes` to run recorded `.sse` bytes through the real pipeline offline.
+
+## MSRV
+
+Rust 1.88, edition 2024. A bump is a minor version bump while 0.x.
 
 ## SSE parser rationale (phase 0 spike, 2026-12-08)
 

@@ -15,6 +15,7 @@ use serde_json::Value;
 
 use crate::error::{ApiErrorBody, Error, TimeoutKind};
 use crate::event::api_error_body;
+use crate::hooks::{RawFrameHook, RequestHook, RequestInfo};
 use crate::request::MessagesRequest;
 use crate::retry::{self, RetryConfig};
 use crate::sse::DEFAULT_MAX_FRAME_SIZE;
@@ -39,9 +40,27 @@ struct Inner {
     retry: RetryConfig,
     headers_timeout: Option<Duration>,
     idle_timeout: Option<Duration>,
+    on_request: Option<RequestHook>,
+    on_raw_frame: Option<RawFrameHook>,
+    redact: bool,
 }
 
 /// Streaming client for `POST /v1/messages`. Cheap to clone.
+///
+/// ```
+/// use std::time::Duration;
+/// use claude_messages_stream::Client;
+///
+/// // The voice-server parity settings.
+/// let client = Client::builder()
+///     .api_key("sk-ant-fake")
+///     .max_retries(1)
+///     .response_headers_timeout(Duration::from_secs(30))
+///     .idle_timeout(Duration::MAX) // off, like the Node SDK
+///     .build()
+///     .unwrap();
+/// # let _ = client;
+/// ```
 #[derive(Clone)]
 pub struct Client {
     inner: Arc<Inner>,
@@ -56,7 +75,7 @@ impl std::fmt::Debug for Client {
 }
 
 /// Builder for [`Client`].
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct ClientBuilder {
     api_key: Option<String>,
     base_url: String,
@@ -68,6 +87,18 @@ pub struct ClientBuilder {
     retry: RetryConfig,
     user_agent: String,
     default_headers: Vec<(String, String)>,
+    on_request: Option<RequestHook>,
+    on_raw_frame: Option<RawFrameHook>,
+    redact: bool,
+}
+
+impl std::fmt::Debug for ClientBuilder {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ClientBuilder")
+            .field("base_url", &self.base_url)
+            .field("version", &self.version)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Default for ClientBuilder {
@@ -83,6 +114,9 @@ impl Default for ClientBuilder {
             retry: RetryConfig::default(),
             user_agent: format!("claude-messages-stream/{}", env!("CARGO_PKG_VERSION")),
             default_headers: Vec::new(),
+            on_request: None,
+            on_raw_frame: None,
+            redact: true,
         }
     }
 }
@@ -157,6 +191,25 @@ impl ClientBuilder {
         self
     }
 
+    /// Parity hook: called with the exact request before every attempt.
+    pub fn on_request(mut self, hook: RequestHook) -> Self {
+        self.on_request = Some(hook);
+        self
+    }
+
+    /// Parity hook: called with every SSE frame before it is parsed.
+    pub fn on_raw_frame(mut self, hook: RawFrameHook) -> Self {
+        self.on_raw_frame = Some(hook);
+        self
+    }
+
+    /// Whether [`on_request`](Self::on_request) sees `x-api-key` and
+    /// `authorization` as `[redacted]` (default `true`; tests may pass `false`).
+    pub fn redact_secrets(mut self, redact: bool) -> Self {
+        self.redact = redact;
+        self
+    }
+
     /// Build the client.
     pub fn build(self) -> Result<Client, Error> {
         let api_key = self
@@ -187,6 +240,9 @@ impl ClientBuilder {
             retry: self.retry,
             headers_timeout: (self.headers_timeout < IDLE_OFF).then_some(self.headers_timeout),
             idle_timeout: (self.idle_timeout < IDLE_OFF).then_some(self.idle_timeout),
+            on_request: self.on_request,
+            on_raw_frame: self.on_raw_frame,
+            redact: self.redact,
         };
         Ok(Client {
             inner: Arc::new(inner),
@@ -268,6 +324,7 @@ impl Client {
                         started.headers,
                         self.inner.idle_timeout,
                         DEFAULT_MAX_FRAME_SIZE,
+                        self.inner.on_raw_frame.clone(),
                     );
                     stream.feed_chunk(&started.first);
                     return Ok(stream);
@@ -296,6 +353,22 @@ impl Client {
     async fn attempt(&self, body: &Bytes, headers: &HeaderMap) -> Result<Started, Failure> {
         let inner = &self.inner;
         let cfg = &inner.retry;
+        if let Some(hook) = &inner.on_request {
+            let mut shown = headers.clone();
+            if inner.redact {
+                for name in ["x-api-key", "authorization"] {
+                    if shown.contains_key(name) {
+                        shown.insert(name, HeaderValue::from_static("[redacted]"));
+                    }
+                }
+            }
+            hook(&RequestInfo {
+                method: "POST".into(),
+                url: inner.url.clone(),
+                headers: shown,
+                body: body.clone(),
+            });
+        }
         let send = inner
             .http
             .post(&inner.url)
