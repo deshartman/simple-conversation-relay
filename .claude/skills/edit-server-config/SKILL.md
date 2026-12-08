@@ -15,7 +15,7 @@ description: Change server/assets/serverConfig.json, the Conversation Relay call
     "Configuration": { …attributes…, "languages": [ … ], "parameters": [ … ] },
     "SilenceDetection": { "enabled": true, "secondsThreshold": 20, "messages": ["Still there?", …] }
   },
-  "AssetLoader": { "assetLoaderType": "file" },
+  "AssetLoader": { "assetLoaderType": "file", "initialContext": "defaultContext" },
   "Server": { "ListenMode": { "enabled": false } }
 }
 ```
@@ -40,7 +40,7 @@ So **to support a new language, add it here**.
 
 ### `parameters`: `<Parameter>`s on every call
 
-`[{ "name": "…", "value": "…" }]`. Each entry is emitted as a `<Parameter>` on every call's TwiML, inbound included, merged with the per-call parameters (for example `POST /outboundCall` `properties`). A per-call value wins over an entry of the same name, and entries with an empty value are skipped. They reach the session as `customParameters`. For example `{ "name": "contextKey", "value": "sales" }` sets the context for every call (the file `server/assets/sales.md` must exist). Inbound calls have no other way to pick a context.
+`[{ "name": "…", "value": "…" }]`. Each entry is emitted as a `<Parameter>` on every call's TwiML, inbound included, merged with the per-call parameters (for example `POST /outboundCall` `properties`). A per-call value wins over an entry of the same name, and entries with an empty value are skipped. They reach the session as `customParameters`. These go to Twilio in the TwiML, so use them for values your own code reads from `customParameters`. **Don't use them to choose the starting context**: that's `AssetLoader.initialContext`.
 
 ### `SilenceDetection`
 
@@ -48,7 +48,8 @@ The "are you still there?" reminders. Each run of `secondsThreshold` seconds of 
 
 ### `AssetLoader`
 
-Only `"file"` is supported. Anything else fails at startup.
+- `assetLoaderType`: only `"file"` is supported. Anything else fails at startup.
+- `initialContext`: the context (`server/assets/<key>.md`) every call starts on, inbound included. Shipped: `"defaultContext"`. The file must exist, or the server will not start (`Default context '<key>' not found`). A per-call `contextKey` (outbound `properties`, `/updateResponseService`, the `change-context` tool) still overrides it. For writing the context itself, use the **add-context** skill.
 
 ### `Server.ListenMode.enabled`
 

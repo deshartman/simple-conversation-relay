@@ -1,5 +1,17 @@
 # Changelog
 
+## Release v4.16.4
+
+### Choose the starting context in `AssetLoader`
+
+Test suite: **361 -> 365**.
+
+- **New:** `serverConfig.json` `AssetLoader.initialContext` names the context (`server/assets/<key>.md`) every call starts on, inbound included. The shipped value is `"defaultContext"`, so behaviour is unchanged.
+- The default context is now loaded at startup. A missing or misspelt file stops the server with an error naming `AssetLoader.initialContext`, instead of failing the first call.
+- A per-call `contextKey` (outbound `properties`), `POST /updateResponseService` and the `change-context` tool still override it.
+- Use this instead of a `contextKey` entry in `ConversationRelay.Configuration.parameters`, which v4.16.3 suggested. Those parameters go to Twilio in the TwiML, so they're for your own per-call values, not server loading config.
+- The README, `add-context` and `edit-server-config` skills are updated to match.
+
 ## Release v4.16.3
 
 ### A spoken farewell before a transfer or hang-up, contexts and call parameters

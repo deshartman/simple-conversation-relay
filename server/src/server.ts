@@ -200,7 +200,13 @@ async function initializeServices(): Promise<void> {
         await twilioService.initialize();
         logOut('Server', 'TwilioService initialized');
 
-        contextStore = new ContextStore();
+        contextStore = new ContextStore({ defaultKey: cachedAssetsService.getInitialContextKey() });
+        // Load it now: a misspelt or missing initial context stops startup, not the first call.
+        await contextStore.getDefault().catch(error => {
+            throw new Error(
+                `serverConfig.json AssetLoader.initialContext: ${error instanceof Error ? error.message : String(error)}`
+            );
+        });
         toolRegistry = buildDefaultRegistry(serverConfig, contextStore);
         logOut('Server', `ToolRegistry built with ${toolRegistry.size()} tools`);
 
