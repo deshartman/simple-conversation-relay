@@ -16,7 +16,7 @@ default = ["rest", "twiml", "signature", "relay", "json", "rustls"]
 # (rest: reqwest, serde, thiserror, tokio; signature: hmac, sha1, sha2, base64, url [done];
 # relay: serde, thiserror [done]; axum: axum, http, bytes, form_urlencoded;
 # tracing: tracing; rustls / native-tls forward to reqwest).
-rest = ["json"]
+rest = ["json", "dep:reqwest", "dep:serde", "dep:thiserror", "dep:tokio"]
 # TwiML writer and verbs. Zero dependencies on its own.
 twiml = []
 # `attrs_from_json` for twiml (serde_json with preserve_order, see README caveat).
@@ -24,8 +24,9 @@ json = ["dep:serde_json", "serde_json/preserve_order", "serde_json/float_roundtr
 signature = ["dep:hmac", "dep:sha1", "dep:sha2", "dep:base64", "dep:url"]
 relay = ["json", "dep:serde", "dep:thiserror"]
 axum = ["signature"]
-rustls = []
-native-tls = []
+# TLS backends forward to reqwest and only matter with `rest`.
+rustls = ["reqwest?/rustls"]
+native-tls = ["reqwest?/native-tls"]
 tracing = []
 
 [dependencies]
@@ -37,9 +38,13 @@ base64 = { version = "0.23.1", optional = true }
 url = { version = "2.5.9", optional = true }
 serde = { version = "1.0.229", features = ["derive"], optional = true }
 thiserror = { version = "2.0.21", optional = true }
+reqwest = { version = "0.13.5", default-features = false, optional = true }
+tokio = { version = "1.54.1", features = ["time"], optional = true }
 
 [dev-dependencies]
 quick-xml = "0.42.0"
+wiremock = "0.6.5"
+tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "test-util", "time"] }
 serde_json = { version = "1.0.157", features = ["preserve_order", "float_roundtrip"] }
 
 [[test]]
@@ -61,3 +66,15 @@ required-features = ["signature"]
 [[test]]
 name = "relay_roundtrip"
 required-features = ["relay"]
+
+[[test]]
+name = "form_encoding"
+required-features = ["rest"]
+
+[[test]]
+name = "rest_wiremock"
+required-features = ["rest"]
+
+[[test]]
+name = "rest_host_table"
+required-features = ["rest"]

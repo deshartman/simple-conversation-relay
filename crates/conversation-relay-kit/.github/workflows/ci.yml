@@ -30,6 +30,7 @@ jobs:
       - run: cargo clippy --no-default-features --features twiml -- -D warnings
       - run: cargo clippy --no-default-features --features signature --all-targets -- -D warnings
       - run: cargo clippy --no-default-features --features relay --all-targets -- -D warnings
+      - run: cargo clippy --no-default-features --features rest --all-targets -- -D warnings
 
   test:
     strategy:
@@ -44,6 +45,7 @@ jobs:
       - run: cargo test --no-default-features --features twiml
       - run: cargo test --no-default-features --features signature
       - run: cargo test --no-default-features --features relay
+      - run: cargo test --no-default-features --features rest
 
   features:
     runs-on: ubuntu-latest
@@ -54,9 +56,10 @@ jobs:
       - run: cargo build --no-default-features --features twiml
       - run: cargo build --no-default-features --features signature
       - run: cargo build --no-default-features --features relay
+      - run: cargo build --no-default-features --features rest
       - name: twiml alone has zero dependencies
         run: test "$(cargo tree --no-default-features --features twiml -e normal --prefix none | wc -l)" = "1"
-      # rest and axum alone are added with their modules.
+      # axum alone is added with its module.
 
   msrv:
     runs-on: ubuntu-latest

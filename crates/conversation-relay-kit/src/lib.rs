@@ -17,8 +17,12 @@
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
+#[cfg(any(feature = "twiml", feature = "rest"))]
+mod jsnum;
 #[cfg(feature = "relay")]
 pub mod relay;
+#[cfg(feature = "rest")]
+pub mod rest;
 #[cfg(feature = "signature")]
 pub mod signature;
 #[cfg(feature = "twiml")]
