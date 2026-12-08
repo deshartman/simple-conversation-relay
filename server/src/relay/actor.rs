@@ -4,7 +4,7 @@
 //! thing touching the socket's sink. Mirrors the `app.ws('/conversation-relay')` handler in `server.ts`.
 use super::frames::{IncomingFrame, OutgoingFrame, SetupFrame};
 use super::session::{Breach, Session, SessionOptions, reminder_text, resolve_call_languages};
-use crate::service::{EventDone, ServiceOutput, create_response_service};
+use crate::service::{EventDone, ServiceOutput};
 use crate::state::AppState;
 use axum::extract::ws::{Message, WebSocket};
 use futures_util::stream::{SplitSink, SplitStream};
@@ -220,7 +220,7 @@ impl Conn {
 
         let active = self.state.assets.active_assets()?;
         // The service owns its prompt from the setup event; the transport loads none.
-        let service = create_response_service(&self.state.config)?;
+        let service = self.state.create_service()?;
 
         // The declared <Language> codes double as the allow-list for automatic TTS switching, so the session resolves
         // against what this call's TwiML advertised. Whoever wrote the TwiML says so via <Parameter>s; the config is

@@ -491,7 +491,12 @@ impl Session {
             CallAction::Play { source, loop_, interruptible, preemptible } => {
                 let mut frame = PlayFrame::new(source.clone());
                 if let Some(n) = loop_ {
-                    frame = frame.loop_(*n);
+                    // The outgoing schema: an integer of at least 0.
+                    if !(n.fract() == 0.0 && *n >= 0.0 && *n <= f64::from(u32::MAX)) {
+                        tracing::error!(target: "Session", "{} Tool '{tool_type}' produced invalid frame: loop must be an integer >= 0", self.log_prefix);
+                        return ActionOutcome::new(false, false);
+                    }
+                    frame = frame.loop_(*n as u32);
                 }
                 if let Some(v) = interruptible {
                     frame = frame.interruptible(*v);
@@ -972,7 +977,7 @@ mod tests {
     async fn builds_send_digits_play_and_language_frames_from_actions() {
         let mut h = make(Opts::default());
         h.act(CallAction::SendDigits { digits: "6".into() });
-        h.act(CallAction::Play { source: "https://x/a.mp3".into(), loop_: Some(1), interruptible: None, preemptible: None });
+        h.act(CallAction::Play { source: "https://x/a.mp3".into(), loop_: Some(1.0), interruptible: None, preemptible: None });
         h.act(CallAction::Language { tts_language: Some("fr-FR".into()), transcription_language: None });
         assert_eq!(
             h.sent(),

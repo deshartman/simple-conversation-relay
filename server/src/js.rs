@@ -7,6 +7,16 @@ fn is_js_space(c: char) -> bool {
     c.is_whitespace() || c == '\u{feff}'
 }
 
+/// JS `\s` (and what `String.prototype.trim` removes): Rust's whitespace without U+0085, plus U+FEFF.
+pub fn is_js_whitespace(c: char) -> bool {
+    c.is_whitespace() && c != '\u{85}' || c == '\u{feff}'
+}
+
+/// JS `String.prototype.trim`.
+pub fn js_trim(s: &str) -> &str {
+    s.trim_matches(is_js_whitespace)
+}
+
 /// `Number(s)` for a string. `NaN` when it is not a number literal.
 pub fn js_number(s: &str) -> f64 {
     let t = s.trim_matches(is_js_space);
@@ -91,7 +101,7 @@ pub fn js_number_to_string(x: f64) -> String {
 }
 
 /// Is `key` a canonical array index (`"0"`, `"17"`, not `"01"`)? JS objects list those keys first, ascending.
-fn array_index(key: &str) -> Option<u32> {
+pub fn array_index(key: &str) -> Option<u32> {
     if key.is_empty() || (key.len() > 1 && key.starts_with('0')) || !key.bytes().all(|b| b.is_ascii_digit()) {
         return None;
     }

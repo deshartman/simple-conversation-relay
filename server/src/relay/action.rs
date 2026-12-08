@@ -14,7 +14,8 @@ pub enum CallAction {
     },
     Play {
         source: String,
-        loop_: Option<u32>,
+        /// A JS number; the frame's schema (`int().min(0)`) is checked when the frame is built, not by the tool.
+        loop_: Option<f64>,
         interruptible: Option<bool>,
         preemptible: Option<bool>,
     },

@@ -7,7 +7,8 @@ use crate::assets::{CachedAssets, ContextStore};
 use crate::config::ServerConfig;
 use crate::http::guards::RateLimiter;
 use crate::relay::actor::SessionHandle;
-use crate::service::Service;
+use crate::service::{Service, ServiceDeps, create_response_service};
+use crate::tools::build_default_registry;
 use crate::twilio::{SignatureValidator, TwilioRest};
 use serde_json::Value;
 use std::collections::HashMap;
@@ -57,8 +58,10 @@ impl SessionRegistry {
 pub struct Inner {
     pub config: ServerConfig,
     pub assets: CachedAssets,
-    pub contexts: ContextStore,
+    pub contexts: Arc<ContextStore>,
     pub twilio_rest: Arc<dyn TwilioRest>,
+    /// What every response service shares: prompts, tools and the LLM client.
+    pub service_deps: ServiceDeps,
     pub signature: Arc<dyn SignatureValidator>,
     pub outbound_limiter: RateLimiter,
     /// `callReference` -> the properties an outbound call was placed with (and when).
@@ -79,6 +82,11 @@ impl std::ops::Deref for AppState {
 }
 
 impl AppState {
+    /// A response service for one call (or one `/conversation` session).
+    pub fn create_service(&self) -> Result<Arc<dyn Service>, String> {
+        create_response_service(&self.config, &self.service_deps)
+    }
+
     /// Startup, in the order Node did it: assets cache, Twilio, the initial context (a misspelt or missing one stops
     /// startup, not the first call), then the rest. The error is the text of the fatal startup line.
     pub async fn initialize(config: ServerConfig, overrides: Overrides) -> Result<Self, String> {
@@ -92,7 +100,7 @@ impl AppState {
         tracing::info!(target: "TwilioService", "TwilioService initialized");
         tracing::info!(target: "Server", "TwilioService initialized");
 
-        let contexts = ContextStore::new(config.assets_dir.clone(), assets.initial_context_key());
+        let contexts = Arc::new(ContextStore::new(config.assets_dir.clone(), assets.initial_context_key()));
         contexts.get_default().await.map_err(|e| format!("serverConfig.json AssetLoader.initialContext: {e}"))?;
         tracing::info!(target: "Server", "All services initialized");
 
@@ -107,11 +115,15 @@ impl AppState {
             Arc::new(AllowAll)
         };
         let outbound_limiter = RateLimiter::new(config.outbound_rate_limit_per_minute);
+        // The tools on offer are fixed at startup, as in Node (a new context file needs a restart).
+        let tools = Arc::new(build_default_registry(&config, &contexts, twilio_rest.clone()));
+        let service_deps = ServiceDeps::new(contexts.clone(), tools);
         Ok(AppState(Arc::new(Inner {
             config,
             assets,
             contexts,
             twilio_rest,
+            service_deps,
             signature,
             outbound_limiter,
             param_data: Mutex::default(),

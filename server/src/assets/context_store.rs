@@ -61,6 +61,10 @@ impl ContextStore {
             .ok_or_else(|| format!("Default context '{}' not found in {}", self.default_key, self.dir.display()))
     }
 
+    pub fn default_key(&self) -> &str {
+        &self.default_key
+    }
+
     pub fn dir(&self) -> &std::path::Path {
         &self.dir
     }

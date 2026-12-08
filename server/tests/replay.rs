@@ -30,7 +30,6 @@ const EXPECTED_DIFFERENCES: &[(&str, &str)] = &[
 /// The phase that makes a scenario pass, for those that need a phase after the one being gated (None: due now).
 fn later_phase(sc: &Scenario) -> Option<&'static str> {
     match sc.family.as_str() {
-        "openai" => Some("phase5"),
         "anthropic" => Some("phase7"),
         _ => None,
     }
@@ -55,6 +54,28 @@ fn read_json(p: &std::path::Path) -> Value {
 /// Serialise the scenarios that look for a run of free ports (startup family): parallel trials would steal each other's.
 static PORT_SEARCH: Mutex<()> = Mutex::new(());
 
+/// Scenarios where one prompt legitimately ends in more than one `last: true`: OpenAI runs each parallel function call at its
+/// own `arguments.done` and gives each a follow-up stream (plan 9.13i; Anthropic batches the results into one).
+const SEVERAL_LASTS_PER_TURN: &[&str] = &["openai_tool_parallel_calls"];
+
+/// Phase 5 gate: a turn sends at most one `last: true` (none when it errors, is interrupted or superseded), on every
+/// connection of every scenario. Checked on what the Rust server did, not only on the recording it equals.
+fn assert_one_last_per_turn(sc: &Scenario, actual: &Value) -> Result<(), Failed> {
+    if sc.family != "openai" || SEVERAL_LASTS_PER_TURN.contains(&sc.id.as_str()) {
+        return Ok(());
+    }
+    for (conn, ws) in actual["ws"].as_object().into_iter().flatten() {
+        let count =
+            |frames: &str, test: &dyn Fn(&Value) -> bool| ws[frames].as_array().into_iter().flatten().filter(|f| test(&f["frame"])).count();
+        let prompts = count("frames_in", &|f| f["type"] == "prompt");
+        let lasts = count("frames_out", &|f| f["type"] == "text" && f["last"] == true);
+        if lasts > prompts {
+            return Err(Failed::from(format!("connection {conn}: {lasts} `last: true` frames for {prompts} prompts")));
+        }
+    }
+    Ok(())
+}
+
 fn replay(sc: Scenario) -> Result<(), Failed> {
     let fx = fixtures_dir();
     let policies = compare::Policies::load(&read_json(&fx.join("header_policy.json")));
@@ -68,7 +89,8 @@ fn replay(sc: Scenario) -> Result<(), Failed> {
     let _guard = (sc.family == "startup").then(|| PORT_SEARCH.lock().unwrap_or_else(|e| e.into_inner()));
     let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().unwrap();
     let actual = rt.block_on(rust::run_on_rust(&run, &sc, "replay")).map_err(|e| Failed::from(format!("{e:#}")))?;
-    compare::equal(&recorded, &actual, &policies).map_err(|d| Failed::from(format!("differs from the recording of main: {d}")))
+    compare::equal(&recorded, &actual, &policies).map_err(|d| Failed::from(format!("differs from the recording of main: {d}")))?;
+    assert_one_last_per_turn(&sc, &actual)
 }
 
 fn main() {

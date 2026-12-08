@@ -2,7 +2,7 @@
 //! earlier reply continues that conversation; anything else starts a new one.
 use crate::js::{js_string, random_uuid};
 use crate::relay::action::{ActionOutcome, CallAction};
-use crate::service::{CallEvent, OutputSink, Service, ServiceError, ServiceOutput, create_response_service};
+use crate::service::{CallEvent, OutputSink, Service, ServiceError, ServiceOutput};
 use crate::state::AppState;
 use serde_json::Value;
 use std::sync::Arc;
@@ -37,7 +37,7 @@ pub async fn chat(state: &AppState, session_id: Option<&Value>, message: &Value)
         }
         None => {
             let id = random_uuid();
-            let service = create_response_service(&state.config)?;
+            let service = state.create_service()?;
             state.conversation_sessions.lock().unwrap().insert(id.clone(), service.clone());
             tracing::info!(target: "Server", "/conversation: Created new session {id}");
             (id, service)

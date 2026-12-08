@@ -25,10 +25,26 @@ pub struct TurnRequest {
 #[derive(Debug, Clone, PartialEq)]
 pub enum TurnEvent {
     TextDelta(String),
-    ToolCallStarted { id: String, name: String },
-    ToolArgsDelta { id: String, json: String },
-    ToolCallDone { id: String, name: String, args: String },
-    Completed { stop: Option<String>, raw_assistant: Vec<Value> },
+    ToolCallStarted {
+        id: String,
+        name: String,
+    },
+    ToolArgsDelta {
+        id: String,
+        json: String,
+    },
+    /// `id` is the call id the result is answered with; `item_id` is the provider's own id for the call item, when it has one
+    /// (OpenAI's `fc_...`). `args` is the raw argument text, assembled and not yet parsed.
+    ToolCallDone {
+        id: String,
+        item_id: Option<String>,
+        name: String,
+        args: String,
+    },
+    Completed {
+        stop: Option<String>,
+        raw_assistant: Vec<Value>,
+    },
 }
 
 #[derive(Debug, Clone, thiserror::Error)]
@@ -37,6 +53,9 @@ pub enum LlmError {
     Provider(String),
     #[error("the {0} provider is not implemented yet")]
     NotImplemented(&'static str),
+    /// The caller cancelled while the request was being sent.
+    #[error("cancelled")]
+    Cancelled,
 }
 
 pub type TurnStream = Pin<Box<dyn Stream<Item = Result<TurnEvent, LlmError>> + Send>>;

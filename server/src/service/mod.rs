@@ -8,11 +8,13 @@ use std::sync::Arc;
 use tokio::sync::oneshot;
 use tokio::task::JoinHandle;
 
+pub mod common;
 pub mod factory;
 pub mod http_bot;
+pub mod openai;
 pub mod provider;
 
-pub use factory::create_response_service;
+pub use factory::{ServiceDeps, create_response_service};
 
 /// What the transport reports to a service. These are the server's own events, not raw frames: `info` and `error`
 /// frames are transport noise, and `Status` is not a frame at all.
