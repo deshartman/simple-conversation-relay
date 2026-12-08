@@ -1,0 +1,8 @@
+A="line1
+line2
+line3"
+B='x
+y'
+C=`p
+q`
+D=after

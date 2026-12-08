@@ -1,0 +1,5 @@
+U=https://example.com/a?b=c&d=e#frag
+P=pa$$word
+Q=a=b=c
+R=50%
+S=\path\to

@@ -1,0 +1,5 @@
+A="x"y
+B=x"y"
+C="a" # c "d"
+D=  "  padded  "  
+E='''

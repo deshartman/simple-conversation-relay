@@ -1,0 +1,112 @@
+{
+  "dotenv": "17.4.2",
+  "cases": {
+    "expansion_unquoted": {
+      "A": "base",
+      "B": "$A",
+      "C": "${A}",
+      "D": "x$A-${A}y",
+      "HOME_REF": "$HOME"
+    },
+    "expansion_single": {
+      "A": "base",
+      "B": "$A",
+      "C": "${A}"
+    },
+    "expansion_double": {
+      "A": "base",
+      "B": "$A",
+      "C": "${A}",
+      "D": "pre-${A}-post"
+    },
+    "expansion_backtick": {
+      "A": "base",
+      "B": "$A",
+      "C": "${A}"
+    },
+    "escapes": {
+      "A": "line1\nline2",
+      "B": "line1\\nline2",
+      "C": "line1\\nline2",
+      "D": "a\rb",
+      "E": "a\\nb",
+      "F": "a\\\nb"
+    },
+    "inline_comments": {
+      "A": "value",
+      "B": "value",
+      "C": "quoted # kept",
+      "D": "q # k",
+      "E": "",
+      "F": "1"
+    },
+    "export_prefix": {
+      "A": "1",
+      "B": "two",
+      "exportC": "3",
+      "export": "4"
+    },
+    "empty_values": {
+      "A": "",
+      "B": "",
+      "C": "",
+      "D": "",
+      "E": "",
+      "F": "x"
+    },
+    "whitespace": {
+      "A": "spaced",
+      "B": "tab",
+      "C": "lead",
+      "D": "  keep inner  ",
+      "E": "a b  c"
+    },
+    "duplicates": {
+      "A": "third",
+      "B": "1"
+    },
+    "multiline": {
+      "A": "line1\nline2\nline3",
+      "B": "x\ny",
+      "C": "p\nq",
+      "D": "after"
+    },
+    "crlf": {
+      "A": "1",
+      "B": "two",
+      "C": "3",
+      "D": "x\ny"
+    },
+    "colon_separator": {
+      "A": "colon",
+      "D": "a:b"
+    },
+    "odd_keys": {
+      "a.b": "1",
+      "A-B": "2",
+      "1ABC": "3"
+    },
+    "mixed_quotes": {
+      "A": "it's",
+      "B": "say \"hi\"",
+      "C": "esc \\\" quote",
+      "D": "esc \\' quote",
+      "E": "\"unterminated",
+      "F": "ok"
+    },
+    "quote_edges": {
+      "A": "\"x\"y",
+      "B": "x\"y\"",
+      "C": "a",
+      "D": "  padded  ",
+      "E": "'"
+    },
+    "url_and_symbols": {
+      "U": "https://example.com/a?b=c&d=e",
+      "P": "pa$$word",
+      "Q": "a=b=c",
+      "R": "50%",
+      "S": "\\path\\to"
+    }
+  }
+}

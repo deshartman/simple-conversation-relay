@@ -24,7 +24,6 @@ claude-messages-stream = { path = "../crates/claude-messages-stream" }
 
 async-trait = "0.1"
 axum = { version = "0.8", features = ["ws"] }
-dotenvy = "0.15"
 futures-util = "0.3"
 percent-encoding = "2"
 regex = "1"

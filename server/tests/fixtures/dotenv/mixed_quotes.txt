@@ -1,0 +1,6 @@
+A="it's"
+B='say "hi"'
+C="esc \" quote"
+D='esc \' quote'
+E="unterminated
+F=ok

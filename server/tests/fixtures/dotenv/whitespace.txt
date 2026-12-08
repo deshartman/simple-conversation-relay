@@ -1,0 +1,5 @@
+  A  =  spaced  
+B=	 tab	 
+   C=lead
+D = "  keep inner  "
+E=a b  c

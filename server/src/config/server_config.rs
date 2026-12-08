@@ -129,10 +129,7 @@ impl ServerConfig {
         let real: HashMap<String, String> = std::env::vars().collect();
         let node_env = real.get("NODE_ENV").filter(|v| !v.is_empty()).cloned().unwrap_or_else(|| "development".into());
         let file = env_file_for(&node_env);
-        let from_file: HashMap<String, String> = match dotenvy::from_filename_iter(file) {
-            Ok(iter) => iter.flatten().collect(),
-            Err(_) => HashMap::new(),
-        };
+        let from_file = super::dotenv::load(file);
         tracing::info!(target: "ServerConfig", "Loading configuration from {file} (NODE_ENV={node_env})");
         Self::from_lookup(&|k| real.get(k).or_else(|| from_file.get(k)).cloned())
     }
@@ -709,7 +706,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join(".env.prod");
         std::fs::write(&path, "PORT=1111\nTWILIO_EDGE=fromfile\n# a comment\nQUOTED=\"x y\"\n").unwrap();
-        let from_file: HashMap<String, String> = dotenvy::from_path_iter(&path).unwrap().flatten().collect();
+        let from_file: HashMap<String, String> = crate::config::dotenv::load(&path);
         assert_eq!(from_file.get("PORT").map(String::as_str), Some("1111"));
         assert_eq!(from_file.get("QUOTED").map(String::as_str), Some("x y"));
         let real: HashMap<&str, &str> = HashMap::from([("PORT", "2222")]);

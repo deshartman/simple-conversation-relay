@@ -1,0 +1,4 @@
+A=base
+B="$A"
+C="${A}"
+D="pre-${A}-post"

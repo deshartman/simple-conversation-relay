@@ -1,0 +1,8 @@
+A=value # comment
+B=value#notcomment
+C="quoted # kept" # trailing
+D='q # k'#c
+E= # only comment
+# full line
+  # indented comment
+F=1

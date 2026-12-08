@@ -1,0 +1,4 @@
+A=first
+B=1
+A=second
+A="third"

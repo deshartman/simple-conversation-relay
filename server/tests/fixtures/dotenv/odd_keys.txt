@@ -1,0 +1,6 @@
+a.b=1
+A-B=2
+1ABC=3
+über=4
+A B=5
+=novalue

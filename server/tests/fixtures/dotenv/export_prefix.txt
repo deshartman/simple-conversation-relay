@@ -1,0 +1,4 @@
+export A=1
+export   B=two
+exportC=3
+export export=4

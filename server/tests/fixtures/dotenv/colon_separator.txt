@@ -1,0 +1,4 @@
+A: colon
+B:nospace
+C : spaced
+D=a:b

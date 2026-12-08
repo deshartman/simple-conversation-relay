@@ -1,0 +1,5 @@
+A=base
+B=$A
+C=${A}
+D=x$A-${A}y
+HOME_REF=$HOME
