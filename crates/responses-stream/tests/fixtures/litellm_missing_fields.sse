@@ -1,0 +1,20 @@
+data: {"type":"response.created","response":{"id":"resp_fake002","object":"response","status":"in_progress","model":"claude-fake","output":[],"text":{}}}
+
+data: {"type":"response.output_item.added","output_index":0,"item":{"type":"message","id":"msg_fake002","role":"assistant","status":"in_progress","content":[]}}
+
+data: {"type":"response.output_text.delta","item_id":"msg_fake002","output_index":0,"content_index":0,"delta":"OK","model":"claude-fake"}
+
+data: {"type":"response.output_text.delta","delta":" then"}
+
+data: {"type":"response.output_item.added","output_index":1,"item":{"type":"function_call","call_id":"call_fake_c","name":"lookup","arguments":""}}
+
+data: {"type":"response.function_call_arguments.delta","output_index":1,"delta":"{\"q\":"}
+
+data: {"type":"response.function_call_arguments.delta","output_index":1,"delta":"1}"}
+
+data: {"type":"response.function_call_arguments.done","output_index":1,"arguments":"{\"q\":1}"}
+
+data: {"type":"response.completed","response":{"id":"resp_fake002","object":"response","status":"completed","model":"claude-fake","output":[],"text":{},"usage":{"input_tokens":3,"output_tokens":4,"total_tokens":7}}}
+
+data: [DONE]
+
