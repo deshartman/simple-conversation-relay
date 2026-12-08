@@ -157,6 +157,23 @@ impl ClientBuilder {
         self
     }
 
+    /// Whether to send `Cache-Control: no-cache` (default `true`). Pass `false` for
+    /// Node SDK parity: the SDK sends no `Cache-Control` header.
+    pub fn send_cache_control(mut self, on: bool) -> Self {
+        self.config.send_cache_control = on;
+        self
+    }
+
+    /// Whether a response that returned 2xx headers and then failed before the first
+    /// body byte (connection drop, empty body, idle timeout) is retried (default
+    /// `true`). Pass `false` for Node SDK parity: the SDK returns as soon as headers
+    /// arrive, so the failure is returned instead (one request). Connect errors,
+    /// header timeouts and retryable statuses are retried either way.
+    pub fn retry_after_success_headers(mut self, on: bool) -> Self {
+        self.config.retry_after_success_headers = on;
+        self
+    }
+
     /// Largest SSE frame accepted.
     pub fn max_frame_size(mut self, bytes: usize) -> Self {
         self.config.max_frame_size = Some(bytes);
@@ -402,6 +419,8 @@ impl Client {
     ) -> Result<(ResponseMeta, BodyStream, Bytes), Failed> {
         let cfg = &self.inner.config;
         let transport_retry = retry_cfg.retry_on_connect_error;
+        // After 2xx headers, retrying is optional (the Node SDK never does).
+        let body_retry = transport_retry && cfg.retry_after_success_headers;
         if let Some(hook) = &self.inner.hooks.on_request {
             hook(&RequestInfo {
                 method: reqwest::Method::POST,
@@ -443,7 +462,7 @@ impl Client {
                     Err(_) => {
                         return Err(Failed {
                             error: Error::Timeout(TimeoutKind::Idle),
-                            retryable: transport_retry,
+                            retryable: body_retry,
                         });
                     }
                 },
@@ -456,18 +475,18 @@ impl Client {
                     return Err(Failed {
                         error: Error::Transport {
                             source,
-                            retryable: transport_retry,
+                            retryable: body_retry,
                         },
-                        retryable: transport_retry,
+                        retryable: body_retry,
                     });
                 }
                 None => {
                     return Err(Failed {
                         error: Error::Transport {
                             source: "connection closed before any body byte".into(),
-                            retryable: transport_retry,
+                            retryable: body_retry,
                         },
-                        retryable: transport_retry,
+                        retryable: body_retry,
                     });
                 }
             }

@@ -63,6 +63,11 @@ pub struct ClientConfig {
     pub retry: RetryConfig,
     /// Largest SSE frame accepted; `None` keeps the decoder default (16 MiB).
     pub max_frame_size: Option<usize>,
+    /// Send `Cache-Control: no-cache` (default `true`). The Node SDK sends none.
+    pub send_cache_control: bool,
+    /// Retry a response that returned 2xx headers and then failed before the first
+    /// body byte (default `true`). The Node SDK never does.
+    pub retry_after_success_headers: bool,
 }
 
 impl Default for ClientConfig {
@@ -79,6 +84,8 @@ impl Default for ClientConfig {
             idle_timeout: Some(Duration::from_secs(60)),
             retry: RetryConfig::default(),
             max_frame_size: None,
+            send_cache_control: true,
+            retry_after_success_headers: true,
         }
     }
 }
@@ -124,7 +131,9 @@ pub(crate) fn build_headers(cfg: &ClientConfig) -> Result<HeaderMap, Error> {
     }
     h.insert(CONTENT_TYPE, HeaderValue::from_static("application/json"));
     h.insert(ACCEPT, HeaderValue::from_static("text/event-stream"));
-    h.insert(CACHE_CONTROL, HeaderValue::from_static("no-cache"));
+    if cfg.send_cache_control {
+        h.insert(CACHE_CONTROL, HeaderValue::from_static("no-cache"));
+    }
     let mut ua = format!("responses-stream/{}", env!("CARGO_PKG_VERSION"));
     if let Some(suffix) = &cfg.user_agent_suffix {
         ua.push(' ');

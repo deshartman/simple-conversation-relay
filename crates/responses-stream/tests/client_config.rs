@@ -179,6 +179,44 @@ async fn default_headers_and_no_stainless() {
 }
 
 #[tokio::test]
+async fn cache_control_can_be_omitted_and_nothing_else_changes() {
+    let mock = always(ok_script).await;
+    let c = client(&mock.base())
+        .send_cache_control(false)
+        .build()
+        .unwrap();
+    let _ = c.stream(req()).await.unwrap();
+    let r = mock.request(0);
+    assert!(r.header("cache-control").is_none(), "{:?}", r.headers);
+    let mut names: Vec<_> = r.headers.iter().map(|(k, _)| k.as_str()).collect();
+    names.sort();
+    assert_eq!(
+        names,
+        [
+            "accept",
+            "authorization",
+            "content-length",
+            "content-type",
+            "host",
+            "user-agent"
+        ]
+    );
+    let h = client(&mock.base())
+        .send_cache_control(false)
+        .build()
+        .unwrap()
+        .build_headers()
+        .unwrap();
+    assert!(!h.contains_key("cache-control"));
+    let h = client(&mock.base())
+        .build()
+        .unwrap()
+        .build_headers()
+        .unwrap();
+    assert_eq!(h["cache-control"], "no-cache");
+}
+
+#[tokio::test]
 async fn organization_project_suffix_and_overrides() {
     let mock = always(ok_script).await;
     let c = client(&mock.base())

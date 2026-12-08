@@ -529,6 +529,51 @@ async fn retries_a_200_whose_connection_drops_before_any_body_byte() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn retry_after_success_headers_false_returns_the_failure_after_a_200() {
+    // Empty body (clean close), body error, and silence past the idle timeout.
+    for (first, kind) in [
+        (ok(vec![]), "transport"),
+        (ok(vec![Body::Err]), "transport"),
+        (ok(vec![Body::Hang]), "idle"),
+    ] {
+        let (c, seen) = client_with(vec![first, ok_stream()], |c| {
+            c.idle_timeout = Some(S(5));
+            c.retry_after_success_headers = false;
+        });
+        let err = c.stream(req()).await.unwrap_err();
+        assert_eq!(count(&seen), 1, "{kind}");
+        match (kind, &err) {
+            (
+                "transport",
+                Error::Transport {
+                    retryable: false, ..
+                },
+            ) => {}
+            ("idle", Error::Timeout(TimeoutKind::Idle)) => {}
+            _ => panic!("{kind}: {err:?}"),
+        }
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn retry_after_success_headers_false_keeps_other_retries() {
+    for first in [
+        Attempt::Io,
+        Attempt::Hang,
+        Attempt::ConnectTimeout,
+        status(503, vec![]),
+        status(429, vec![]),
+    ] {
+        let (c, seen) = client_with(vec![first, ok_stream()], |c| {
+            c.response_headers_timeout = S(30);
+            c.retry_after_success_headers = false;
+        });
+        let (meta, _) = c.stream_with_meta(req()).await.unwrap();
+        assert_eq!((meta.retries, count(&seen)), (1, 2));
+    }
+}
+
+#[tokio::test(start_paused = true)]
 async fn never_retries_after_the_first_body_byte() {
     // Body error after a byte.
     let (c, seen) = client_with(
