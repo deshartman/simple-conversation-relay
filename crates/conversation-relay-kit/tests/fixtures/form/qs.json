@@ -1,0 +1,290 @@
+{
+  "generator": "twilio@6.4.0 xmlbuilder@13.0.2 qs@6.17.1 node@22.23.4",
+  "note": "qs.stringify(obj, { arrayFormat: 'repeat' }) as called by twilio 6.4.0 RequestClient. input_pairs is Object.entries(obj) AFTER JS key ordering (integer-like keys come first).",
+  "cases": [
+    {
+      "name": "unreserved_untouched",
+      "input_pairs": [
+        [
+          "A",
+          "AZaz09-._~"
+        ]
+      ],
+      "expected": "A=AZaz09-._~"
+    },
+    {
+      "name": "space_is_percent20",
+      "input_pairs": [
+        [
+          "a",
+          "b c"
+        ]
+      ],
+      "expected": "a=b%20c"
+    },
+    {
+      "name": "reserved_chars",
+      "input_pairs": [
+        [
+          "a",
+          "*()!'"
+        ]
+      ],
+      "expected": "a=%2A%28%29%21%27"
+    },
+    {
+      "name": "plus_and_slash_and_colon",
+      "input_pairs": [
+        [
+          "a",
+          "+/:@;=?#[]$,&%"
+        ]
+      ],
+      "expected": "a=%2B%2F%3A%40%3B%3D%3F%23%5B%5D%24%2C%26%25"
+    },
+    {
+      "name": "utf8_uppercase_hex",
+      "input_pairs": [
+        [
+          "a",
+          "é日😀"
+        ]
+      ],
+      "expected": "a=%C3%A9%E6%97%A5%F0%9F%98%80"
+    },
+    {
+      "name": "key_encoding",
+      "input_pairs": [
+        [
+          "a b",
+          1
+        ],
+        [
+          "k&=",
+          "v"
+        ],
+        [
+          "é",
+          "x"
+        ]
+      ],
+      "expected": "a%20b=1&k%26%3D=v&%C3%A9=x"
+    },
+    {
+      "name": "repeated_array",
+      "input_pairs": [
+        [
+          "e",
+          [
+            "initiated",
+            "ringing"
+          ]
+        ],
+        [
+          "z",
+          1
+        ]
+      ],
+      "expected": "e=initiated&e=ringing&z=1"
+    },
+    {
+      "name": "array_single",
+      "input_pairs": [
+        [
+          "e",
+          [
+            "x"
+          ]
+        ]
+      ],
+      "expected": "e=x"
+    },
+    {
+      "name": "array_empty_dropped",
+      "input_pairs": [
+        [
+          "e",
+          []
+        ],
+        [
+          "z",
+          1
+        ]
+      ],
+      "expected": "z=1"
+    },
+    {
+      "name": "empty_string",
+      "input_pairs": [
+        [
+          "a",
+          ""
+        ],
+        [
+          "b",
+          "x"
+        ]
+      ],
+      "expected": "a=&b=x"
+    },
+    {
+      "name": "booleans",
+      "input_pairs": [
+        [
+          "t",
+          true
+        ],
+        [
+          "f",
+          false
+        ]
+      ],
+      "expected": "t=true&f=false"
+    },
+    {
+      "name": "numbers",
+      "input_pairs": [
+        [
+          "i",
+          1
+        ],
+        [
+          "f",
+          1.5
+        ],
+        [
+          "neg",
+          -2
+        ],
+        [
+          "z",
+          0
+        ],
+        [
+          "big",
+          1e+21
+        ],
+        [
+          "tiny",
+          1e-7
+        ]
+      ],
+      "expected": "i=1&f=1.5&neg=-2&z=0&big=1e%2B21&tiny=1e-7"
+    },
+    {
+      "name": "null_vs_undefined",
+      "input_pairs": [
+        [
+          "n",
+          null
+        ],
+        [
+          "u",
+          {
+            "$undefined": true
+          }
+        ],
+        [
+          "a",
+          1
+        ]
+      ],
+      "expected": "n=&a=1"
+    },
+    {
+      "name": "array_with_null_and_empty",
+      "input_pairs": [
+        [
+          "e",
+          [
+            "a",
+            null,
+            "",
+            "b"
+          ]
+        ]
+      ],
+      "expected": "e=a&e=&e=&e=b"
+    },
+    {
+      "name": "insertion_order",
+      "input_pairs": [
+        [
+          "z",
+          1
+        ],
+        [
+          "a",
+          2
+        ],
+        [
+          "m",
+          3
+        ]
+      ],
+      "expected": "z=1&a=2&m=3"
+    },
+    {
+      "name": "integer_like_keys_reorder",
+      "input_pairs": [
+        [
+          "1",
+          "y"
+        ],
+        [
+          "2",
+          "x"
+        ],
+        [
+          "b",
+          1
+        ],
+        [
+          "a",
+          2
+        ]
+      ],
+      "expected": "1=y&2=x&b=1&a=2"
+    },
+    {
+      "name": "json_object_value_as_text",
+      "input_pairs": [
+        [
+          "o",
+          "{\"a\":[1,2],\"b\":\"x y\"}"
+        ]
+      ],
+      "expected": "o=%7B%22a%22%3A%5B1%2C2%5D%2C%22b%22%3A%22x%20y%22%7D"
+    },
+    {
+      "name": "percent_literal",
+      "input_pairs": [
+        [
+          "a",
+          "100%25"
+        ]
+      ],
+      "expected": "a=100%2525"
+    },
+    {
+      "name": "control_chars",
+      "input_pairs": [
+        [
+          "a",
+          "a\u0001\r\n\tb"
+        ]
+      ],
+      "expected": "a=a%01%7F%0D%0A%09b"
+    },
+    {
+      "name": "long_value",
+      "input_pairs": [
+        [
+          "a",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx&yyyyyyyyyy"
+        ]
+      ],
+      "expected": "a=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx%26yyyyyyyyyy"
+    }
+  ]
+}

@@ -1,0 +1,1 @@
+{"name":"error_element_name","description":"Invalid element name throws in node","generator":"twilio@6.4.0 xmlbuilder@13.0.2 qs@6.17.1 node@22.23.4","kind":"tree","tree":{"name":"Response","attrs":[],"children":[{"name":"bad name","attrs":[],"children":[]}]},"expected_error":"Invalid character in name","node_error_message":"Invalid character in name"}

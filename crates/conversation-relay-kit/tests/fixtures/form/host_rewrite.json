@@ -1,0 +1,62 @@
+{
+  "generator": "twilio@6.4.0 xmlbuilder@13.0.2 qs@6.17.1 node@22.23.4",
+  "note": "Account/message requests via the real client, plus BaseTwilio.getHostname on explicit hosts.",
+  "client_requests": [
+    {
+      "edge": null,
+      "region": null,
+      "host": "api.twilio.com"
+    },
+    {
+      "edge": "sydney",
+      "region": "au1",
+      "host": "api.sydney.au1.twilio.com"
+    },
+    {
+      "edge": "ashburn",
+      "region": "us1",
+      "host": "api.ashburn.us1.twilio.com"
+    },
+    {
+      "edge": "sydney",
+      "region": null,
+      "host": "api.sydney.us1.twilio.com"
+    },
+    {
+      "edge": null,
+      "region": "au1",
+      "host": "api.au1.twilio.com"
+    },
+    {
+      "edge": "dublin",
+      "region": "ie1",
+      "host": "api.dublin.ie1.twilio.com"
+    }
+  ],
+  "get_hostname": [
+    {
+      "input_host": "api.sydney.au1.twilio.com",
+      "edge": "tokyo",
+      "region": null,
+      "host": "api.tokyo.au1.twilio.com"
+    },
+    {
+      "input_host": "api.au1.twilio.com",
+      "edge": null,
+      "region": null,
+      "host": "api.au1.twilio.com"
+    },
+    {
+      "input_host": "api.twilio.com",
+      "edge": "tokyo",
+      "region": "jp1",
+      "host": "api.tokyo.jp1.twilio.com"
+    },
+    {
+      "input_host": "api.sydney.au1.twilio.com",
+      "edge": null,
+      "region": "ie1",
+      "host": "api.sydney.ie1.twilio.com"
+    }
+  ]
+}

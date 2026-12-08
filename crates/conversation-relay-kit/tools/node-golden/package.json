@@ -1,0 +1,10 @@
+{
+  "name": "node-golden",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Generates golden fixtures for conversation-relay-kit by running twilio-node offline. Fixture generation only; never a runtime or CI dependency of the crate.",
+  "license": "MIT",
+  "dependencies": {
+    "twilio": "6.4.0"
+  }
+}

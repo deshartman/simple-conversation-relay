@@ -1,0 +1,1 @@
+{"name":"text_unicode_and_space","description":"Non-ASCII, emoji and edge whitespace in text nodes are literal","generator":"twilio@6.4.0 xmlbuilder@13.0.2 qs@6.17.1 node@22.23.4","kind":"tree","tree":{"name":"Response","attrs":[],"children":[{"name":"Say","attrs":[],"children":[],"text":"  é 😀 日本\n\ttrailing  "}]},"expected_xml_file":"text_unicode_and_space.xml"}

@@ -1,0 +1,1 @@
+{"name":"play_text_escapes","description":"Text node escapes only & < > CR; quotes, LF, TAB literal","generator":"twilio@6.4.0 xmlbuilder@13.0.2 qs@6.17.1 node@22.23.4","kind":"tree","tree":{"name":"Response","attrs":[],"children":[{"name":"Play","attrs":[],"children":[],"text":"a<b>c&d\"e\r\n\t'f"}]},"expected_xml_file":"play_text_escapes.xml"}

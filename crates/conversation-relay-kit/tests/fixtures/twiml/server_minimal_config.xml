@@ -1,0 +1,1 @@
+<?xml version="1.0" encoding="UTF-8"?><Response><Connect action="https://example.ngrok.test/handoff"><ConversationRelay url="wss://example.ngrok.test/conversation-relay" welcomeGreeting="Hi"/></Connect></Response>
