@@ -133,9 +133,12 @@ describe('OpenAIResponseService — stream handling', () => {
         registry.register(terminalTool as any).register(plainTool as any);
     });
 
-    describe('terminal tools do not trigger a follow-up generation', () => {
-        it('does not generate again after a tool that ends the call', async () => {
-            createMock.mockReturnValueOnce(fakeStream(toolCallEvents('end-call')));
+    describe('terminal tools do not trigger a follow-up generation once something was said', () => {
+        it('does not generate again after a tool that ends the call, once something was said', async () => {
+            createMock.mockReturnValueOnce(fakeStream([
+                    { type: 'response.output_text.delta', delta: 'Goodbye.' },
+                    ...toolCallEvents('end-call'),
+                ]));
             const { service } = makeService(registry);
 
             await service.generateResponse('user', 'goodbye');
@@ -145,7 +148,10 @@ describe('OpenAIResponseService — stream handling', () => {
         });
 
         it('still emits a final token so the deferred end frame can flush', async () => {
-            createMock.mockReturnValueOnce(fakeStream(toolCallEvents('end-call')));
+            createMock.mockReturnValueOnce(fakeStream([
+                    { type: 'response.output_text.delta', delta: 'Goodbye.' },
+                    ...toolCallEvents('end-call'),
+                ]));
             const { service, lastFlags } = makeService(registry);
 
             await service.generateResponse('user', 'goodbye');
@@ -184,6 +190,86 @@ describe('OpenAIResponseService — stream handling', () => {
             // The tool's output stays in history for the next prompt.
             const outputs = (service as any).inputMessages.filter((m: any) => m.type === 'function_call_output');
             expect(outputs).toHaveLength(1);
+        });
+
+        it('does not generate again after a spoken outcome even with nothing said before it', async () => {
+            createMock.mockReturnValueOnce(fakeStream(toolCallEvents('set-listen-mode')));
+            const { service, lastFlags } = makeService(registry);
+            (service as any).responseHandler.toolResult = () => ({ applied: true, terminal: false, spoken: true });
+
+            await service.generateResponse('user', 'balance?');
+
+            expect(createMock).toHaveBeenCalledTimes(1);
+            expect(lastFlags.filter(Boolean)).toHaveLength(1);
+        });
+
+        it('says a farewell after a terminal tool when nothing was said, after the tool result', async () => {
+            createMock
+                .mockReturnValueOnce(fakeStream(toolCallEvents('end-call')))
+                .mockReturnValueOnce(fakeStream(textEvents('Transferring ', 'you now.')));
+            const { service } = makeService(registry);
+            const order: string[] = [];
+            const handler = (service as any).responseHandler;
+            const toolResult = handler.toolResult;
+            const content = handler.content;
+            handler.toolResult = (e: any) => {
+                order.push('toolResult');
+                return toolResult(e);
+            };
+            handler.content = (r: any) => {
+                order.push(r.last ? 'last' : r.token);
+                content(r);
+            };
+
+            await service.generateResponse('user', 'a human please');
+
+            expect(createMock).toHaveBeenCalledTimes(2);
+            expect(createMock.mock.calls[1][0].tool_choice).toBe('none');
+            expect(createMock.mock.calls[1][0].tools).toBeDefined();
+            expect(createMock.mock.calls[0][0]).not.toHaveProperty('tool_choice');
+            expect(order).toEqual(['toolResult', 'Transferring ', 'you now.', 'last']);
+        });
+
+        it('says no farewell when the terminal tool follows an earlier tool round that spoke', async () => {
+            createMock
+                .mockReturnValueOnce(fakeStream(toolCallEvents('set-listen-mode')))
+                .mockReturnValueOnce(
+                    fakeStream([
+                        { type: 'response.output_text.delta', delta: 'Let me transfer you.' },
+                        ...toolCallEvents('end-call'),
+                    ])
+                );
+            const { service, tokens, lastFlags } = makeService(registry);
+
+            await service.generateResponse('user', 'a human please');
+
+            expect(createMock).toHaveBeenCalledTimes(2);
+            expect(tokens.join('')).toBe('Let me transfer you.');
+            expect(lastFlags.filter(Boolean)).toHaveLength(1);
+        });
+
+        it.each([
+            ['the request rejects', () => Promise.reject(new Error('boom'))],
+            [
+                'the stream throws',
+                () =>
+                    Promise.resolve({
+                        async *[Symbol.asyncIterator]() {
+                            yield { type: 'response.output_text.delta', delta: 'Transf' };
+                            throw new Error('boom');
+                        },
+                    }),
+            ],
+        ])('still sends exactly one last:true when the farewell fails (%s)', async (_name, failure) => {
+            createMock
+                .mockReturnValueOnce(fakeStream(toolCallEvents('end-call')))
+                .mockImplementationOnce(failure);
+            const { service, lastFlags } = makeService(registry);
+
+            await service.generateResponse('user', 'a human please');
+
+            expect(createMock).toHaveBeenCalledTimes(2);
+            expect(lastFlags.filter(Boolean)).toHaveLength(1);
         });
 
         it('DOES generate a follow-up after a non-terminal tool', async () => {
@@ -228,7 +314,10 @@ describe('OpenAIResponseService — stream handling', () => {
         });
 
         it('sends one after a terminal tool', async () => {
-            createMock.mockReturnValueOnce(fakeStream(toolCallEvents('end-call')));
+            createMock.mockReturnValueOnce(fakeStream([
+                    { type: 'response.output_text.delta', delta: 'Goodbye.' },
+                    ...toolCallEvents('end-call'),
+                ]));
             const { service, lastFlags } = makeService(registry);
 
             await service.generateResponse('user', 'bye');

@@ -23,6 +23,18 @@
 
 This is a reference implementation aimed at introducing the key concepts of Conversation Relay. The key here is to ensure it is a workable environment that can be used to understand the basic concepts of Conversation Relay. It is intentionally simple and only the minimum has been done to ensure the understanding is focussed on the core concepts.
 
+## Release v4.16.3 - Farewell Before a Transfer, Contexts and Skills
+
+Fixes on top of v4.16.2. Test suite 335 → 361.
+
+**🔧 Fixes:**
+- When the model transfers the caller or ends the call without saying anything first, it now says a short goodbye before the transfer or hang-up, instead of going silent. If it already said something, nothing extra is said. Both OpenAI and Anthropic.
+- Anthropic: a turn with a tool now ends with one `last: true`, not two.
+- `change-context` now offers the context files you actually have (it listed 9 that didn't exist), and is registered only when there is one besides the default.
+- `serverConfig.json` `parameters` are now sent on every call, so `contextKey` there picks the context for every call, inbound included.
+
+**🧰 Claude Code skills:** ask Claude Code to add a tool, add or change a context, or change the call settings (`serverConfig.json`), and the `add-tool`, `add-context` and `edit-server-config` skills in `.claude/skills/` handle the mechanics.
+
 ## Release v4.16.2 - OpenAI Tool Call Fixes
 
 Fixes on top of v4.16.1. Test suite 319 → 335.
@@ -100,7 +112,7 @@ Twilio signature validation, an authenticated and rate-limited `/outboundCall`, 
 │   ├── assets/
 │   │   ├── defaultContext.md    # Default LLM system prompt (markdown)
 │   │   ├── serverConfig.json    # TwiML config, silence detection, listen mode
-│   │   └── legs/                # Optional per-leg context.md overrides
+│   │   └── <key>.md             # Your own contexts (git-ignored), chosen by contextKey
 │   └── src/
 │       ├── server.ts                    # Express + WebSocket entrypoint
 │       ├── config/
@@ -284,13 +296,12 @@ Contexts are loaded from local files in `server/assets/`:
 ### Asset Loading Approaches
 
 **File-Based Loading (`"assetLoaderType": "file"`, the only supported loader):**
-- **Contexts**: All `.md` files and files containing "context" in the name
-- **Manifests**: All `.json` files containing "manifest" or "tool" in the name (excluding `serverConfig.json`)
-- **Best for**: Development, version control of assets, simple deployments
+- **Contexts**: `server/assets/<key>.md`, read on first use by `ContextStore` (not by the asset loader)
+- **Server config**: `server/assets/serverConfig.json`, read at startup
 
 ### Context Documents
 
-Context documents are `.md` files in `server/assets/`, keyed by filename:
+Context documents are `.md` files in `server/assets/`, keyed by filename. They apply to both `RESPONSE_SERVICE_TYPE=openai` and `anthropic`. Only `defaultContext.md` ships (and is committed); contexts you add are git-ignored on purpose, so your own prompts stay local. Contexts are cached after the first read, so restart the server after editing one.
 
 **Context Structure:**
 - **AI Assistant Persona** - Define the AI's role and personality
@@ -311,11 +322,11 @@ Tools are defined in code under `server/src/tools/` using the `defineTool({ name
 
 Tools are split by what they touch:
 - `server/src/tools/cr/` — call-control tools. Each only *requests* a call action (`endCall`, `sendDigits`, `play`, `language`, `listenMode`, `silence`); `ConversationRelaySession` owns what the action means on the wire (which frame, and that `endCall` waits for the farewell). No tool builds a CR frame.
-- `server/src/tools/llm/` — tools that don't act on the call (`send-sms`, `change-context`).
+- `server/src/tools/llm/` — tools that don't act on the call itself (`send-sms`, `change-context`, `ask-chatbot`). `ask-chatbot` returns a `say` action: the transport speaks the chatbot's reply to the caller word for word and the service skips the follow-up generation.
 
 Any other ResponseService uses the same actions: it passes `toolData.action` to `toolResult` and gets back an `ActionOutcome`.
 
-**Available Tools (9 total, all registered by default):**
+**Available Tools (10 tool files; 8 registered by default, 2 conditional):**
 1. `end-call` — Gracefully terminates the current call
 2. `live-agent-handoff` — Transfers the call to a human agent
 3. `send-dtmf` — Sends DTMF tones during the call
@@ -324,7 +335,8 @@ Any other ResponseService uses the same actions: it passes `toolData.action` to 
 6. `play-media` — Plays audio media from URLs
 7. `set-listen-mode` — Toggles outbound text/play/language suppression for listen-only mode
 8. `set-silence-detection` — Enables/disables the silence reminder timer mid-call
-9. `change-context` — Switches the LLM's system prompt mid-call (factory: captures `ContextStore`; applies via `ctx.changeContext`)
+9. `change-context` — Switches the LLM's system prompt mid-call (factory: captures `ContextStore`; applies via `ctx.changeContext`). Its `newContext` enum and description are built at startup from the context files in `server/assets/` (including `defaultContext`), and the tool is registered only when there is at least one context besides `defaultContext`. Add a context file and restart to make it switchable.
+10. `ask-chatbot` — Puts a question to your existing chatbot over HTTP (factory: captures `ServerConfig`). Registered only when `HTTP_BOT_URL` is set; see [Chatbot as a tool](#chatbot-as-a-tool).
 
 **Adding a new tool:**
 1. Create `server/src/tools/cr/my-tool.ts` (acts on the call) or `server/src/tools/llm/my-tool.ts` that exports a `defineTool({...})` record (or a factory returning one, if it needs DI).
@@ -333,7 +345,7 @@ Any other ResponseService uses the same actions: it passes `toolData.action` to 
 No JSON editing, no filename/manifest-name coupling. Type parameters on `defineTool<TArgs, TResult>` tie the handler's args type to the declared schema — a mismatch fails at compile time.
 
 **Tool-result conventions:** handlers return `{ success, message }` plus:
-- `action` (optional) — a `CallAction` the transport applies: `endCall {handoffData?}` (deferred until after the farewell; the only action that ends the call), `sendDigits {digits}`, `play {source, loop?, …}`, `language {ttsLanguage?, transcriptionLanguage?}`, `listenMode {enabled}`, `silence {enabled}`. Invalid actions are dropped by the transport's frame validation. `language` codes are resolved against the call's declared `<Language>`s (`en-GB` → `en-AU`; no match → dropped), and an applied switch stops automatic language detection for the rest of the call. The transport returns an `ActionOutcome {applied, terminal, detail?}` from `toolResult`; `OpenAIResponseService` puts that in the function output so the model hears what really happened, and uses `terminal` to skip a second farewell.
+- `action` (optional) — a `CallAction` the transport applies: `endCall {handoffData?}` (deferred until after the farewell; the only action that ends the call), `sendDigits {digits}`, `play {source, loop?, …}`, `language {ttsLanguage?, transcriptionLanguage?}`, `listenMode {enabled}`, `silence {enabled}`. Invalid actions are dropped by the transport's frame validation. `language` codes are resolved against the call's declared `<Language>`s (`en-GB` → `en-AU`; no match → dropped), and an applied switch stops automatic language detection for the rest of the call. The transport returns an `ActionOutcome {applied, terminal, spoken?, detail?}` from `toolResult`; both `OpenAIResponseService` and `AnthropicResponseService` put that in the tool output so the model hears what really happened, use `terminal` to skip a second farewell, and use `spoken` (the transport already said the tool's answer, as with `say`) to skip the follow-up generation.
 - Any other fields — passed back to the LLM as the function-call output.
 
 ### Language Switching Example
@@ -373,6 +385,14 @@ or do you want a general walk-through?"
 
 ### Dynamic Context Loading
 
+A call picks its context in one of three ways:
+
+1. **Per call**: `contextKey` as a call parameter. For outbound calls, put it in `properties` of `POST /outboundCall`; it reaches the session as `customParameters.contextKey`.
+2. **Mid-call**: `POST /updateResponseService` with `{ callSid, contextKey }`, or the model calls the `change-context` tool.
+3. **Every call**: add `{ "name": "contextKey", "value": "<key>" }` to `ConversationRelay.Configuration.parameters` in `serverConfig.json`. It is emitted on every call's TwiML, inbound included, and a per-call `contextKey` overrides it. Inbound calls (Twilio's voice webhook to `/connectConversationRelay`) have no other way to pick a context; choosing one per phone number is not supported.
+
+Otherwise the call uses `defaultContext`. An unknown key at setup falls back to the default.
+
 **Per-Call Configuration:**
 ```typescript
 // WebSocket setup message with custom configuration
@@ -403,22 +423,20 @@ curl -X POST '/updateResponseService' \
 # 1. Start the server (automatically creates defaults)
 npm run dev
 
-# 2. Make a test call (OpenAI mode uses defaultContext.md automatically)
+# 2. Make a test call (calls use defaultContext.md unless a contextKey picks another)
 # No additional setup required!
 ```
 
 **Adding a Custom Context:**
 
-1. Drop a new `<key>.md` file into `server/assets/`. It is read on first use by `ContextStore` (OpenAI mode only).
-2. Select it per call with `customParameters.contextKey`, or switch an active call via `POST /updateResponseService` with `contextKey`. The default is always `defaultContext.md`.
+1. Drop a new `<key>.md` file into `server/assets/` (key: `A-Z a-z 0-9 _ -`). It is read on first use by `ContextStore` and then cached, so restart the server after editing it. It works with both `openai` and `anthropic`. Context files other than `defaultContext.md` are git-ignored on purpose.
+2. Select it as described under [Dynamic Context Loading](#dynamic-context-loading). After a restart it also becomes a target of the `change-context` tool.
 
 **Configuration Examples by Use Case:**
 
 **Context Keys:**
-- `defaultContext` - General purpose conversation (shipped)
-- `customerServiceContext` - Customer support scenarios
-- `salesContext` - Sales and lead qualification
-- `technicalSupportContext` - Technical troubleshooting
+- `defaultContext` - General purpose conversation (the only one shipped)
+- Any other key is a file you add yourself, for example `customerServiceContext.md`, `salesContext.md` or `technicalSupportContext.md`. The names used in the examples in this README are illustrations, not files in the repo.
 
 ## Environment Configuration
 
@@ -543,9 +561,9 @@ Two kinds of asset, owned by different layers:
   TwiML attributes, `<Language>`s, silence detection and listen mode.
 - **Contexts (LLM prompts)** — `server/assets/<key>.md`. SCR does **not** load
   these. Only a ResponseService that owns its prompt reads them, through
-  `ContextStore`, on first use:
-  - `OpenAIResponseService` uses `defaultContext.md`, or the file named by
-    `customParameters.contextKey` on the call's setup.
+  `ContextStore`, on first use (then cached until restart):
+  - `OpenAIResponseService` and `AnthropicResponseService` use `defaultContext.md`,
+    or the file named by `customParameters.contextKey` on the call's setup.
 
 ```json
 {
@@ -963,7 +981,7 @@ The `/conversation` endpoint provides a simple HTTP POST interface for messaging
 - **Unified Architecture**: Same OpenAIResponseService powers both voice and text conversations
 - **HTTP POST Interface**: Simple JSON request/response for messaging applications
 - **Session Management**: Stateful conversations with automatic GUID-based session tracking
-- **Shared Configuration**: Same context, manifest, and tools work across both channels
+- **Shared Configuration**: Same contexts and tools work across both channels
 - **Multi-Turn Conversations**: Full conversation history maintained across requests
 
 **✅ Benefits:**
@@ -1017,8 +1035,8 @@ curl -X POST http://localhost:3000/conversation \
 ### Architecture
 
 The `/conversation` endpoint shares the same underlying architecture as the `/conversation-relay` WebSocket endpoint:
-- **OpenAIResponseService**: Same response generation and tool execution
-- **CachedAssetsService**: Same context, manifest, and tool configurations
+- **Response service**: the same `RESPONSE_SERVICE_TYPE` service, response generation and tool execution
+- **ContextStore and ToolRegistry**: the same contexts and tools
 - **Session Independence**: Voice sessions (wsSessionsMap) and messaging sessions (conversationSessionMap) are independent
 
 This unified architecture enables developers to build conversational AI applications that work seamlessly across voice and messaging channels using a single backend service.
@@ -1177,7 +1195,7 @@ interface RequestData {
 **Common Parameters:**
 - `callReference` - Unique reference to associate with the call
 - `contextKey` - Select specific conversation context for this call
-- `manifestKey` - Select specific tool manifest for this call
+- `manifestKey` - Ignored (tools are registered in code since v4.12)
 - Any custom fields - Available in WebSocket session via `message.customParameters`
 
 ### Example Usage

@@ -1,6 +1,7 @@
 /**
  * change-context tool — swaps the LLM's system prompt mid-call.
  *
+ * The `newContext` enum is the context keys present at registration.
  * Factory captures the `ContextSource` the response service reads prompts
  * from. The handler asks its `ToolContext` to swap the prompt; the service
  * does that internally (new instructions + handoff summary). The transport is
@@ -30,28 +31,19 @@ interface ChangeContextResult {
 export function createChangeContextTool(
     contexts: ContextSource
 ): ConversationRelayTool<ChangeContextArgs, ChangeContextResult> {
+    // Read once, at registration: the contexts are the .md files present at startup.
+    const keys = contexts.listKeys?.() ?? [];
     return defineTool<ChangeContextArgs, ChangeContextResult>({
         name: 'change-context',
         description:
-            'Changes the conversation context to a different prompt template while preserving conversation continuity through a handoff summary. Use this when the conversation needs to switch to a different specialized context (e.g., from intent detection to account balance, from account balance to payment processing).',
+            'Changes the conversation context to a different prompt template while preserving conversation continuity through a handoff summary. Use this when the conversation needs to switch to a different specialized context (e.g., from a general context to a specialised one, or back again).',
         parameters: {
             type: 'object',
             properties: {
                 newContext: {
                     type: 'string',
-                    description:
-                        'The name of the new context to switch to. Available contexts: intent, account_balance, classification, concession, confirm_concession, make_payment, payment_reversal, pre_auth, account_selector',
-                    enum: [
-                        'intent',
-                        'account_balance',
-                        'classification',
-                        'concession',
-                        'confirm_concession',
-                        'make_payment',
-                        'payment_reversal',
-                        'pre_auth',
-                        'account_selector',
-                    ],
+                    description: `The name of the new context to switch to. Available contexts: ${keys.join(', ')}`,
+                    enum: keys,
                 },
                 handoffSummary: {
                     type: 'string',
