@@ -28,4 +28,4 @@ tokio = { version = "1", default-features = false, features = ["time"] }
 
 [dev-dependencies]
 futures-util = "0.3"
-tokio = { version = "1", default-features = false, features = ["rt", "macros", "test-util", "net", "io-util", "time"] }
+tokio = { version = "1", default-features = false, features = ["rt", "macros", "test-util", "net", "io-util", "time", "sync"] }

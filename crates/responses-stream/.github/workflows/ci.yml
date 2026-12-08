@@ -24,6 +24,8 @@ jobs:
         with:
           components: clippy
       - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo clippy --all-targets --all-features -- -D warnings
+      - run: cargo clippy --all-targets --no-default-features -- -D warnings
   test:
     strategy:
       matrix:
@@ -33,6 +35,15 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - run: cargo test
+      - run: cargo test --all-features
+  features:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo check --no-default-features
+      - run: cargo check --no-default-features --features native-tls
+      - run: cargo check --all-features --examples
   msrv:
     runs-on: ubuntu-latest
     steps:
@@ -44,7 +55,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - run: cargo doc --no-deps
+      - run: cargo doc --all-features --no-deps
         env:
           RUSTDOCFLAGS: -D warnings
   hygiene:
@@ -52,3 +63,4 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: "! git ls-files | grep -q '^.claude/'"
+      - run: "! git grep -nE 'sk-[A-Za-z0-9]{20,}' -- . ':!Cargo.lock'"
