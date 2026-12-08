@@ -1,6 +1,6 @@
 //! Response services: the "brain" behind a call. A service gets call events from the session (or from `/conversation`)
 //! and answers through an output sink (`ResponseService.d.ts`). `provider` is the server-owned `LlmProvider` port;
-//! `http_bot` is the HTTP chatbot service; the OpenAI and Anthropic turn loops arrive in Phases 5 and 7.
+//! `http_bot` is the HTTP chatbot service; `openai` and `anthropic` are the two LLM turn loops.
 use crate::relay::action::{ActionOutcome, ToolResult};
 use futures_util::future::BoxFuture;
 use serde_json::Value;
@@ -8,6 +8,7 @@ use std::sync::Arc;
 use tokio::sync::oneshot;
 use tokio::task::JoinHandle;
 
+pub mod anthropic;
 pub mod common;
 pub mod factory;
 pub mod http_bot;

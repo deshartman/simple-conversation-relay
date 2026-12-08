@@ -27,14 +27,6 @@ const EXPECTED_DIFFERENCES: &[(&str, &str)] = &[
     ),
 ];
 
-/// The phase that makes a scenario pass, for those that need a phase after the one being gated (None: due now).
-fn later_phase(sc: &Scenario) -> Option<&'static str> {
-    match sc.family.as_str() {
-        "anthropic" => Some("phase7"),
-        _ => None,
-    }
-}
-
 fn walk(dir: &std::path::Path, out: &mut Vec<PathBuf>) {
     let Ok(rd) = std::fs::read_dir(dir) else { return };
     for e in rd.flatten() {
@@ -102,10 +94,9 @@ fn main() {
         .iter()
         .map(|f| {
             let sc: Scenario = serde_json::from_value(read_json(f)).unwrap_or_else(|e| panic!("{}: {e}", f.display()));
-            let (kind, ignored) = match (EXPECTED_DIFFERENCES.iter().any(|(id, _)| *id == sc.id), later_phase(&sc)) {
-                (true, _) => ("expected-difference".to_string(), true),
-                (false, Some(phase)) => (phase.to_string(), true),
-                (false, None) => (sc.family.clone(), false),
+            let (kind, ignored) = match EXPECTED_DIFFERENCES.iter().any(|(id, _)| *id == sc.id) {
+                true => ("expected-difference".to_string(), true),
+                false => (sc.family.clone(), false),
             };
             Trial::test(sc.id.clone(), move || replay(sc)).with_kind(kind).with_ignored_flag(ignored)
         })

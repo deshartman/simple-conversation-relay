@@ -1,8 +1,10 @@
 //! `createResponseService`: one service per call (or per `/conversation` session), by `RESPONSE_SERVICE_TYPE`.
 use super::Service;
+use super::anthropic::AnthropicService;
 use super::http_bot::{HttpBot, HttpBotOptions};
 use super::openai::OpenAiService;
 use super::provider::LlmProvider;
+use crate::adapters::anthropic::AnthropicProvider;
 use crate::adapters::openai::OpenAiProvider;
 use crate::assets::ContextStore;
 use crate::config::{ResponseServiceKind, ServerConfig};
@@ -15,17 +17,34 @@ pub struct ServiceDeps {
     pub contexts: Arc<ContextStore>,
     pub tools: Arc<ToolRegistry>,
     openai: Mutex<Option<Arc<dyn LlmProvider>>>,
+    anthropic: Mutex<Option<Arc<dyn LlmProvider>>>,
 }
 
 impl ServiceDeps {
     pub fn new(contexts: Arc<ContextStore>, tools: Arc<ToolRegistry>) -> Self {
-        Self { contexts, tools, openai: Mutex::new(None) }
+        Self { contexts, tools, openai: Mutex::new(None), anthropic: Mutex::new(None) }
     }
 
     /// Use this provider instead of building one from the config (tests).
     pub fn with_openai_provider(self, provider: Arc<dyn LlmProvider>) -> Self {
         *self.openai.lock().unwrap() = Some(provider);
         self
+    }
+
+    /// Use this provider instead of building one from the config (tests).
+    pub fn with_anthropic_provider(self, provider: Arc<dyn LlmProvider>) -> Self {
+        *self.anthropic.lock().unwrap() = Some(provider);
+        self
+    }
+
+    fn anthropic_provider(&self, config: &ServerConfig) -> Result<Arc<dyn LlmProvider>, String> {
+        let mut slot = self.anthropic.lock().unwrap();
+        if let Some(provider) = slot.as_ref() {
+            return Ok(provider.clone());
+        }
+        let provider: Arc<dyn LlmProvider> = Arc::new(AnthropicProvider::new(config)?);
+        *slot = Some(provider.clone());
+        Ok(provider)
     }
 
     fn openai_provider(&self, config: &ServerConfig) -> Result<Arc<dyn LlmProvider>, String> {
@@ -56,7 +75,10 @@ pub fn create_response_service(config: &ServerConfig, deps: &ServiceDeps) -> Res
             let provider = deps.openai_provider(config)?;
             Ok(Arc::new(OpenAiService::new(provider, deps.contexts.clone(), deps.tools.clone(), config.openai_effort.clone())))
         }
-        ResponseServiceKind::Anthropic => Err("the anthropic response service is not implemented yet (Phase 7)".into()),
+        ResponseServiceKind::Anthropic => {
+            let provider = deps.anthropic_provider(config)?;
+            Ok(Arc::new(AnthropicService::new(provider, deps.contexts.clone(), deps.tools.clone(), config.anthropic_effort.clone())))
+        }
     }
 }
 
@@ -123,10 +145,15 @@ mod tests {
         );
     }
 
-    #[test]
-    fn anthropic_is_not_built_yet() {
+    #[tokio::test]
+    async fn builds_an_anthropic_service_for_anthropic() {
         let mut config = ServerConfig::for_testing();
         config.response_service = ResponseServiceKind::Anthropic;
-        assert!(create_response_service(&config, &deps()).is_err());
+        let service = create_response_service(&config, &deps()).unwrap();
+        // Like OpenAI's, the Anthropic service loads its prompt on a prompt and fails here, with no assets.
+        let errors = collect(&service);
+        let result = service.handle_event(CallEvent::Prompt { text: "hi".into(), lang: None }).unwrap().await.unwrap();
+        assert!(result.is_err());
+        assert_eq!(errors.lock().unwrap().len(), 1);
     }
 }
