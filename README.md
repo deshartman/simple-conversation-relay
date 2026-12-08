@@ -23,6 +23,18 @@
 
 This is a reference implementation aimed at introducing the key concepts of Conversation Relay. The key here is to ensure it is a workable environment that can be used to understand the basic concepts of Conversation Relay. It is intentionally simple and only the minimum has been done to ensure the understanding is focussed on the core concepts.
 
+## Release v4.16.3 - Farewell Before a Transfer, Contexts and Skills
+
+Fixes on top of v4.16.2. Test suite 335 → 361.
+
+**🔧 Fixes:**
+- When the model transfers the caller or ends the call without saying anything first, it now says a short goodbye before the transfer or hang-up, instead of going silent. If it already said something, nothing extra is said. Both OpenAI and Anthropic.
+- Anthropic: a turn with a tool now ends with one `last: true`, not two.
+- `change-context` now offers the context files you actually have (it listed 9 that didn't exist), and is registered only when there is one besides the default.
+- `serverConfig.json` `parameters` are now sent on every call, so `contextKey` there picks the context for every call, inbound included.
+
+**🧰 Claude Code skills:** ask Claude Code to add a tool, add or change a context, or change the call settings (`serverConfig.json`), and the `add-tool`, `add-context` and `edit-server-config` skills in `.claude/skills/` handle the mechanics.
+
 ## Release v4.16.2 - OpenAI Tool Call Fixes
 
 Fixes on top of v4.16.1. Test suite 319 → 335.
