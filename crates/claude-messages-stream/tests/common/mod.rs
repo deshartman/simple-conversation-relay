@@ -59,3 +59,5 @@ pub fn run_bytes(bytes: &[u8], chunk: usize) -> Run {
 pub fn run(name: &str) -> Run {
     run_bytes(&fixture(&format!("{name}.sse")), usize::MAX)
 }
+
+pub mod mock;
