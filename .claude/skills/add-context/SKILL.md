@@ -11,7 +11,7 @@ Contexts are only used when `RESPONSE_SERVICE_TYPE` is `openai` or `anthropic`. 
 
 ## 1. Decide what the user wants
 
-- **Change the agent for every call** → edit `server/assets/defaultContext.md`.
+- **Change the agent for every call** → edit the file `AssetLoader.initialContext` names in `serverConfig.json` (shipped: `server/assets/defaultContext.md`). Check the setting first: if it points elsewhere, editing `defaultContext.md` changes nothing.
 - **Start every call on a different context** → write `<key>.md`, then set `AssetLoader.initialContext` to `<key>` (see the **edit-server-config** skill). The file must exist or the server won't start. Don't use `serverConfig.json` `parameters` for this.
 - **A different agent for some calls** → a new `<key>.md`, plus how those calls select it (step 4).
 - **Switch agents during a call** (triage → billing) → new contexts plus the `change-context` tool (step 5).
