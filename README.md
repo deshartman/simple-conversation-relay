@@ -130,6 +130,10 @@ the project structure listing the new folders.
 
 This is a reference implementation aimed at introducing the key concepts of Conversation Relay. The key here is to ensure it is a workable environment that can be used to understand the basic concepts of Conversation Relay. It is intentionally simple and only the minimum has been done to ensure the understanding is focussed on the core concepts.
 
+## Release v4.16.5 - Silence Timer Starts When the Agent Stops Speaking
+
+**🔇 Silence fix:** the silence clock used to start when the caller's prompt arrived. A long reply (say 40s of speech) went past the 20s threshold while it was still playing, so "Still there?" played the moment it ended. The clock now starts when Twilio reports the agent has stopped speaking (`events="speaker-events"`, now on in `serverConfig.json`). Without speaker events it starts 20s after the reply is sent.
+
 ## Release v4.16.4 - Starting Context in AssetLoader
 
 Test suite 361 → 365.
@@ -314,12 +318,14 @@ ngrok http --domain server-yourdomain.ngrok.dev 3007
 
 ### How It Works
 
-1. **Initialization**: Silence monitoring starts after the initial setup message, ensuring the system is ready for conversation.
+1. **Initialization**: At setup the clock waits for the welcome greeting to finish; it starts on the greeting's `agentSpeaking` `off`.
 
-2. **Message Tracking**:
-   - The system tracks the time since the last meaningful message
-   - Info-type messages are intentionally ignored to prevent false resets
-   - Valid messages (prompt, interrupt, dtmf) reset both the timer and retry counter
+2. **Message Tracking** (v4.16.5: silence is counted from the end of the agent's speech, not from the caller's prompt):
+   - A `prompt` stops the clock, so it never runs while the LLM or a tool is working
+   - The reply's `last: true` (after any running tools finish) readies the clock; Twilio's next `agentSpeaking` `off` starts it. This needs `events: "speaker-events"` in `ConversationRelay.Configuration`
+   - No speaker events seen on the call: the clock starts 20s after the reply is sent (fallback)
+   - `interrupt` and `dtmf` restart the clock and the reminder count
+   - Other `info` frames are ignored. A reminder's own speech doesn't restart the clock, so the call still ends after the last reminder
 
 3. **Response Sequence** (configured in `serverConfig.json` under `ConversationRelay.SilenceDetection`):
    - After `secondsThreshold` seconds of silence (default 20): sends the next reminder from the `messages` array (e.g. "Still there?")
@@ -763,7 +769,7 @@ Silence detection is configured through the `ConversationRelay.SilenceDetection`
 
 ### How Silence Detection Works
 
-1. **Silence Monitoring**: System tracks time since last meaningful message
+1. **Silence Monitoring**: System tracks time since the agent stopped speaking (Twilio `agentSpeaking` `off`), or since the caller's last `interrupt`/`dtmf`
 2. **Message Progression**: When threshold exceeded, sends first message from array
 3. **Escalation**: Subsequent silence periods trigger next messages in sequence
 4. **Conversation Reset**: Valid user responses reset message index to beginning

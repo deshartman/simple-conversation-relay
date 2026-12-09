@@ -48,6 +48,12 @@ import {
  * already waiting, and a hung service must not swallow the reminder.
  */
 const SILENCE_WORDING_TIMEOUT_MS = 1500;
+/**
+ * Longest the silence clock waits for the agent to stop speaking. Twilio's
+ * `agentSpeaking` info frames normally say when; this covers calls that don't
+ * send them (no `events="speaker-events"`) or an `off` that never arrives.
+ */
+const SILENCE_ARM_CAP_MS = 20_000;
 /** How many recent filler opening words are kept off-limits for the next filler. */
 const RECENT_OPENERS = 3;
 
@@ -119,6 +125,12 @@ export class ConversationRelaySession {
     /** Default reminder wording; its length is the number of reminders before ending. */
     private readonly silenceMessages: string[];
     private readonly logPrefix: string;
+
+    /** Silence clock is waiting for the agent to stop speaking before it starts. */
+    private silenceArmed = false;
+    private agentSpeaking = false;
+    private speakerEventsSeen = false;
+    private silenceCapTimer: NodeJS.Timeout | undefined;
 
     /** Detected primary tag (`fr`) -> declared code (`fr-FR`). First declaration wins. */
     private readonly ttsLanguageByTag: Map<string, string>;
@@ -242,7 +254,8 @@ export class ConversationRelaySession {
         if (getMode() === 'jev' && isJevWarmEnabled()) void warmJev();
         if (getMode() === 'laya' && isLayaWarmEnabled()) void warmLaya();
 
-        this.silenceHandler?.start();
+        // The welcome greeting is agent speech: the clock starts when it ends.
+        this.armSilence();
         logOut('Session', `${this.logPrefix} Setup complete`);
     }
 
@@ -254,9 +267,14 @@ export class ConversationRelaySession {
     /** Called from the server WS handler for every validated incoming frame (post-setup). */
     async handleIncoming(message: IncomingMessage): Promise<void> {
         try {
-            // Signal-of-life events reset the silence timer. `info` is noise
-            // (status updates from Twilio) and doesn't count.
-            if (message.type !== 'info') {
+            // `info` frames carry speaker events (handled below) and never count as signs of life.
+            // A prompt means the LLM/tools now work: no clock until the reply has been spoken.
+            // Any other frame is a sign of life: cancel a pending arm and restart the clock.
+            if (message.type === 'prompt') {
+                this.cancelSilenceArm();
+                this.silenceHandler?.stop();
+            } else if (message.type !== 'info') {
+                this.cancelSilenceArm();
                 this.silenceHandler?.reset();
             }
 
@@ -320,7 +338,10 @@ export class ConversationRelaySession {
                     });
                     break;
                 case 'info':
-                    // Intentionally quiet — info frames are frequent.
+                    // Otherwise quiet — info frames are frequent.
+                    if (message.name === 'agentSpeaking') {
+                        this.onAgentSpeaking(message.value === 'on');
+                    }
                     break;
                 case 'error':
                     logError('Session', `${this.logPrefix} ERROR: ${message.description}`);
@@ -347,6 +368,7 @@ export class ConversationRelaySession {
         this.waitTimer = undefined;
         this.promptBuffer = [];
         this.coherenceSeq++;
+        this.cancelSilenceArm();
         this.silenceHandler?.stop();
         this.responseService.cleanup();
         logOut('Session', `${this.logPrefix} Cleaned up`);
@@ -641,6 +663,60 @@ export class ConversationRelaySession {
     }
 
     /**
+     * The agent has finished a reply (or the greeting is about to play): start
+     * the silence clock once it stops speaking. Twilio's TTS runs long after
+     * the LLM finishes streaming, so the clock must not start on `prompt` or
+     * on the last token.
+     */
+    private armSilence(): void {
+        if (!this.silenceHandler) return;
+        this.silenceArmed = true;
+        clearTimeout(this.silenceCapTimer);
+        this.silenceCapTimer = undefined;
+        if (this.speakerEventsSeen) {
+            // Speaker events work on this call. Speaking now: the `off` starts the clock, and a cap
+            // would fire mid-reply (TTS runs far longer than 20s). Quiet now: start straight away.
+            if (!this.agentSpeaking) this.startSilenceClock();
+            return;
+        }
+        this.silenceCapTimer = setTimeout(() => {
+            this.silenceCapTimer = undefined;
+            if (this.silenceArmed) this.startSilenceClock();
+        }, SILENCE_ARM_CAP_MS);
+    }
+
+    private cancelSilenceArm(): void {
+        this.silenceArmed = false;
+        clearTimeout(this.silenceCapTimer);
+        this.silenceCapTimer = undefined;
+    }
+
+    private startSilenceClock(): void {
+        this.cancelSilenceArm();
+        this.silenceHandler?.reset();
+        logOut('Session', `${this.logPrefix} Silence clock started`);
+    }
+
+    /** Twilio `agentSpeaking` info frame. Not armed (e.g. a reminder is playing): state only. */
+    private onAgentSpeaking(on: boolean): void {
+        this.agentSpeaking = on;
+        this.speakerEventsSeen = true;
+        if (on) {
+            // An `off` is now expected, so the cap is no longer needed.
+            clearTimeout(this.silenceCapTimer);
+            this.silenceCapTimer = undefined;
+            // The clock started before this reply's speech did (last:true beat the `on`). No reminder
+            // has fired, so this is the reply, not a reminder: stop and wait for its `off`.
+            if (!this.silenceArmed && this.silenceHandler?.isRunningWithoutBreach()) {
+                this.silenceHandler.stop();
+                this.silenceArmed = true;
+            }
+        } else if (this.silenceArmed) {
+            this.startSilenceClock();
+        }
+    }
+
+    /**
      * Breach `count` of continuous silence. Breaches 1..n speak reminder n;
      * breach n+1 ends the call. The ResponseService may reword a reminder but
      * cannot skip it or change when the call ends.
@@ -769,9 +845,13 @@ export class ConversationRelaySession {
                     // );
                     this.accumulatedTokens = '';
                 }
-                this.sendText(response.token, response.last).catch(err =>
-                    logError('Session', `sendText failed: ${err.message}`)
-                );
+                // The reply isn't finished until sendText(last) has awaited in-flight tools.
+                // Armed here, not in sendText(): silence reminders also send last:true.
+                this.sendText(response.token, response.last)
+                    .then(() => {
+                        if (response.last) this.armSilence();
+                    })
+                    .catch(err => logError('Session', `sendText failed: ${err.message}`));
             },
 
             toolResult: (event: ToolResultEvent): ActionOutcome | void => {

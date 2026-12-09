@@ -314,12 +314,16 @@ describe('ConversationRelaySession', () => {
 
     describe('silence (transport owns policy, service may reword)', () => {
         const texts = (frames: any[]) => frames.filter(f => f.type === 'text').map(f => f.token);
+        // The clock starts when the welcome greeting stops playing.
+        const greetingEnds = (session: ConversationRelaySession) =>
+            session.handleIncoming({ type: 'info', name: 'agentSpeaking', value: 'off' } as any);
 
         it('speaks the configured reminders, then ends the call as unresponsive', async () => {
             const { session, sent } = makeSession({ initialListenMode: false });
             sessions.push(session);
 
             await session.setup();
+            await greetingEnds(session);
             await vi.advanceTimersByTimeAsync(61_000);
 
             expect(typesOf(sent)).toEqual(['text', 'text', 'end']);
@@ -338,6 +342,7 @@ describe('ConversationRelaySession', () => {
             sessions.push(session);
 
             await session.setup();
+            await greetingEnds(session);
             await vi.advanceTimersByTimeAsync(41_000);
 
             // Reminder 2 falls back to config when the service returns null.
@@ -352,6 +357,7 @@ describe('ConversationRelaySession', () => {
             sessions.push(session);
 
             await session.setup();
+            await greetingEnds(session);
             await vi.advanceTimersByTimeAsync(21_000);
 
             expect(texts(sent)).toEqual(['Still there?']);
@@ -363,6 +369,7 @@ describe('ConversationRelaySession', () => {
             sessions.push(session);
 
             await session.setup();
+            await greetingEnds(session);
             await vi.advanceTimersByTimeAsync(20_000 + 1_400);
             expect(texts(sent)).toEqual([]);
             await vi.advanceTimersByTimeAsync(200);
@@ -375,6 +382,7 @@ describe('ConversationRelaySession', () => {
             sessions.push(session);
 
             await session.setup();
+            await greetingEnds(session);
             await vi.advanceTimersByTimeAsync(61_000);
 
             expect(typesOf(sent)).toEqual(['text', 'text', 'end']);
@@ -387,8 +395,9 @@ describe('ConversationRelaySession', () => {
             sessions.push(session);
 
             await session.setup();
+            await greetingEnds(session);
             await vi.advanceTimersByTimeAsync(21_000);
-            await session.handleIncoming({ type: 'prompt', voicePrompt: 'hi' } as any);
+            await session.handleIncoming({ type: 'dtmf', digit: '1' } as any);
             await vi.advanceTimersByTimeAsync(21_000);
 
             expect(texts(sent)).toEqual(['Still there?', 'Still there?']);
@@ -399,10 +408,130 @@ describe('ConversationRelaySession', () => {
             sessions.push(session);
 
             await session.setup();
+            await greetingEnds(session);
             await vi.advanceTimersByTimeAsync(61_000);
 
             const types = responseService.handleEvent.mock.calls.map(c => c[0].type);
             expect(types).toEqual(['setup']);
+        });
+    });
+
+    describe('silence clock starts when the agent stops speaking', () => {
+        const texts = (frames: any[]) => frames.filter(f => f.type === 'text').map(f => f.token);
+        const speaker = (session: ConversationRelaySession, value: 'on' | 'off') =>
+            session.handleIncoming({ type: 'info', name: 'agentSpeaking', value } as any);
+        const prompt = (session: ConversationRelaySession) =>
+            session.handleIncoming({ type: 'prompt', voicePrompt: 'hello', lang: 'en-US', last: true } as any);
+        const endReply = (responseService: any) =>
+            responseService.handler.content({ type: 'text', token: '', last: true });
+
+        it('does not remind while the reply is still being spoken, then reminds 20s after agentSpeaking off', async () => {
+            const { session, sent, responseService } = makeSession({ initialListenMode: false });
+            sessions.push(session);
+            await session.setup();
+            await speaker(session, 'on');
+            await speaker(session, 'off');
+
+            await prompt(session);
+            await speaker(session, 'on');
+            endReply(responseService);
+            await vi.advanceTimersByTimeAsync(0);
+            sent.length = 0;
+            await vi.advanceTimersByTimeAsync(40_000);
+            expect(texts(sent)).toEqual([]);
+
+            await speaker(session, 'off');
+            await vi.advanceTimersByTimeAsync(19_000);
+            expect(texts(sent)).toEqual([]);
+            await vi.advanceTimersByTimeAsync(1_500);
+            expect(texts(sent)).toEqual(['Still there?']);
+        });
+
+        it('without speaker events, reminds 20s (cap) + 20s (threshold) after last:true', async () => {
+            const { session, sent, responseService } = makeSession({ initialListenMode: false });
+            sessions.push(session);
+            await session.setup();
+            await prompt(session);
+            endReply(responseService);
+            await vi.advanceTimersByTimeAsync(0);
+            sent.length = 0;
+
+            await vi.advanceTimersByTimeAsync(39_000);
+            expect(texts(sent)).toEqual([]);
+            await vi.advanceTimersByTimeAsync(2_500);
+            expect(texts(sent)).toEqual(['Still there?']);
+        });
+
+        it("a reminder's own agentSpeaking on/off does not reset the breach count", async () => {
+            const { session, sent, responseService } = makeSession({ initialListenMode: false });
+            sessions.push(session);
+            await session.setup();
+            await speaker(session, 'on');
+            await speaker(session, 'off');
+            await prompt(session);
+            await speaker(session, 'on');
+            endReply(responseService);
+            await vi.advanceTimersByTimeAsync(0);
+            sent.length = 0;
+            await speaker(session, 'off');
+
+            for (let i = 0; i < 3; i++) {
+                await vi.advanceTimersByTimeAsync(21_500);
+                await speaker(session, 'on');
+                await speaker(session, 'off');
+            }
+            expect(texts(sent)).toEqual(['Still there?', 'Just checking you are still there?']);
+            expect(sent.map(f => f.type)).toContain('end');
+        });
+
+        it("a reply's agentSpeaking on arriving after last:true stops the clock; the off restarts it", async () => {
+            const { session, sent, responseService } = makeSession({ initialListenMode: false });
+            sessions.push(session);
+            await session.setup();
+            await speaker(session, 'on');
+            await speaker(session, 'off');
+
+            await prompt(session);
+            endReply(responseService); // last:true goes out while the agent is quiet
+            await vi.advanceTimersByTimeAsync(0);
+            sent.length = 0;
+            await speaker(session, 'on'); // the reply's TTS starts afterwards
+            await vi.advanceTimersByTimeAsync(40_000);
+            expect(texts(sent)).toEqual([]);
+
+            await speaker(session, 'off');
+            await vi.advanceTimersByTimeAsync(19_000);
+            expect(texts(sent)).toEqual([]);
+            await vi.advanceTimersByTimeAsync(1_500);
+            expect(texts(sent)).toEqual(['Still there?']);
+        });
+
+        it('a prompt stops the clock while the LLM is slow', async () => {
+            const { session, sent } = makeSession({ initialListenMode: false });
+            sessions.push(session);
+            await session.setup();
+            await speaker(session, 'on');
+            await speaker(session, 'off');
+            await vi.advanceTimersByTimeAsync(15_000);
+
+            await prompt(session);
+            await vi.advanceTimersByTimeAsync(60_000);
+            expect(sent).toEqual([]);
+        });
+
+        it('setup + greeting: the clock starts on the greeting off, not at setup', async () => {
+            const { session, sent } = makeSession({ initialListenMode: false });
+            sessions.push(session);
+            await session.setup();
+            await speaker(session, 'on');
+            await vi.advanceTimersByTimeAsync(30_000);
+            expect(texts(sent)).toEqual([]);
+
+            await speaker(session, 'off');
+            await vi.advanceTimersByTimeAsync(19_000);
+            expect(texts(sent)).toEqual([]);
+            await vi.advanceTimersByTimeAsync(1_500);
+            expect(texts(sent)).toEqual(['Still there?']);
         });
     });
 

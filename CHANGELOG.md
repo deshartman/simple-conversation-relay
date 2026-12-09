@@ -41,6 +41,22 @@ Removes dead air between the caller finishing and the LLM speaking. Test bed onl
 #### ⚠️ Notes
 - The hold clip uses the ConversationAgent project's `typing.mp3`, which has no recorded licence. Confirm before anything leaves the test bed.
 
+## Release v4.16.5
+
+### Silence timer starts when the agent stops speaking
+
+Test suite: **365 -> 371**.
+
+- **Fix:** the silence clock reset on every incoming frame, so it started when the caller's prompt arrived. The LLM streams a reply in a few seconds, but TTS takes much longer to speak it. A long reply (for example 40s of speech with `secondsThreshold: 20`) went over the threshold while it was still playing, and "Still there?" played the moment it ended.
+- `serverConfig.json` now sets `events: "speaker-events"` on `<ConversationRelay>`, so Twilio sends `{"type":"info","name":"agentSpeaking","value":"on"|"off"}`.
+- A `prompt` stops the clock: no reminder while the LLM or a tool is working. The reply's `last: true` (sent after in-flight tools finish) readies it, and the next `agentSpeaking` `off` starts it.
+- The welcome greeting is handled the same way: the clock starts when it finishes, not at setup.
+- **Fallback:** on a call with no speaker events, the clock starts 20s after the reply is sent.
+- An `agentSpeaking` `on` that arrives after the clock has started, before any reminder, means the reply's speech started late (a single-chunk reply, or a filler on the low-latency branch). The clock stops and waits for that `off`.
+- A reminder's own `on`/`off` doesn't touch the clock, so the call still ends after the last reminder. `interrupt` and `dtmf` restart the clock as before.
+- Known limit: with speaker events on, a lost `off` leaves the clock stopped until the caller speaks again.
+- New `SilenceHandler.isRunningWithoutBreach()`. README and `edit-server-config` skill updated.
+
 ## Release v4.16.4
 
 ### Choose the starting context in `AssetLoader`
