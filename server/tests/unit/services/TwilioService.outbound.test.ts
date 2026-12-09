@@ -46,6 +46,7 @@ function makeCachedAssets() {
         service: {
             getConversationRelayConfig: () => conversationRelayConfig,
             getLanguages: () => ({}),
+            getActiveAssets: () => ({ silenceDetection: { enabled: false, secondsThreshold: 0, messages: [] }, listenMode: { enabled: false } }),
         } as any,
     };
 }

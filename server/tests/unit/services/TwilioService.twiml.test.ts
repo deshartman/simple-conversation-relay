@@ -7,10 +7,14 @@ import { describe, it, expect } from 'vitest';
 import { TwilioService } from '../../../src/services/TwilioService.js';
 import { ServerConfig } from '../../../src/config/ServerConfig.js';
 
-function fakeAssets(config: Record<string, unknown>, languages: Record<string, unknown>) {
+const SILENCE_OFF = { enabled: false, secondsThreshold: 0, messages: [] };
+const SILENCE_ON = { enabled: true, secondsThreshold: 20, messages: ['Still there?'] };
+
+function fakeAssets(config: Record<string, unknown>, languages: Record<string, unknown>, silenceDetection = SILENCE_OFF) {
     return {
         getConversationRelayConfig: () => config,
         getLanguages: () => languages,
+        getActiveAssets: () => ({ silenceDetection, listenMode: { enabled: false } }),
     } as any;
 }
 
@@ -41,6 +45,34 @@ describe('TwilioService.connectConversationRelay', () => {
 
         expect(xml).not.toContain('crLanguages');
         expect(xml).not.toContain('crTtsLanguage');
+    });
+
+    describe('speaker events follow silence detection', () => {
+        const eventsOf = async (config: Record<string, unknown>, silence: typeof SILENCE_ON) => {
+            const twiml = await service.connectConversationRelay('example.ngrok.dev', fakeAssets(config, {}, silence));
+            return twiml!.toString().match(/ events="([^"]*)"/)?.[1];
+        };
+
+        it('adds speaker-events when silence detection is on and events is missing', async () => {
+            expect(await eventsOf({ voice: 'v1' }, SILENCE_ON)).toBe('speaker-events');
+        });
+
+        it('keeps the configured events and adds speaker-events to them', async () => {
+            expect(await eventsOf({ events: 'tokens-played' }, SILENCE_ON)).toBe('tokens-played speaker-events');
+        });
+
+        it('does not repeat speaker-events already in the config', async () => {
+            expect(await eventsOf({ events: 'speaker-events tokens-played' }, SILENCE_ON)).toBe('speaker-events tokens-played');
+        });
+
+        it('leaves events as configured when silence detection is off', async () => {
+            expect(await eventsOf({ voice: 'v1' }, SILENCE_OFF)).toBeUndefined();
+            expect(await eventsOf({ events: 'tokens-played' }, SILENCE_OFF)).toBe('tokens-played');
+        });
+
+        it('treats enabled without a positive secondsThreshold as off', async () => {
+            expect(await eventsOf({ voice: 'v1' }, { ...SILENCE_ON, secondsThreshold: 0 })).toBeUndefined();
+        });
     });
 
     describe('config parameters', () => {
