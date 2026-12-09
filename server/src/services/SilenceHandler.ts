@@ -47,6 +47,11 @@ class SilenceHandler {
         return this.enabled;
     }
 
+    /** True while the clock is counting and no breach has fired since the last reset. */
+    isRunningWithoutBreach(): boolean {
+        return this.timer !== null && this.breachCount === 0;
+    }
+
     /** Start (or restart) the timer. No-op if disabled. */
     start(): void {
         this.reset();
