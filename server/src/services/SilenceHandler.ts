@@ -110,4 +110,14 @@ class SilenceHandler {
     }
 }
 
-export { SilenceHandler, SilenceDetectionConfig };
+/**
+ * Silence detection runs only from config values: `enabled` and a positive
+ * `secondsThreshold`. The session (builds the timer) and the TwiML (adds
+ * speaker events, which the timer needs) both decide from this.
+ */
+function isSilenceDetectionOn(config: SilenceDetectionConfig): boolean {
+    const threshold = config.secondsThreshold;
+    return config.enabled && typeof threshold === 'number' && threshold > 0;
+}
+
+export { SilenceHandler, SilenceDetectionConfig, isSilenceDetectionOn };

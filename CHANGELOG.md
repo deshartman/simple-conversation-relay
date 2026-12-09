@@ -1,5 +1,20 @@
 # Changelog
 
+## Release v4.16.6
+
+### Silence detection only runs from `serverConfig.json` values
+
+Test suite: **371 -> 379**.
+
+- **Speaker events follow silence detection:** when silence detection is on, SCR's TwiML always includes `speaker-events` in `events`, added to any other values the config sets (`tokens-played`, for example). Leaving it out of `serverConfig.json` no longer breaks the silence timer. With silence detection off, `events` is sent as configured.
+- **Removed:** the hard-coded 20s `SILENCE_ARM_CAP_MS` fallback from v4.16.5. It only ran on calls with no `agentSpeaking` frames, and there it made the first reminder come 40s after the reply, not 20s. It didn't cover a lost `off`, despite what its comment said.
+- On a call with speaker events, nothing changes. The clock starts when the reply is sent if the agent is quiet. If the reply's `on` arrives later, the clock stops and the `off` starts it.
+- TwiML written by another app must set `events="speaker-events"` itself. Without it, the first reminder comes `secondsThreshold` after the reply is sent, and a reply that takes longer than that to speak gets a reminder while it is still playing.
+- **Behaviour change:** with no `ConversationRelay.SilenceDetection` section there is now no silence detection. Before, the server used a built-in default of 20s with two reminders.
+- **Fix:** `enabled: true` without a positive `secondsThreshold` used to fire reminders after about 1ms and then end the call. It now turns silence detection off and logs an error.
+- New `isSilenceDetectionOn()` in `SilenceHandler.ts`, used by both the session and the TwiML builder.
+- This replaces the v4.16.5 "Fallback" bullet below. README and `edit-server-config` skill updated.
+
 ## Release v4.16.5
 
 ### Silence timer starts when the agent stops speaking

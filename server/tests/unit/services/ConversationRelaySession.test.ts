@@ -35,6 +35,7 @@ function makeFakeResponseService() {
 function makeSession(opts: {
     initialListenMode: boolean;
     silenceEnabled?: boolean;
+    secondsThreshold?: number;
     declaredLanguages?: string[];
     initialTtsLanguage?: string;
 }) {
@@ -49,7 +50,7 @@ function makeSession(opts: {
         } as any,
         silenceConfig: {
             enabled: opts.silenceEnabled ?? true,
-            secondsThreshold: 20,
+            secondsThreshold: 'secondsThreshold' in opts ? opts.secondsThreshold! : 20,
             messages: ['Still there?', 'Just checking you are still there?'],
         },
         initialListenMode: opts.initialListenMode,
@@ -447,7 +448,7 @@ describe('ConversationRelaySession', () => {
             expect(texts(sent)).toEqual(['Still there?']);
         });
 
-        it('without speaker events, reminds 20s (cap) + 20s (threshold) after last:true', async () => {
+        it('without speaker events, reminds 20s after last:true', async () => {
             const { session, sent, responseService } = makeSession({ initialListenMode: false });
             sessions.push(session);
             await session.setup();
@@ -456,10 +457,31 @@ describe('ConversationRelaySession', () => {
             await vi.advanceTimersByTimeAsync(0);
             sent.length = 0;
 
-            await vi.advanceTimersByTimeAsync(39_000);
+            await vi.advanceTimersByTimeAsync(19_000);
             expect(texts(sent)).toEqual([]);
             await vi.advanceTimersByTimeAsync(2_500);
             expect(texts(sent)).toEqual(['Still there?']);
+        });
+
+        it('without speaker events, reminds 20s after setup', async () => {
+            const { session, sent } = makeSession({ initialListenMode: false });
+            sessions.push(session);
+            await session.setup();
+
+            await vi.advanceTimersByTimeAsync(19_000);
+            expect(texts(sent)).toEqual([]);
+            await vi.advanceTimersByTimeAsync(2_500);
+            expect(texts(sent)).toEqual(['Still there?']);
+        });
+
+        it('enabled without a secondsThreshold: no silence detection', async () => {
+            const { session, sent } = makeSession({ initialListenMode: false, secondsThreshold: undefined });
+            sessions.push(session);
+            await session.setup();
+            await vi.advanceTimersByTimeAsync(120_000);
+
+            expect((session as any).silenceHandler).toBeNull();
+            expect(sent).toEqual([]);
         });
 
         it("a reminder's own agentSpeaking on/off does not reset the breach count", async () => {
