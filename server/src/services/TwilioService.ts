@@ -3,6 +3,7 @@ import { EventEmitter } from 'events';
 import { logOut, logError } from '../utils/logger.js';
 import VoiceResponse from 'twilio/lib/twiml/VoiceResponse.js';
 import { CachedAssetsService } from './CachedAssetsService.js';
+import { isSilenceDetectionOn } from './SilenceHandler.js';
 import { CALL_LANGUAGES_PARAM, CALL_TTS_LANGUAGE_PARAM } from './ConversationRelaySession.js';
 import { ConversationRelayConfig } from '../interfaces/ConversationRelay.js';
 import { ServerConfig } from '../config/ServerConfig.js';
@@ -163,6 +164,15 @@ class TwilioService extends EventEmitter {
             // Extract languages and parameters before spreading config
             // These should only be child elements, not attributes
             const { languages: configLanguages, parameters: configParameters, ...conversationRelayAttributes } = filteredConfig;
+
+            // Silence detection starts its clock on Twilio's agentSpeaking `off`, so it needs
+            // speaker events. Add them to whatever `events` (a space-separated list) the config has.
+            if (isSilenceDetectionOn(cachedAssetsService.getActiveAssets().silenceDetection)) {
+                const events = String(conversationRelayAttributes.events ?? '').split(/\s+/).filter(Boolean);
+                if (!events.includes('speaker-events')) {
+                    conversationRelayAttributes.events = [...events, 'speaker-events'].join(' ');
+                }
+            }
 
             const conversationRelay: VoiceResponse.ConversationRelay = connect.conversationRelay({
                 url: `wss://${serverBaseUrl}/conversation-relay`,
