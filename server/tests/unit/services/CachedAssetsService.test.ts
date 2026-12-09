@@ -118,4 +118,13 @@ describe('CachedAssetsService', () => {
             expect(svc.getInitialContextKey()).toBe('defaultContext');
         });
     });
+
+    describe('getActiveAssets silence detection', () => {
+        it('a missing SilenceDetection section means no silence detection', async () => {
+            const svc = new CachedAssetsService(ServerConfig.forTesting());
+            await svc.initialize();
+            delete (svc as any).cache.serverConfig.ConversationRelay.SilenceDetection;
+            expect(svc.getActiveAssets().silenceDetection.enabled).toBe(false);
+        });
+    });
 });

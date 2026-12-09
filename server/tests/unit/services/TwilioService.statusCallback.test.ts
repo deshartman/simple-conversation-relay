@@ -26,6 +26,7 @@ vi.mock('twilio', async () => {
 const cachedAssets = {
     getConversationRelayConfig: () => ({ welcomeGreeting: 'hi', language: 'en-AU' }),
     getLanguages: () => ({}),
+    getActiveAssets: () => ({ silenceDetection: { enabled: false, secondsThreshold: 0, messages: [] }, listenMode: { enabled: false } }),
 } as any;
 
 describe('TwilioService — outbound status callbacks', () => {

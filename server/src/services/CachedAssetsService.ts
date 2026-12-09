@@ -87,10 +87,11 @@ class CachedAssetsService {
     getActiveAssets(): ActiveAssets {
         this.ensureInitialized();
 
+        // No SilenceDetection section: no silence detection.
         const defaultSilenceConfig: SilenceDetectionConfig = {
-            enabled: true,
-            secondsThreshold: 20,
-            messages: ['Still there?', 'Just checking you are still there?'],
+            enabled: false,
+            secondsThreshold: 0,
+            messages: [],
         };
         const defaultListenMode = { enabled: false };
 
