@@ -78,7 +78,7 @@ Run ONE server on 3007 and no stray `tsx watch`: a second one steals the port or
 - `coherence class=… source=… ms=… action=send|wait`, `coherence flush reason=class|timeout|error|off pieces=N`, `coherence merge state=… pieces=N`.
 - `interrupt before answer: took back pending question …` (take-back), `retracted unanswered prompt` (service dropped the unanswered user message), `stream stopped by interrupt (generation N)`.
 - `jev warm ms=… status=404`: the 404 is expected, the HEAD only opens the socket.
-- `Silence clock started`: the silence clock started counting. Each turn it should come when the agent's speech ends (Twilio `agentSpeaking off`), not when the prompt arrives. About 20s after setup or after a reply means speaker events aren't arriving and the cap fallback was used.
+- `Silence clock started`: the silence clock started counting. Each turn it should come when the agent's speech ends (Twilio `agentSpeaking off`), not when the prompt arrives. It can also log once when the reply is sent (or at setup) while the agent is quiet; the reply's `agentSpeaking on` then stops the clock and the `off` logs it again. Only the early line, with no second one at the `off`, means speaker events aren't arriving (SCR's TwiML adds them whenever silence detection is on, so check TwiML written by another app).
 
 ## Code map
 

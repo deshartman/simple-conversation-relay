@@ -28,7 +28,7 @@ import { getMode, getLlmDelayMs, getQuestionWaitMs, isHandlerEnabled, isJevWarmE
 import { warmJev, warmLaya } from '../latency/jev.js';
 import { nextFallback } from '../latency/fallbackFillers.js';
 import { opener } from '../latency/fillers.js';
-import { SilenceHandler } from './SilenceHandler.js';
+import { SilenceHandler, isSilenceDetectionOn } from './SilenceHandler.js';
 import type { SilenceDetectionConfig } from './SilenceHandler.js';
 import type { ResponseService, ResponseHandler, ContentResponse, ToolResultEvent, CallAction, ActionOutcome } from '../interfaces/ResponseService.js';
 import type { SessionData, IncomingMessage } from '../interfaces/ConversationRelay.js';
@@ -48,12 +48,6 @@ import {
  * already waiting, and a hung service must not swallow the reminder.
  */
 const SILENCE_WORDING_TIMEOUT_MS = 1500;
-/**
- * Longest the silence clock waits for the agent to stop speaking. Twilio's
- * `agentSpeaking` info frames normally say when; this covers calls that don't
- * send them (no `events="speaker-events"`) or an `off` that never arrives.
- */
-const SILENCE_ARM_CAP_MS = 20_000;
 /** How many recent filler opening words are kept off-limits for the next filler. */
 const RECENT_OPENERS = 3;
 
@@ -129,8 +123,6 @@ export class ConversationRelaySession {
     /** Silence clock is waiting for the agent to stop speaking before it starts. */
     private silenceArmed = false;
     private agentSpeaking = false;
-    private speakerEventsSeen = false;
-    private silenceCapTimer: NodeJS.Timeout | undefined;
 
     /** Detected primary tag (`fr`) -> declared code (`fr-FR`). First declaration wins. */
     private readonly ttsLanguageByTag: Map<string, string>;
@@ -191,7 +183,11 @@ export class ConversationRelaySession {
         // per configured message, then end the call. Only the words may come
         // from the ResponseService.
         this.silenceMessages = opts.silenceConfig.messages ?? [];
-        this.silenceHandler = opts.silenceConfig.enabled
+        const silenceOn = isSilenceDetectionOn(opts.silenceConfig);
+        if (opts.silenceConfig.enabled && !silenceOn) {
+            logError('Session', `${this.logPrefix} SilenceDetection is enabled without a positive secondsThreshold; silence detection is off`);
+        }
+        this.silenceHandler = silenceOn
             ? new SilenceHandler({
                   enabled: true,
                   secondsThreshold: opts.silenceConfig.secondsThreshold,
@@ -671,24 +667,13 @@ export class ConversationRelaySession {
     private armSilence(): void {
         if (!this.silenceHandler) return;
         this.silenceArmed = true;
-        clearTimeout(this.silenceCapTimer);
-        this.silenceCapTimer = undefined;
-        if (this.speakerEventsSeen) {
-            // Speaker events work on this call. Speaking now: the `off` starts the clock, and a cap
-            // would fire mid-reply (TTS runs far longer than 20s). Quiet now: start straight away.
-            if (!this.agentSpeaking) this.startSilenceClock();
-            return;
-        }
-        this.silenceCapTimer = setTimeout(() => {
-            this.silenceCapTimer = undefined;
-            if (this.silenceArmed) this.startSilenceClock();
-        }, SILENCE_ARM_CAP_MS);
+        // Speaking now: the `off` starts the clock. Quiet now: start at once; if the reply's `on`
+        // arrives later, onAgentSpeaking stops the clock again and waits for the `off`.
+        if (!this.agentSpeaking) this.startSilenceClock();
     }
 
     private cancelSilenceArm(): void {
         this.silenceArmed = false;
-        clearTimeout(this.silenceCapTimer);
-        this.silenceCapTimer = undefined;
     }
 
     private startSilenceClock(): void {
@@ -700,11 +685,7 @@ export class ConversationRelaySession {
     /** Twilio `agentSpeaking` info frame. Not armed (e.g. a reminder is playing): state only. */
     private onAgentSpeaking(on: boolean): void {
         this.agentSpeaking = on;
-        this.speakerEventsSeen = true;
         if (on) {
-            // An `off` is now expected, so the cap is no longer needed.
-            clearTimeout(this.silenceCapTimer);
-            this.silenceCapTimer = undefined;
             // The clock started before this reply's speech did (last:true beat the `on`). No reminder
             // has fired, so this is the reply, not a reminder: stop and wait for its `off`.
             if (!this.silenceArmed && this.silenceHandler?.isRunningWithoutBreach()) {

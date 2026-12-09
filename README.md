@@ -130,9 +130,15 @@ the project structure listing the new folders.
 
 This is a reference implementation aimed at introducing the key concepts of Conversation Relay. The key here is to ensure it is a workable environment that can be used to understand the basic concepts of Conversation Relay. It is intentionally simple and only the minimum has been done to ensure the understanding is focussed on the core concepts.
 
+## Release v4.16.6 - Silence Detection Only From Config
+
+Test suite 371 → 379.
+
+**🔇 Silence:** silence detection now runs only from `ConversationRelay.SilenceDetection` in `serverConfig.json`. When it's on, SCR's TwiML always adds `speaker-events` to `events`, so forgetting it in the config no longer breaks the timer. The hidden 20s fallback for calls without speaker events is gone, and so is the built-in default when the section is missing (no section means no reminders). `enabled: true` without a positive `secondsThreshold` turns silence detection off and logs an error, where it used to remind almost at once. TwiML written by another app must set `events="speaker-events"` itself.
+
 ## Release v4.16.5 - Silence Timer Starts When the Agent Stops Speaking
 
-**🔇 Silence fix:** the silence clock used to start when the caller's prompt arrived. A long reply (say 40s of speech) went past the 20s threshold while it was still playing, so "Still there?" played the moment it ended. The clock now starts when Twilio reports the agent has stopped speaking (`events="speaker-events"`, now on in `serverConfig.json`). Without speaker events it starts 20s after the reply is sent.
+**🔇 Silence fix:** the silence clock used to start when the caller's prompt arrived. A long reply (say 40s of speech) went past the 20s threshold while it was still playing, so "Still there?" played the moment it ended. The clock now starts when Twilio reports the agent has stopped speaking (`events="speaker-events"`, now on in `serverConfig.json`). Without speaker events it started 20s after the reply was sent (removed in v4.16.6).
 
 ## Release v4.16.4 - Starting Context in AssetLoader
 
@@ -322,13 +328,13 @@ ngrok http --domain server-yourdomain.ngrok.dev 3007
 
 2. **Message Tracking** (v4.16.5: silence is counted from the end of the agent's speech, not from the caller's prompt):
    - A `prompt` stops the clock, so it never runs while the LLM or a tool is working
-   - The reply's `last: true` (after any running tools finish) readies the clock; Twilio's next `agentSpeaking` `off` starts it. This needs `events: "speaker-events"` in `ConversationRelay.Configuration`
-   - No speaker events seen on the call: the clock starts 20s after the reply is sent (fallback)
+   - The reply's `last: true` (after any running tools finish) readies the clock; Twilio's next `agentSpeaking` `off` starts it. This needs speaker events, which SCR's TwiML adds to `events` whenever silence detection is on (v4.16.6)
+   - No speaker events on the call (TwiML from another app without `events="speaker-events"`): the clock starts when the reply is sent, so a reply that takes longer than `secondsThreshold` to speak gets a reminder while still playing
    - `interrupt` and `dtmf` restart the clock and the reminder count
    - Other `info` frames are ignored. A reminder's own speech doesn't restart the clock, so the call still ends after the last reminder
 
 3. **Response Sequence** (configured in `serverConfig.json` under `ConversationRelay.SilenceDetection`):
-   - After `secondsThreshold` seconds of silence (default 20): sends the next reminder from the `messages` array (e.g. "Still there?")
+   - After `secondsThreshold` seconds of silence: sends the next reminder from the `messages` array (e.g. "Still there?")
    - After all reminders have fired and silence persists: ends the call with `reasonCode: 'unresponsive'`
    - v4.12: the handler uses a progressive `setTimeout` chain (not per-second polling), so it's idle between breaches
 
@@ -759,7 +765,7 @@ Silence detection is configured through the `ConversationRelay.SilenceDetection`
   - `false`: No silence monitoring or timeout messages
 
 - **`secondsThreshold`** (number): Seconds of silence before triggering response
-  - Default: `20` seconds
+  - Required: with `enabled: true` and no positive value, silence detection is off (an error is logged)
   - Configurable based on conversation type and user expectations
 
 - **`messages`** (array): Progressive reminder messages sent to user
