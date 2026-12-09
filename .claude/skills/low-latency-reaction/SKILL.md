@@ -37,17 +37,16 @@ All in memory, no auth, reset on every server restart. `GET` returns the value; 
 
 `GET /latency/` serves `public/latency.html`: the explainer plus controls for all four. Open it at `http://localhost:3007/latency/` (or the ngrok host).
 
-Restore the usual test settings after every restart (do not run the harness during a live call; it switches modes and restores the original):
+The usual test settings (mode `jev`, Handler on, question wait 2000, delay 0) are the startup defaults: `server/.env.dev` sets `LATENCY_MODE=jev` and `LATENCY_QUESTION_WAIT_MS=2000`, and the Handler (on) and delay (0) use the code defaults. Nothing needs setting after a restart. Check with `curl -s localhost:3007/latency/mode` (and `/handler`, `/question-wait`, `/delay`). Do not run the harness during a live call; it switches modes and restores the original. To put a setting back after an experiment:
 ```
 curl -s -X PUT localhost:3007/latency/mode -H 'content-type: application/json' -d '{"mode":"jev"}'
-curl -s -X PUT localhost:3007/latency/handler -H 'content-type: application/json' -d '{"enabled":true}'
 curl -s -X PUT localhost:3007/latency/question-wait -H 'content-type: application/json' -d '{"ms":2000}'
-curl -s -X PUT localhost:3007/latency/delay -H 'content-type: application/json' -d '{"ms":4000}'
+curl -s -X PUT localhost:3007/latency/delay -H 'content-type: application/json' -d '{"ms":0}'
 ```
 
 ## Env knobs
 
-Defaults only: each runtime setting above overrides its env var until restart. Set in `server/.env.dev` (or `.env.prod`); `.env.example` lists them. None are set today, so the code defaults below apply.
+Defaults only: each runtime setting above overrides its env var until restart. Set in `server/.env.dev` (or `.env.prod`); `.env.example` lists them. `.env.dev` sets `LATENCY_MODE=jev` and `LATENCY_QUESTION_WAIT_MS=2000` (2026-12-09); the rest use the code defaults below.
 - `LATENCY_MODE` (`none`), `LATENCY_HANDLER` (on; `off|false|0` = off), `LATENCY_QUESTION_WAIT_MS` (0), `LATENCY_TEST_LLM_DELAY_MS` (0).
 - `LATENCY_FILLER_BUDGET_MS` (400): no match by then, speak the neutral fallback.
 - `LATENCY_HOLD_URL` (unset: `https://$SERVER_BASE_URL/media/hold.wav`; empty: hold off), `LATENCY_HOLD_LOOP` (1).
@@ -63,7 +62,7 @@ Start (not `npm run dev`: that is `tsx watch`):
 cd server && NODE_ENV=dev nohup npx tsx src/server.ts > /tmp/scr-server.log 2>&1 &
 nohup ngrok http --url=https://crelay-des.ngrok.dev 3007 --log=stdout > /tmp/ngrok.log 2>&1 &
 ```
-Then wait for `Server started on port 3007` in the log (another port means a stale process still holds 3007), apply the test settings above, and check `curl -s https://crelay-des.ngrok.dev/latency/mode`.
+Then wait for `Server started on port 3007` in the log (another port means a stale process still holds 3007), check the settings above came up from `.env.dev`, and check `curl -s https://crelay-des.ngrok.dev/latency/mode`.
 
 Stop:
 ```
