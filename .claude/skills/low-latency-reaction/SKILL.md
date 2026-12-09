@@ -79,6 +79,7 @@ Run ONE server on 3007 and no stray `tsx watch`: a second one steals the port or
 - `coherence class=… source=… ms=… action=send|wait`, `coherence flush reason=class|timeout|error|off pieces=N`, `coherence merge state=… pieces=N`.
 - `interrupt before answer: took back pending question …` (take-back), `retracted unanswered prompt` (service dropped the unanswered user message), `stream stopped by interrupt (generation N)`.
 - `jev warm ms=… status=404`: the 404 is expected, the HEAD only opens the socket.
+- `Silence clock started`: the silence clock started counting. Each turn it should come when the agent's speech ends (Twilio `agentSpeaking off`), not when the prompt arrives. About 20s after setup or after a reply means speaker events aren't arriving and the cap fallback was used.
 
 ## Code map
 
@@ -87,7 +88,7 @@ Run ONE server on 3007 and no stray `tsx watch`: a second one steals the port or
 - `src/latency/coherence.ts`: `classifyCoherence` (Jev choice question with earlier pieces as context, or an embedding bank of 32 phrases that sees only the latest piece).
 - `src/latency/matchFiller.ts`: `matchFiller`, `rank`, `gate`, `warmFillerBank`. Knobs: `LATENCY_EMBED_THRESHOLD` (0.59), `LATENCY_EMBED_MARGIN` (0.01), `LATENCY_EMBED_SCORE_BY` (`mean-top2`), `LATENCY_JEV_THRESHOLD` (0.5), `LATENCY_JEV_MARGIN`.
 - `src/latency/fallbackFillers.ts`: neutral lines, rotated.
-- `src/services/ConversationRelaySession.ts`: `sendFiller`, `maybeStartHold`, `routePrompt` / `flushPrompt` (Handler), and per-turn guards (`turnSeq`, `llmStarted`). `OpenAIResponseService.ts`, `AnthropicResponseService.ts` and `HttpBotResponseService.ts` handle the `retract` event.
+- `src/services/ConversationRelaySession.ts`: `sendFiller`, `armSilence` / `onAgentSpeaking` (silence clock), `maybeStartHold`, `routePrompt` / `flushPrompt` (Handler), and per-turn guards (`turnSeq`, `llmStarted`). `OpenAIResponseService.ts`, `AnthropicResponseService.ts` and `HttpBotResponseService.ts` handle the `retract` event.
 - `src/latency/jev.ts`: the Jev client (`POST {JEV_BASE_URL}/v1/systemone`, bearer `JEV_API_KEY`, keep-alive agent, never throws) and the Laya client on the same protocol (`LAYA_BASE_URL`, default `http://localhost:8000`).
 
 ## Adding a decision backend
@@ -107,7 +108,7 @@ The harness, eval scripts and `scripts/probe.ts` load `dotenv/config`, which rea
 - Why a filler matched: call `jevEvaluate` with the same `choice` question `rankJev` builds (`matchFiller.ts`, every filler's `when` + `examples` plus the `generic-ack` catch-all) and print the top probabilities. The runner-up shows how Jev read the phrase. One call per phrase, billable.
 - Offline accuracy: `npx tsx scripts/eval/eval-match.mts --set scripts/eval/holdout.json --mode embedding|jev [--threshold n] [--margin n] [--score-by s] [--fillers path]`. Jev runs are billable (one call per phrase).
 - Coherence accuracy: `npx tsx scripts/eval/eval-coherence.mts --mode jev|embedding` (set `scripts/eval/coherence.json`, 40 phrases; Jev is billable). Jev 39/40 at ~194 ms median, embedding 31/40 at ~80 ms (often reads questions as statements, costing a needless wait). Recommend Jev.
-- Tests: `npx vitest run` (507 passing, 3 skipped on 2026-12-08). `CachedAssetsService` "reads the shipped serverConfig.json as defaultContext" fails while a local `serverConfig.json` sets `AssetLoader.initialContext` to another context; that is local state, not a code fault. Typecheck: `npm run typecheck`.
+- Tests: `npx vitest run` (514 passing, 3 skipped on 2026-12-09). `CachedAssetsService` "reads the shipped serverConfig.json as defaultContext" fails while a local `serverConfig.json` sets `AssetLoader.initialContext` to another context; that is local state, not a code fault. Typecheck: `npm run typecheck`.
 
 ## Rules learned
 
@@ -121,5 +122,6 @@ The harness, eval scripts and `scripts/probe.ts` load `dotenv/config`, which rea
 - Fillers must stay generic (no topic, no promises). Emergency phrases (self-harm, medical, danger) need a separate rule ahead of matching; it is not built.
 - The filler and the LLM answer play as one utterance, so a filler must never say what the LLM will say or might contradict, above all identity. Open item: `who-is-this` says "You've reached the support line, happy to help.", the only entry that claims an identity. On live calls (2026-12-08) Jev matched "Can you tell me what you do?" to it at 0.52-0.54 (runner-up `not-a-bot`: Jev reads "you" as the assistant), so callers heard "You've reached the support line…" followed by the persona introducing itself under a different name. Fix the `say` text (3-12 words, enforced in `fillers.ts`; matching uses only `when` and `examples`), not the examples.
 - The 4 s test delay makes callers repeat themselves. Take-back merges the repeat, but the prompt then holds the question twice. Use delay 0 for natural calls.
+- The silence clock runs from the end of the agent's speech. Anything spoken with `sendText` directly (fillers, hold, reminders) must not arm it. Only the response handler's `last:true` does.
 
 Current status and open items: `.claude/plans/MEDIA-PLAYBACK.md` (sections 9 and 10-10e: hold, coherence, merge, take-back, call evidence) and `.claude/plans/SYSTEM1-INCORPORATION.md` at the repo root, both git-ignored.
