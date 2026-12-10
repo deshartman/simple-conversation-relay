@@ -1,7 +1,7 @@
 {
   "id": "ws_silence_reminders_then_end",
   "family": "ws",
-  "description": "two reminders then an unresponsive end frame",
+  "description": "greeting on/off starts the clock; two reminders then an unresponsive end frame",
   "service": "http",
   "env": {
     "HTTP_BOT_URL": "{BOT_URL}",
@@ -28,6 +28,24 @@
         "direction": "inbound",
         "callStatus": "RINGING",
         "accountSid": "AC00000000000000000000000000000001"
+      }
+    },
+    {
+      "kind": "ws_send",
+      "conn": "c",
+      "frame": {
+        "type": "info",
+        "name": "agentSpeaking",
+        "value": "on"
+      }
+    },
+    {
+      "kind": "ws_send",
+      "conn": "c",
+      "frame": {
+        "type": "info",
+        "name": "agentSpeaking",
+        "value": "off"
       }
     },
     {

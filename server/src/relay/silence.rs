@@ -38,6 +38,12 @@ impl SilenceHandler {
         self.0.state.lock().unwrap().enabled
     }
 
+    /// True while the clock is counting and no breach has fired since the last reset.
+    pub fn is_running_without_breach(&self) -> bool {
+        let st = self.0.state.lock().unwrap();
+        st.timer.is_some() && st.breach_count == 0
+    }
+
     /// Start (or restart) the timer. A no-op while disabled.
     pub fn start(&self) {
         self.reset();
@@ -177,5 +183,20 @@ mod tests {
         h.stop();
         advance(5).await;
         assert_eq!(last.load(Ordering::SeqCst), 1);
+    }
+
+    /// No TS test: `isRunningWithoutBreach` is exercised through the session's late-`on` case.
+    #[tokio::test(start_paused = true)]
+    async fn is_running_without_breach_is_true_only_between_a_reset_and_the_first_breach() {
+        let (_, cb) = counter();
+        let h = SilenceHandler::new(true, 2.0, cb);
+        assert!(!h.is_running_without_breach());
+        h.reset();
+        assert!(h.is_running_without_breach());
+        advance(2).await;
+        assert!(!h.is_running_without_breach(), "a breach has fired");
+        h.reset();
+        h.stop();
+        assert!(!h.is_running_without_breach());
     }
 }

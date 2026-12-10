@@ -1,0 +1,171 @@
+{
+  "scenario": "ws_silence_late_speaking_on_stops_clock",
+  "recorded_with": "main@6d623a6 (v4.16.6), node v22.23.4, twilio 6.0.2, openai 6.37.0, @anthropic-ai/sdk 1.17.0, express 5.2.1, express-ws 5.0.2",
+  "transcript": {
+    "id": "ws_silence_late_speaking_on_stops_clock",
+    "service": "http",
+    "startup": {
+      "started": true,
+      "port_offset": 0
+    },
+    "http": [],
+    "ws": {
+      "c": {
+        "upgrade": {
+          "status": 101
+        },
+        "frames_in": [
+          {
+            "frame": {
+              "type": "setup",
+              "sessionId": "VXCA0001",
+              "callSid": "CA0001",
+              "from": "+61400000001",
+              "to": "+61400000002",
+              "direction": "inbound",
+              "callStatus": "RINGING",
+              "accountSid": "AC00000000000000000000000000000001"
+            },
+            "t_ms": 3
+          },
+          {
+            "frame": {
+              "type": "info",
+              "name": "agentSpeaking",
+              "value": "on"
+            },
+            "t_ms": 155
+          },
+          {
+            "frame": {
+              "type": "info",
+              "name": "agentSpeaking",
+              "value": "off"
+            },
+            "t_ms": 155
+          },
+          {
+            "frame": {
+              "type": "prompt",
+              "voicePrompt": "hello",
+              "lang": "en-US",
+              "last": true
+            },
+            "t_ms": 156
+          },
+          {
+            "frame": {
+              "type": "info",
+              "name": "agentSpeaking",
+              "value": "on"
+            },
+            "t_ms": 172
+          },
+          {
+            "frame": {
+              "type": "prompt",
+              "voicePrompt": "probe",
+              "lang": "en-US",
+              "last": true
+            },
+            "t_ms": 1374
+          },
+          {
+            "frame": {
+              "type": "info",
+              "name": "agentSpeaking",
+              "value": "off"
+            },
+            "t_ms": 1379
+          }
+        ],
+        "frames_out": [
+          {
+            "frame": {
+              "type": "language",
+              "ttsLanguage": "en-AU"
+            },
+            "t_ms": 159
+          },
+          {
+            "frame": {
+              "type": "text",
+              "token": "You said: hello",
+              "last": true
+            },
+            "t_ms": 172
+          },
+          {
+            "frame": {
+              "type": "text",
+              "token": "You said: probe",
+              "last": true
+            },
+            "t_ms": 1379
+          },
+          {
+            "frame": {
+              "type": "text",
+              "token": "Still there?",
+              "last": true
+            },
+            "t_ms": 1784
+          }
+        ],
+        "close": {
+          "code": 1005,
+          "reason": ""
+        }
+      }
+    },
+    "llm": {},
+    "bot": [
+      {
+        "index": 0,
+        "method": "POST",
+        "path": "/bot",
+        "query": null,
+        "headers": {
+          "accept": "application/json",
+          "accept-encoding": "gzip, deflate",
+          "accept-language": "*",
+          "connection": "keep-alive",
+          "content-length": "37",
+          "content-type": "application/json",
+          "host": "127.0.0.1:57321",
+          "sec-fetch-mode": "cors",
+          "user-agent": "node"
+        },
+        "body": {
+          "sessionId": "CA0001",
+          "text": "hello"
+        }
+      },
+      {
+        "index": 1,
+        "method": "POST",
+        "path": "/bot",
+        "query": null,
+        "headers": {
+          "accept": "application/json",
+          "accept-encoding": "gzip, deflate",
+          "accept-language": "*",
+          "connection": "keep-alive",
+          "content-length": "37",
+          "content-type": "application/json",
+          "host": "127.0.0.1:57321",
+          "sec-fetch-mode": "cors",
+          "user-agent": "node"
+        },
+        "body": {
+          "sessionId": "CA0001",
+          "text": "probe"
+        }
+      }
+    ],
+    "twilio": {
+      "requests": [],
+      "refused_connects": []
+    }
+  }
+}

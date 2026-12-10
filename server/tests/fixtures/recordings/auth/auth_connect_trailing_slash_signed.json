@@ -1,6 +1,6 @@
 {
   "scenario": "auth_connect_trailing_slash_signed",
-  "recorded_with": "main@0f3ae67 (v4.16.4), node v22.23.4, twilio 6.0.2, openai 6.37.0, @anthropic-ai/sdk 1.17.0, express 5.2.1, express-ws 5.0.2",
+  "recorded_with": "main@6d623a6 (v4.16.6), node v22.23.4, twilio 6.0.2, openai 6.37.0, @anthropic-ai/sdk 1.17.0, express 5.2.1, express-ws 5.0.2",
   "transcript": {
     "id": "auth_connect_trailing_slash_signed",
     "service": "http",
@@ -14,14 +14,14 @@
         "status": 200,
         "headers": {
           "connection": "keep-alive",
-          "content-length": "1336",
+          "content-length": "1360",
           "content-type": "text/html; charset=utf-8",
-          "date": "Tue, 08 Dec 2026 06:39:18 GMT",
-          "etag": "W/\"538-5+chqJ9wnT2Z21LIQZefUa8fIn4\"",
+          "date": "Thu, 10 Dec 2026 23:32:25 GMT",
+          "etag": "W/\"550-uC4MzytdwL0FnJvqN6M4o2ocjvM\"",
           "keep-alive": "timeout=5",
           "x-powered-by": "Express"
         },
-        "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Response><Connect action=\"https://scr.example.test/handoff\"><ConversationRelay url=\"wss://scr.example.test/conversation-relay\" welcomeGreeting=\"Hello there! How can I assist you with Conversation Relay today?\" welcomeGreetingInterruptible=\"any\" transcriptionLanguage=\"multi\" interruptible=\"any\" interruptSensitivity=\"medium\" dtmfDetection=\"true\" partialPrompts=\"false\" profanityFilter=\"false\" reportInputDuringAgentSpeech=\"false\" preemptible=\"false\" transcriptionProvider=\"Deepgram\" ttsLanguage=\"multi\" ttsProvider=\"ElevenLabs\" voice=\"IKne3meq5aSn9XLyUdCD\" speechModel=\"nova-3-general\"><Language code=\"en-AU\" ttsProvider=\"ElevenLabs\" voice=\"IKne3meq5aSn9XLyUdCD\" transcriptionProvider=\"Deepgram\" speechModel=\"nova-3-general\"/><Language code=\"en-NZ\" ttsProvider=\"ElevenLabs\" voice=\"VEWZvLXUrFL3O7dUnBSW\" transcriptionProvider=\"Deepgram\" speechModel=\"nova-3-general\"/><Language code=\"fr-FR\" ttsProvider=\"ElevenLabs\" voice=\"IKne3meq5aSn9XLyUdCD\" transcriptionProvider=\"Deepgram\" speechModel=\"nova-3-general\"/><Language code=\"es-ES\" ttsProvider=\"ElevenLabs\" voice=\"IKne3meq5aSn9XLyUdCD\" transcriptionProvider=\"Deepgram\" speechModel=\"nova-3-general\"/><Parameter name=\"crLanguages\" value=\"en-AU,en-NZ,fr-FR,es-ES\"/><Parameter name=\"crTtsLanguage\" value=\"multi\"/></ConversationRelay></Connect></Response>"
+        "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Response><Connect action=\"https://scr.example.test/handoff\"><ConversationRelay url=\"wss://scr.example.test/conversation-relay\" welcomeGreeting=\"Hello there! How can I assist you with Conversation Relay today?\" welcomeGreetingInterruptible=\"any\" transcriptionLanguage=\"multi\" interruptible=\"any\" interruptSensitivity=\"medium\" dtmfDetection=\"true\" partialPrompts=\"false\" profanityFilter=\"false\" reportInputDuringAgentSpeech=\"false\" preemptible=\"false\" events=\"speaker-events\" transcriptionProvider=\"Deepgram\" ttsLanguage=\"multi\" ttsProvider=\"ElevenLabs\" voice=\"IKne3meq5aSn9XLyUdCD\" speechModel=\"nova-3-general\"><Language code=\"en-AU\" ttsProvider=\"ElevenLabs\" voice=\"IKne3meq5aSn9XLyUdCD\" transcriptionProvider=\"Deepgram\" speechModel=\"nova-3-general\"/><Language code=\"en-NZ\" ttsProvider=\"ElevenLabs\" voice=\"VEWZvLXUrFL3O7dUnBSW\" transcriptionProvider=\"Deepgram\" speechModel=\"nova-3-general\"/><Language code=\"fr-FR\" ttsProvider=\"ElevenLabs\" voice=\"IKne3meq5aSn9XLyUdCD\" transcriptionProvider=\"Deepgram\" speechModel=\"nova-3-general\"/><Language code=\"es-ES\" ttsProvider=\"ElevenLabs\" voice=\"IKne3meq5aSn9XLyUdCD\" transcriptionProvider=\"Deepgram\" speechModel=\"nova-3-general\"/><Parameter name=\"crLanguages\" value=\"en-AU,en-NZ,fr-FR,es-ES\"/><Parameter name=\"crTtsLanguage\" value=\"multi\"/></ConversationRelay></Connect></Response>"
       }
     ],
     "ws": {},

@@ -13,6 +13,14 @@ pub struct SilenceDetection {
     pub messages: Vec<String>,
 }
 
+impl SilenceDetection {
+    /// Silence detection runs only from config values: `enabled` and a positive `secondsThreshold`. The session (builds
+    /// the timer) and the TwiML builder (adds speaker events, which the timer needs) both decide from this.
+    pub fn is_on(&self) -> bool {
+        self.enabled && self.seconds_threshold > 0.0
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct ActiveAssets {
     pub silence_detection: SilenceDetection,
@@ -88,8 +96,17 @@ impl CachedAssets {
 
     /// Transport defaults for a session. Errors when `Server` is missing, as the Node code threw on `Server.ListenMode`.
     pub fn active_assets(&self) -> Result<ActiveAssets, String> {
+        let silence = self.silence_detection()?;
+        let server = self.server_config.get("Server").ok_or("Cannot read properties of undefined (reading 'ListenMode')")?;
+        let listen = server.get("ListenMode").filter(|v| !v.is_null());
+        let listen_mode_enabled = listen.map(|l| l.get("enabled").is_some_and(crate::js::truthy)).unwrap_or(false);
+        Ok(ActiveAssets { silence_detection: silence, listen_mode_enabled })
+    }
+
+    /// The `SilenceDetection` section. A missing section means no silence detection.
+    pub fn silence_detection(&self) -> Result<SilenceDetection, String> {
         let cr = self.server_config.get("ConversationRelay").ok_or("Cannot read properties of undefined (reading 'SilenceDetection')")?;
-        let silence = match cr.get("SilenceDetection").filter(|v| !v.is_null()) {
+        Ok(match cr.get("SilenceDetection").filter(|v| !v.is_null()) {
             Some(s) => SilenceDetection {
                 enabled: s.get("enabled").is_some_and(crate::js::truthy),
                 seconds_threshold: s.get("secondsThreshold").and_then(Value::as_f64).unwrap_or(f64::NAN),
@@ -99,16 +116,8 @@ impl CachedAssets {
                     .map(|a| a.iter().map(crate::js::js_string).collect())
                     .unwrap_or_default(),
             },
-            None => SilenceDetection {
-                enabled: true,
-                seconds_threshold: 20.0,
-                messages: vec!["Still there?".into(), "Just checking you are still there?".into()],
-            },
-        };
-        let server = self.server_config.get("Server").ok_or("Cannot read properties of undefined (reading 'ListenMode')")?;
-        let listen = server.get("ListenMode").filter(|v| !v.is_null());
-        let listen_mode_enabled = listen.map(|l| l.get("enabled").is_some_and(crate::js::truthy)).unwrap_or(false);
-        Ok(ActiveAssets { silence_detection: silence, listen_mode_enabled })
+            None => SilenceDetection { enabled: false, seconds_threshold: 0.0, messages: vec![] },
+        })
     }
 }
 
@@ -164,9 +173,18 @@ mod tests {
     fn active_assets_default_when_sections_are_absent_and_error_without_server() {
         let a = CachedAssets::from_server_config(json!({"ConversationRelay": {}, "Server": {}}));
         let active = a.active_assets().unwrap();
-        assert!(active.silence_detection.enabled);
-        assert_eq!(active.silence_detection.seconds_threshold, 20.0);
+        assert!(!active.silence_detection.enabled);
+        assert_eq!(active.silence_detection.seconds_threshold, 0.0);
         assert!(!active.listen_mode_enabled);
         assert!(CachedAssets::from_server_config(json!({"AssetLoader": {}})).active_assets().is_err());
+    }
+
+    // Mirrors CachedAssetsService.test.ts: 'a missing SilenceDetection section means no silence detection'.
+    #[test]
+    fn a_missing_silence_detection_section_means_no_silence_detection() {
+        let a = CachedAssets::from_server_config(json!({"ConversationRelay": {"Configuration": {}}, "Server": {}}));
+        let s = a.active_assets().unwrap().silence_detection;
+        assert!(!s.enabled);
+        assert!(!s.is_on());
     }
 }

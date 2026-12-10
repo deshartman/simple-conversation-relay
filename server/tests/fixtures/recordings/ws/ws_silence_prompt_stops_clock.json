@@ -1,8 +1,8 @@
 {
-  "scenario": "ws_silence_reset_by_prompt",
-  "recorded_with": "main@0f3ae67 (v4.16.4), node v22.23.4, twilio 6.0.2, openai 6.37.0, @anthropic-ai/sdk 1.17.0, express 5.2.1, express-ws 5.0.2",
+  "scenario": "ws_silence_prompt_stops_clock",
+  "recorded_with": "main@6d623a6 (v4.16.6), node v22.23.4, twilio 6.0.2, openai 6.37.0, @anthropic-ai/sdk 1.17.0, express 5.2.1, express-ws 5.0.2",
   "transcript": {
-    "id": "ws_silence_reset_by_prompt",
+    "id": "ws_silence_prompt_stops_clock",
     "service": "http",
     "startup": {
       "started": true,
@@ -26,7 +26,23 @@
               "callStatus": "RINGING",
               "accountSid": "AC00000000000000000000000000000001"
             },
-            "t_ms": 2
+            "t_ms": 3
+          },
+          {
+            "frame": {
+              "type": "info",
+              "name": "agentSpeaking",
+              "value": "on"
+            },
+            "t_ms": 154
+          },
+          {
+            "frame": {
+              "type": "info",
+              "name": "agentSpeaking",
+              "value": "off"
+            },
+            "t_ms": 154
           },
           {
             "frame": {
@@ -35,7 +51,7 @@
               "lang": "en-US",
               "last": true
             },
-            "t_ms": 258
+            "t_ms": 306
           }
         ],
         "frames_out": [
@@ -44,26 +60,21 @@
               "type": "language",
               "ttsLanguage": "en-AU"
             },
-            "t_ms": 259
+            "t_ms": 310
           },
           {
             "frame": {
               "type": "text",
-              "token": "You said: hello",
+              "token": "Slow reply.",
               "last": true
             },
-            "t_ms": 267
-          },
-          {
-            "frame": {
-              "type": "text",
-              "token": "Still there?",
-              "last": true
-            },
-            "t_ms": 663
+            "t_ms": 1528
           }
         ],
-        "close": null
+        "close": {
+          "code": 1005,
+          "reason": ""
+        }
       }
     },
     "llm": {},
@@ -80,7 +91,7 @@
           "connection": "keep-alive",
           "content-length": "37",
           "content-type": "application/json",
-          "host": "127.0.0.1:54239",
+          "host": "127.0.0.1:57406",
           "sec-fetch-mode": "cors",
           "user-agent": "node"
         },

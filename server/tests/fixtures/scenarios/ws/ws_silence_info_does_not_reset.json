@@ -1,7 +1,7 @@
 {
   "id": "ws_silence_info_does_not_reset",
   "family": "ws",
-  "description": "info frames do not reset the clock: the first reminder still arrives on schedule",
+  "description": "info frames do not reset the clock: the first reminder still arrives on schedule after the greeting ends",
   "service": "http",
   "env": {
     "HTTP_BOT_URL": "{BOT_URL}",
@@ -28,6 +28,24 @@
         "direction": "inbound",
         "callStatus": "RINGING",
         "accountSid": "AC00000000000000000000000000000001"
+      }
+    },
+    {
+      "kind": "ws_send",
+      "conn": "c",
+      "frame": {
+        "type": "info",
+        "name": "agentSpeaking",
+        "value": "on"
+      }
+    },
+    {
+      "kind": "ws_send",
+      "conn": "c",
+      "frame": {
+        "type": "info",
+        "name": "agentSpeaking",
+        "value": "off"
       }
     },
     {

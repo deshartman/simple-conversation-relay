@@ -1,6 +1,6 @@
 {
   "scenario": "ws_silence_no_messages",
-  "recorded_with": "main@0f3ae67 (v4.16.4), node v22.23.4, twilio 6.0.2, openai 6.37.0, @anthropic-ai/sdk 1.17.0, express 5.2.1, express-ws 5.0.2",
+  "recorded_with": "main@6d623a6 (v4.16.6), node v22.23.4, twilio 6.0.2, openai 6.37.0, @anthropic-ai/sdk 1.17.0, express 5.2.1, express-ws 5.0.2",
   "transcript": {
     "id": "ws_silence_no_messages",
     "service": "http",
@@ -26,7 +26,23 @@
               "callStatus": "RINGING",
               "accountSid": "AC00000000000000000000000000000001"
             },
-            "t_ms": 2
+            "t_ms": 3
+          },
+          {
+            "frame": {
+              "type": "info",
+              "name": "agentSpeaking",
+              "value": "on"
+            },
+            "t_ms": 155
+          },
+          {
+            "frame": {
+              "type": "info",
+              "name": "agentSpeaking",
+              "value": "off"
+            },
+            "t_ms": 155
           }
         ],
         "frames_out": [
@@ -35,7 +51,7 @@
               "type": "end",
               "handoffData": "{\"reasonCode\":\"unresponsive\",\"reason\":\"The caller was not speaking\"}"
             },
-            "t_ms": 408
+            "t_ms": 561
           }
         ],
         "close": null

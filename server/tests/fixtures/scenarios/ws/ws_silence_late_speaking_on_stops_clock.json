@@ -1,0 +1,125 @@
+{
+  "id": "ws_silence_late_speaking_on_stops_clock",
+  "family": "ws",
+  "description": "agentSpeaking on arriving just after last:true stops the already-running clock; the off restarts it",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "config": "silence_fast",
+  "llm": {},
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "ws_connect",
+      "conn": "c",
+      "path": "/conversation-relay"
+    },
+    {
+      "kind": "ws_send",
+      "conn": "c",
+      "frame": {
+        "type": "setup",
+        "sessionId": "VXCA0001",
+        "callSid": "CA0001",
+        "from": "+61400000001",
+        "to": "+61400000002",
+        "direction": "inbound",
+        "callStatus": "RINGING",
+        "accountSid": "AC00000000000000000000000000000001"
+      }
+    },
+    {
+      "kind": "ws_send",
+      "conn": "c",
+      "frame": {
+        "type": "info",
+        "name": "agentSpeaking",
+        "value": "on"
+      }
+    },
+    {
+      "kind": "ws_send",
+      "conn": "c",
+      "frame": {
+        "type": "info",
+        "name": "agentSpeaking",
+        "value": "off"
+      }
+    },
+    {
+      "kind": "ws_send",
+      "conn": "c",
+      "frame": {
+        "type": "prompt",
+        "voicePrompt": "hello",
+        "lang": "en-US",
+        "last": true
+      }
+    },
+    {
+      "kind": "ws_expect",
+      "conn": "c",
+      "until": {
+        "type": "text",
+        "token": "You said: hello"
+      },
+      "timeout_ms": 15000
+    },
+    {
+      "kind": "ws_send",
+      "conn": "c",
+      "frame": {
+        "type": "info",
+        "name": "agentSpeaking",
+        "value": "on"
+      }
+    },
+    {
+      "kind": "wait_idle",
+      "ms": 1200
+    },
+    {
+      "kind": "ws_send",
+      "conn": "c",
+      "frame": {
+        "type": "prompt",
+        "voicePrompt": "probe",
+        "lang": "en-US",
+        "last": true
+      }
+    },
+    {
+      "kind": "ws_expect",
+      "conn": "c",
+      "until": {
+        "type": "text",
+        "token": "You said: probe"
+      },
+      "timeout_ms": 15000
+    },
+    {
+      "kind": "ws_send",
+      "conn": "c",
+      "frame": {
+        "type": "info",
+        "name": "agentSpeaking",
+        "value": "off"
+      }
+    },
+    {
+      "kind": "ws_expect",
+      "conn": "c",
+      "until": {
+        "type": "text",
+        "token": "Still there?"
+      },
+      "timeout_ms": 15000
+    },
+    {
+      "kind": "ws_close",
+      "conn": "c"
+    }
+  ]
+}

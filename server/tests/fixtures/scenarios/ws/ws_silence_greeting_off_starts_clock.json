@@ -1,7 +1,7 @@
 {
-  "id": "ws_silence_reset_by_prompt",
+  "id": "ws_silence_greeting_off_starts_clock",
   "family": "ws",
-  "description": "a prompt restarts the silence clock: the reply comes first (after the language frame), then the first reminder",
+  "description": "no clock while the greeting plays; the clock starts at its off (here after a probe prompt shows nothing fired early)",
   "service": "http",
   "env": {
     "HTTP_BOT_URL": "{BOT_URL}",
@@ -31,15 +31,24 @@
       }
     },
     {
+      "kind": "ws_send",
+      "conn": "c",
+      "frame": {
+        "type": "info",
+        "name": "agentSpeaking",
+        "value": "on"
+      }
+    },
+    {
       "kind": "wait_idle",
-      "ms": 100
+      "ms": 1200
     },
     {
       "kind": "ws_send",
       "conn": "c",
       "frame": {
         "type": "prompt",
-        "voicePrompt": "hello",
+        "voicePrompt": "probe",
         "lang": "en-US",
         "last": true
       }
@@ -47,7 +56,33 @@
     {
       "kind": "ws_expect",
       "conn": "c",
-      "n": 3
+      "until": {
+        "type": "text",
+        "token": "You said: probe"
+      },
+      "timeout_ms": 15000
+    },
+    {
+      "kind": "ws_send",
+      "conn": "c",
+      "frame": {
+        "type": "info",
+        "name": "agentSpeaking",
+        "value": "off"
+      }
+    },
+    {
+      "kind": "ws_expect",
+      "conn": "c",
+      "until": {
+        "type": "text",
+        "token": "Still there?"
+      },
+      "timeout_ms": 15000
+    },
+    {
+      "kind": "ws_close",
+      "conn": "c"
     }
   ]
 }

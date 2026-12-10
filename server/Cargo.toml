@@ -1,6 +1,6 @@
 [package]
 name = "simple-conversation-relay"
-version = "5.0.0-dev"
+version = "5.0.1-dev"
 edition = "2024"
 rust-version = "1.88"
 publish = false

@@ -1,7 +1,7 @@
 {
   "id": "ws_silence_stops_after_close",
   "family": "ws",
-  "description": "the timer is cancelled when the socket closes",
+  "description": "the running timer is cancelled when the socket closes",
   "service": "http",
   "env": {
     "HTTP_BOT_URL": "{BOT_URL}",
@@ -28,6 +28,24 @@
         "direction": "inbound",
         "callStatus": "RINGING",
         "accountSid": "AC00000000000000000000000000000001"
+      }
+    },
+    {
+      "kind": "ws_send",
+      "conn": "c",
+      "frame": {
+        "type": "info",
+        "name": "agentSpeaking",
+        "value": "on"
+      }
+    },
+    {
+      "kind": "ws_send",
+      "conn": "c",
+      "frame": {
+        "type": "info",
+        "name": "agentSpeaking",
+        "value": "off"
       }
     },
     {

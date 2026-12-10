@@ -1,0 +1,100 @@
+{
+  "id": "ws_silence_prompt_stops_clock",
+  "family": "ws",
+  "description": "a prompt stops a running clock while the reply is slow: no reminder before the reply",
+  "service": "http",
+  "env": {
+    "HTTP_BOT_URL": "{BOT_URL}",
+    "TWILIO_VALIDATE_WEBHOOKS": "false"
+  },
+  "config": "silence_fast",
+  "llm": {},
+  "bot": [
+    {
+      "status": 200,
+      "content_type": "application/json",
+      "body": "{\"text\":\"Slow reply.\"}",
+      "hold": "g1"
+    }
+  ],
+  "twilio": {},
+  "steps": [
+    {
+      "kind": "ws_connect",
+      "conn": "c",
+      "path": "/conversation-relay"
+    },
+    {
+      "kind": "ws_send",
+      "conn": "c",
+      "frame": {
+        "type": "setup",
+        "sessionId": "VXCA0001",
+        "callSid": "CA0001",
+        "from": "+61400000001",
+        "to": "+61400000002",
+        "direction": "inbound",
+        "callStatus": "RINGING",
+        "accountSid": "AC00000000000000000000000000000001"
+      }
+    },
+    {
+      "kind": "ws_send",
+      "conn": "c",
+      "frame": {
+        "type": "info",
+        "name": "agentSpeaking",
+        "value": "on"
+      }
+    },
+    {
+      "kind": "ws_send",
+      "conn": "c",
+      "frame": {
+        "type": "info",
+        "name": "agentSpeaking",
+        "value": "off"
+      }
+    },
+    {
+      "kind": "wait_idle",
+      "ms": 150
+    },
+    {
+      "kind": "ws_send",
+      "conn": "c",
+      "frame": {
+        "type": "prompt",
+        "voicePrompt": "hello",
+        "lang": "en-US",
+        "last": true
+      }
+    },
+    {
+      "kind": "wait_requests",
+      "target": "bot",
+      "count": 1
+    },
+    {
+      "kind": "wait_idle",
+      "ms": 1200
+    },
+    {
+      "kind": "release_gate",
+      "name": "g1"
+    },
+    {
+      "kind": "ws_expect",
+      "conn": "c",
+      "until": {
+        "type": "text",
+        "token": "Slow reply."
+      },
+      "timeout_ms": 15000
+    },
+    {
+      "kind": "ws_close",
+      "conn": "c"
+    }
+  ]
+}

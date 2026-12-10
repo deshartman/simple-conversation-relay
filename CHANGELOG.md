@@ -1,5 +1,13 @@
 # Changelog
 
+## Release v5.0.1 - Parity with v4.16.6
+
+- Parity with Node v4.16.6 (silence timer, v4.16.5, and silence detection only from config, v4.16.6). Fixtures re-recorded from main@6d623a6.
+- The silence clock starts when the agent stops speaking (Twilio `agentSpeaking` `off`), not when the prompt arrives. A `prompt` stops the clock; the reply's `last: true` (after in-flight tools) readies it and the next `off` starts it. The welcome greeting is handled the same way. An `on` arriving after the clock started, before any reminder, stops it until that reply's `off`. A reminder's own `on`/`off` leaves the breach count alone; `interrupt` and `dtmf` restart the clock.
+- Silence detection runs only from config: no `SilenceDetection` section means off (was a built-in 20 s default with two reminders), and `enabled: true` without a positive `secondsThreshold` is off with an error logged. There is no fallback timer for calls without speaker events.
+- The TwiML adds `speaker-events` to `events` (keeping other values) whenever silence detection is on; with it off, `events` is sent as configured. TwiML written by another app must set `events="speaker-events"` itself.
+- `SilenceDetection::is_on()` is shared by the session and the TwiML builder. New paused-clock unit tests mirror the Node cases. README and `edit-server-config` skill updated.
+
 ## Release v5.0.0 - Rust rewrite
 
 - Rust rewrite of the server. Parity with v4.16.4: same env vars, same `server/assets/` files, same routes and wire behaviour, checked by replaying 453 recordings of the Node server. The Node server and the TypeScript tests are removed.

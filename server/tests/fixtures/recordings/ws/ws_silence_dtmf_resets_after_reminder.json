@@ -1,0 +1,86 @@
+{
+  "scenario": "ws_silence_dtmf_resets_after_reminder",
+  "recorded_with": "main@6d623a6 (v4.16.6), node v22.23.4, twilio 6.0.2, openai 6.37.0, @anthropic-ai/sdk 1.17.0, express 5.2.1, express-ws 5.0.2",
+  "transcript": {
+    "id": "ws_silence_dtmf_resets_after_reminder",
+    "service": "http",
+    "startup": {
+      "started": true,
+      "port_offset": 0
+    },
+    "http": [],
+    "ws": {
+      "c": {
+        "upgrade": {
+          "status": 101
+        },
+        "frames_in": [
+          {
+            "frame": {
+              "type": "setup",
+              "sessionId": "VXCA0001",
+              "callSid": "CA0001",
+              "from": "+61400000001",
+              "to": "+61400000002",
+              "direction": "inbound",
+              "callStatus": "RINGING",
+              "accountSid": "AC00000000000000000000000000000001"
+            },
+            "t_ms": 3
+          },
+          {
+            "frame": {
+              "type": "info",
+              "name": "agentSpeaking",
+              "value": "on"
+            },
+            "t_ms": 155
+          },
+          {
+            "frame": {
+              "type": "info",
+              "name": "agentSpeaking",
+              "value": "off"
+            },
+            "t_ms": 155
+          },
+          {
+            "frame": {
+              "type": "dtmf",
+              "digit": "1"
+            },
+            "t_ms": 560
+          }
+        ],
+        "frames_out": [
+          {
+            "frame": {
+              "type": "text",
+              "token": "Still there?",
+              "last": true
+            },
+            "t_ms": 560
+          },
+          {
+            "frame": {
+              "type": "text",
+              "token": "Still there?",
+              "last": true
+            },
+            "t_ms": 963
+          }
+        ],
+        "close": {
+          "code": 1005,
+          "reason": ""
+        }
+      }
+    },
+    "llm": {},
+    "bot": [],
+    "twilio": {
+      "requests": [],
+      "refused_connects": []
+    }
+  }
+}

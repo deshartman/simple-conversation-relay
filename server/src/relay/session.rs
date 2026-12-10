@@ -88,6 +88,8 @@ pub async fn reminder_text(fallback: String, wording: Option<WordingFuture>) -> 
 struct WaitingText {
     ids: Vec<u64>,
     token: String,
+    /// Arm the silence clock once this text has gone out (the end of a reply, not a reminder).
+    arm: bool,
 }
 
 pub struct Session {
@@ -109,6 +111,9 @@ pub struct Session {
     pending_terminal: Option<EndFrame>,
     in_flight: Vec<u64>,
     waiting: Vec<WaitingText>,
+    /// The silence clock is waiting for the agent to stop speaking before it starts.
+    silence_armed: bool,
+    agent_speaking: bool,
 }
 
 fn primary_tag(code: &str) -> String {
@@ -141,7 +146,15 @@ impl Session {
             }
         }
         // Silence policy is the transport's, whatever the back end: remind once per configured message, then end the call.
-        let silence = opts.silence.enabled.then(|| SilenceHandler::new(true, opts.silence.seconds_threshold, on_breach));
+        let silence_on = opts.silence.is_on();
+        if opts.silence.enabled && !silence_on {
+            tracing::error!(
+                target: "Session",
+                "Call SID: {}] SilenceDetection is enabled without a positive secondsThreshold; silence detection is off",
+                opts.call_sid.as_deref().unwrap_or("unknown")
+            );
+        }
+        let silence = silence_on.then(|| SilenceHandler::new(true, opts.silence.seconds_threshold, on_breach));
         // Starting in listen mode must mirror the runtime `set_listen_mode` path and disarm silence detection. Otherwise
         // the reminders are swallowed (they are `text` frames, which listen mode gates) while the terminal `end` frame is
         // not gated, and the call is hung up with no audible warning.
@@ -174,6 +187,8 @@ impl Session {
             pending_terminal: None,
             in_flight: vec![],
             waiting: vec![],
+            silence_armed: false,
+            agent_speaking: false,
         }
     }
 
@@ -191,12 +206,11 @@ impl Session {
 
     // ---- lifecycle ---------------------------------------------------------------------------------------------
 
-    /// Report the setup to the service, which owns what (if anything) the model is told, and start the silence clock.
+    /// Report the setup to the service, which owns what (if anything) the model is told, and arm the silence clock.
     pub fn setup(&mut self) -> Option<EventDone> {
         let done = self.service.handle_event(CallEvent::Setup { setup: self.setup_data.clone(), parameters: self.parameter_data.clone() });
-        if let Some(s) = &self.silence {
-            s.start();
-        }
+        // The welcome greeting is agent speech: the clock starts when it ends.
+        self.arm_silence();
         tracing::info!(target: "Session", "{} Setup complete", self.log_prefix);
         done
     }
@@ -213,11 +227,19 @@ impl Session {
 
     /// Every validated incoming frame after `setup`.
     pub fn handle_incoming(&mut self, frame: &IncomingFrame) {
-        // Signal-of-life events reset the silence timer. `info` is noise (status updates from Twilio) and does not count.
-        if !matches!(frame, IncomingFrame::Info(_))
-            && let Some(s) = &self.silence
-        {
-            s.reset();
+        // `info` frames carry speaker events (handled below) and never count as signs of life. A prompt means the
+        // LLM/tools now work: no clock until the reply has been spoken. Any other frame is a sign of life: cancel a
+        // pending arm and restart the clock.
+        if matches!(frame, IncomingFrame::Prompt(_)) {
+            self.cancel_silence_arm();
+            if let Some(s) = &self.silence {
+                s.stop();
+            }
+        } else if !matches!(frame, IncomingFrame::Info(_)) {
+            self.cancel_silence_arm();
+            if let Some(s) = &self.silence {
+                s.reset();
+            }
         }
         let prefix = &self.log_prefix;
         match frame {
@@ -240,8 +262,12 @@ impl Session {
                 );
                 self.service.handle_event(CallEvent::Interrupt { heard: i.utterance_until_interrupt.clone() });
             }
-            // Intentionally quiet: info frames are frequent.
-            IncomingFrame::Info(_) => {}
+            // Otherwise quiet: info frames are frequent.
+            IncomingFrame::Info(i) => {
+                if i.extra.get("name").and_then(Value::as_str) == Some("agentSpeaking") {
+                    self.on_agent_speaking(i.extra.get("value").and_then(Value::as_str) == Some("on"));
+                }
+            }
             IncomingFrame::Error(e) => {
                 tracing::error!(target: "Session", "{prefix} ERROR: {}", e.description.as_deref().unwrap_or("undefined"))
             }
@@ -250,6 +276,7 @@ impl Session {
     }
 
     pub fn cleanup(&mut self) {
+        self.cancel_silence_arm();
         if let Some(s) = &self.silence {
             s.stop();
         }
@@ -278,18 +305,26 @@ impl Session {
     /// Send a text token. A `last` token waits for the tool calls in flight when it was produced, so tool-dispatched
     /// terminal frames have a chance to land in `pending_terminal`. After the text frame, a stashed terminal frame is flushed.
     pub fn send_text(&mut self, token: String, last: bool) {
-        if last && !self.in_flight.is_empty() {
-            self.waiting.push(WaitingText { ids: self.in_flight.clone(), token });
-            return;
-        }
-        self.emit_text(token, last);
+        self.send_text_arming(token, last, false);
     }
 
-    fn emit_text(&mut self, token: String, last: bool) {
+    /// `send_text`, and when `arm` is set, arm the silence clock once the text has gone out.
+    fn send_text_arming(&mut self, token: String, last: bool, arm: bool) {
+        if last && !self.in_flight.is_empty() {
+            self.waiting.push(WaitingText { ids: self.in_flight.clone(), token, arm });
+            return;
+        }
+        self.emit_text(token, last, arm);
+    }
+
+    fn emit_text(&mut self, token: String, last: bool, arm: bool) {
         self.send_response(TextFrame::new(token).last(last).into());
         if last && let Some(terminal) = self.pending_terminal.take() {
             tracing::info!(target: "Session", "{} Flushing deferred terminal frame: {}", self.log_prefix, OutgoingFrame::End(terminal.clone()).to_json());
             self.send_response(terminal.into());
+        }
+        if arm {
+            self.arm_silence();
         }
     }
 
@@ -355,6 +390,49 @@ impl Session {
 
     // ---- silence -----------------------------------------------------------------------------------------------
 
+    /// The agent has finished a reply (or the greeting is about to play): start the silence clock once it stops
+    /// speaking. TTS runs long after the LLM finishes streaming, so the clock must not start on `prompt` or on the last
+    /// token. Speaking now: the `off` starts the clock. Quiet now: start at once; if the reply's `on` arrives later,
+    /// `on_agent_speaking` stops the clock again and waits for the `off`.
+    fn arm_silence(&mut self) {
+        if self.silence.is_none() {
+            return;
+        }
+        self.silence_armed = true;
+        if !self.agent_speaking {
+            self.start_silence_clock();
+        }
+    }
+
+    fn cancel_silence_arm(&mut self) {
+        self.silence_armed = false;
+    }
+
+    fn start_silence_clock(&mut self) {
+        self.cancel_silence_arm();
+        if let Some(s) = &self.silence {
+            s.reset();
+        }
+        tracing::info!(target: "Session", "{} Silence clock started", self.log_prefix);
+    }
+
+    /// Twilio `agentSpeaking` info frame. Not armed (e.g. a reminder is playing): state only.
+    fn on_agent_speaking(&mut self, on: bool) {
+        self.agent_speaking = on;
+        if on {
+            // The clock started before this reply's speech did (`last: true` beat the `on`). No reminder has fired, so
+            // this is the reply, not a reminder: stop and wait for its `off`.
+            if !self.silence_armed
+                && let Some(s) = self.silence.as_ref().filter(|s| s.is_running_without_breach())
+            {
+                s.stop();
+                self.silence_armed = true;
+            }
+        } else if self.silence_armed {
+            self.start_silence_clock();
+        }
+    }
+
     /// Breach `count` of continuous silence. Breaches 1..n speak reminder n; breach n+1 ends the call. The service may
     /// reword a reminder but cannot skip it or change when the call ends.
     pub fn silence_breach(&mut self, count: u32) -> Breach {
@@ -378,7 +456,9 @@ impl Session {
 
     /// A streamed token from the service.
     pub fn content(&mut self, token: String, last: bool) {
-        self.send_text(token, last);
+        // The reply is not finished until its `last` text has waited for in-flight tools. Armed here, not in
+        // `send_text`: silence reminders also send `last: true`.
+        self.send_text_arming(token, last, last);
     }
 
     /// A tool finished: apply its action, if any, and say what was done.
@@ -399,7 +479,7 @@ impl Session {
         }
         while let Some(pos) = self.waiting.iter().position(|w| w.ids.is_empty()) {
             let w = self.waiting.remove(pos);
-            self.emit_text(w.token, true);
+            self.emit_text(w.token, true, w.arm);
         }
     }
 
@@ -585,6 +665,8 @@ mod tests {
     struct Opts {
         listen: bool,
         silence_off: bool,
+        /// `secondsThreshold` of the silence config; `None` is 20.
+        threshold: Option<f64>,
         declared: Vec<&'static str>,
         tts: Option<&'static str>,
     }
@@ -602,7 +684,7 @@ mod tests {
                 parameter_data: json!({}),
                 silence: SilenceDetection {
                     enabled: !o.silence_off,
-                    seconds_threshold: 20.0,
+                    seconds_threshold: o.threshold.unwrap_or(20.0),
                     messages: vec!["Still there?".into(), "Just checking you are still there?".into()],
                 },
                 initial_listen_mode: o.listen,
@@ -627,6 +709,10 @@ mod tests {
         fn texts(&self) -> Vec<String> {
             self.sent().iter().filter(|f| f["type"] == "text").map(|f| f["token"].as_str().unwrap().to_string()).collect()
         }
+        /// The non-empty text frames: reminders, not the reply's empty `last` token.
+        fn reminders(&self) -> Vec<String> {
+            self.texts().into_iter().filter(|t| !t.is_empty()).collect()
+        }
         fn languages(&self) -> Vec<String> {
             self.sent().iter().filter(|f| f["type"] == "language").map(|f| f["ttsLanguage"].as_str().unwrap().to_string()).collect()
         }
@@ -642,6 +728,20 @@ mod tests {
         }
         fn incoming(&mut self, raw: Value) {
             self.session.handle_incoming(&IncomingFrame::from_value(&raw).unwrap());
+        }
+        /// The welcome greeting stops playing: Twilio's `agentSpeaking` `off`.
+        fn greeting_ends(&mut self) {
+            self.speaker(false);
+        }
+        fn speaker(&mut self, on: bool) {
+            self.incoming(json!({"type": "info", "name": "agentSpeaking", "value": if on { "on" } else { "off" }}));
+        }
+        fn prompt(&mut self) {
+            self.incoming(json!({"type": "prompt", "voicePrompt": "hello", "lang": "en-US", "last": true}));
+        }
+        /// The service ends the reply: `last: true` goes out.
+        fn end_reply(&mut self) {
+            self.session.content(String::new(), true);
         }
         fn events(&self) -> Vec<CallEvent> {
             self.service.events.lock().unwrap().clone()
@@ -748,7 +848,7 @@ mod tests {
 
     fn lang_session(over: Opts) -> Harness {
         let declared = if over.declared.is_empty() { vec!["en-AU", "fr-FR", "es-ES"] } else { over.declared };
-        make(Opts { silence_off: true, declared, tts: over.tts.or(Some("multi")), listen: over.listen })
+        make(Opts { silence_off: true, declared, tts: over.tts.or(Some("multi")), listen: over.listen, threshold: None })
     }
 
     #[tokio::test]
@@ -827,6 +927,7 @@ mod tests {
     async fn speaks_the_configured_reminders_then_ends_the_call_as_unresponsive() {
         let mut h = make(Opts::default());
         h.session.setup();
+        h.greeting_ends();
         h.advance(61_000).await;
         assert_eq!(h.types(), ["text", "text", "end"]);
         assert_eq!(h.texts(), ["Still there?", "Just checking you are still there?"]);
@@ -840,6 +941,7 @@ mod tests {
         *h.service.reminder.lock().unwrap() =
             Some(Box::new(|n| Some(Box::pin(async move { (n == 1).then(|| "Kia ora, still there?".to_string()) }) as WordingFuture)));
         h.session.setup();
+        h.greeting_ends();
         h.advance(41_000).await;
         // Reminder 2 falls back to config when the service returns nothing.
         assert_eq!(h.texts(), ["Kia ora, still there?", "Just checking you are still there?"]);
@@ -850,6 +952,7 @@ mod tests {
         let mut h = make(Opts::default());
         *h.service.reminder.lock().unwrap() = Some(Box::new(|_| Some(Box::pin(async { None }) as WordingFuture)));
         h.session.setup();
+        h.greeting_ends();
         h.advance(21_000).await;
         assert_eq!(h.texts(), ["Still there?"]);
     }
@@ -859,6 +962,7 @@ mod tests {
         let mut h = make(Opts::default());
         *h.service.reminder.lock().unwrap() = Some(Box::new(|_| Some(Box::pin(std::future::pending()) as WordingFuture)));
         h.session.setup();
+        h.greeting_ends();
         // The breach is at 20 s; pumping it waits for the 1.5 s timeout inside the harness, so check the clock directly.
         tokio::task::yield_now().await;
         tokio::time::advance(Duration::from_millis(20_000)).await;
@@ -884,6 +988,7 @@ mod tests {
             Some(Box::pin(async { Some("Custom".to_string()) }) as WordingFuture)
         }));
         h.session.setup();
+        h.greeting_ends();
         h.advance(61_000).await;
         assert_eq!(h.types(), ["text", "text", "end"]);
         // Asked for reminders only, never consulted about ending.
@@ -894,8 +999,9 @@ mod tests {
     async fn restarts_from_the_first_reminder_when_the_caller_speaks() {
         let mut h = make(Opts::default());
         h.session.setup();
+        h.greeting_ends();
         h.advance(21_000).await;
-        h.say("hi", None);
+        h.incoming(json!({"type": "dtmf", "digit": "1"}));
         h.advance(21_000).await;
         assert_eq!(h.texts(), ["Still there?", "Still there?"]);
     }
@@ -904,6 +1010,7 @@ mod tests {
     async fn never_reports_silence_to_the_service_as_an_event() {
         let mut h = make(Opts::default());
         h.session.setup();
+        h.greeting_ends();
         h.advance(61_000).await;
         let types: Vec<_> = h.events().iter().map(|e| matches!(e, CallEvent::Setup { .. })).collect();
         assert_eq!(types, [true]);
@@ -1182,5 +1289,146 @@ mod tests {
         let mut h = make(Opts::default());
         h.incoming(json!({"type": "setup", "callSid": "CA2"}));
         assert!(h.events().is_empty());
+    }
+
+    // ---- silence clock starts when the agent stops speaking (v4.16.5 / v4.16.6) -------------------------------
+    // Each test mirrors a case of `ConversationRelaySession.test.ts`, 'silence clock starts when the agent stops speaking'.
+
+    /// TS: 'does not remind while the reply is still being spoken, then reminds 20s after agentSpeaking off'
+    #[tokio::test(start_paused = true)]
+    async fn does_not_remind_while_the_reply_is_still_being_spoken_then_reminds_20s_after_agent_speaking_off() {
+        let mut h = make(Opts::default());
+        h.session.setup();
+        h.speaker(true);
+        h.speaker(false);
+        h.prompt();
+        h.speaker(true);
+        h.end_reply();
+        h.advance(40_000).await;
+        assert!(h.reminders().is_empty());
+        h.speaker(false);
+        h.advance(19_000).await;
+        assert!(h.reminders().is_empty());
+        h.advance(1_500).await;
+        assert_eq!(h.reminders(), ["Still there?"]);
+    }
+
+    /// TS: 'without speaker events, reminds 20s after last:true' (v4.16.6: no 20 s cap)
+    #[tokio::test(start_paused = true)]
+    async fn without_speaker_events_reminds_20s_after_last_true() {
+        let mut h = make(Opts::default());
+        h.session.setup();
+        h.prompt();
+        h.end_reply();
+        h.advance(19_000).await;
+        assert!(h.reminders().is_empty());
+        h.advance(2_500).await;
+        assert_eq!(h.reminders(), ["Still there?"]);
+    }
+
+    /// TS: 'without speaker events, reminds 20s after setup'
+    #[tokio::test(start_paused = true)]
+    async fn without_speaker_events_reminds_20s_after_setup() {
+        let mut h = make(Opts::default());
+        h.session.setup();
+        h.advance(19_000).await;
+        assert!(h.texts().is_empty());
+        h.advance(2_500).await;
+        assert_eq!(h.texts(), ["Still there?"]);
+    }
+
+    /// TS: 'enabled without a secondsThreshold: no silence detection'
+    #[tokio::test(start_paused = true)]
+    async fn enabled_without_a_seconds_threshold_means_no_silence_detection() {
+        for threshold in [f64::NAN, 0.0, -5.0] {
+            let mut h = make(Opts { threshold: Some(threshold), ..Default::default() });
+            h.session.setup();
+            h.advance(120_000).await;
+            assert!(!h.session.is_silence_enabled());
+            assert!(h.sent().is_empty());
+        }
+    }
+
+    /// TS: "a reminder's own agentSpeaking on/off does not reset the breach count"
+    #[tokio::test(start_paused = true)]
+    async fn a_reminders_own_agent_speaking_on_off_does_not_reset_the_breach_count() {
+        let mut h = make(Opts::default());
+        h.session.setup();
+        h.speaker(true);
+        h.speaker(false);
+        h.prompt();
+        h.speaker(true);
+        h.end_reply();
+        h.speaker(false);
+        for _ in 0..3 {
+            h.advance(21_500).await;
+            h.speaker(true);
+            h.speaker(false);
+        }
+        assert_eq!(h.reminders(), ["Still there?", "Just checking you are still there?"]);
+        assert!(h.types().contains(&"end".to_string()));
+    }
+
+    /// TS: "a reply's agentSpeaking on arriving after last:true stops the clock; the off restarts it"
+    #[tokio::test(start_paused = true)]
+    async fn a_replys_agent_speaking_on_arriving_after_last_true_stops_the_clock_and_the_off_restarts_it() {
+        let mut h = make(Opts::default());
+        h.session.setup();
+        h.speaker(true);
+        h.speaker(false);
+        h.prompt();
+        h.end_reply(); // last:true goes out while the agent is quiet
+        h.speaker(true); // the reply's TTS starts afterwards
+        h.advance(40_000).await;
+        assert!(h.reminders().is_empty());
+        h.speaker(false);
+        h.advance(19_000).await;
+        assert!(h.reminders().is_empty());
+        h.advance(1_500).await;
+        assert_eq!(h.reminders(), ["Still there?"]);
+    }
+
+    /// TS: 'a prompt stops the clock while the LLM is slow'
+    #[tokio::test(start_paused = true)]
+    async fn a_prompt_stops_the_clock_while_the_llm_is_slow() {
+        let mut h = make(Opts::default());
+        h.session.setup();
+        h.speaker(true);
+        h.speaker(false);
+        h.advance(15_000).await;
+        h.prompt();
+        h.advance(60_000).await;
+        assert!(h.sent().is_empty());
+    }
+
+    /// TS: 'setup + greeting: the clock starts on the greeting off, not at setup'
+    #[tokio::test(start_paused = true)]
+    async fn setup_and_greeting_the_clock_starts_on_the_greeting_off_not_at_setup() {
+        let mut h = make(Opts::default());
+        h.session.setup();
+        h.speaker(true);
+        h.advance(30_000).await;
+        assert!(h.texts().is_empty());
+        h.speaker(false);
+        h.advance(19_000).await;
+        assert!(h.texts().is_empty());
+        h.advance(1_500).await;
+        assert_eq!(h.texts(), ["Still there?"]);
+    }
+
+    /// No TS counterpart (the TS arms after `await sendText`): a reply that waits for an in-flight tool arms the clock
+    /// only once its `last` text has gone out.
+    #[tokio::test(start_paused = true)]
+    async fn a_reply_waiting_for_a_tool_arms_the_clock_only_when_its_last_text_goes_out() {
+        let mut h = make(Opts::default());
+        h.session.setup();
+        h.prompt();
+        h.session.tool_call_start(1);
+        h.end_reply();
+        h.advance(60_000).await;
+        assert!(h.sent().is_empty(), "no text and no reminder while the tool runs");
+        h.session.tool_call_done(1);
+        h.advance(21_000).await;
+        assert_eq!(h.texts(), ["", "Still there?"]);
     }
 }

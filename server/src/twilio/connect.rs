@@ -45,7 +45,23 @@ pub fn build_connect_spec(server_base_url: &str, assets: &CachedAssets, paramete
     let filtered = filter_unset(assets.conversation_relay_config());
     // languages and parameters are child elements, never attributes.
     let config_parameters = filtered.iter().find(|(k, _)| k == "parameters").map(|(_, v)| v.clone());
-    let attributes: Vec<(String, Value)> = filtered.into_iter().filter(|(k, _)| k != "languages" && k != "parameters").collect();
+    let mut attributes: Vec<(String, Value)> = filtered.into_iter().filter(|(k, _)| k != "languages" && k != "parameters").collect();
+
+    // Silence detection starts its clock on Twilio's agentSpeaking `off`, so it needs speaker events. Add them to
+    // whatever `events` (a space-separated list) the config has. With silence off, `events` is sent as configured.
+    if assets.silence_detection().is_ok_and(|s| s.is_on()) {
+        let current = attributes.iter().position(|(k, _)| k == "events");
+        let events = current.map(|i| js_string(&attributes[i].1)).unwrap_or_default();
+        let mut list: Vec<&str> = events.split_whitespace().collect();
+        if !list.contains(&"speaker-events") {
+            list.push("speaker-events");
+            let joined = Value::String(list.join(" "));
+            match current {
+                Some(i) => attributes[i].1 = joined,
+                None => attributes.push(("events".into(), joined)),
+            }
+        }
+    }
 
     let languages: Vec<LanguageSpec> = assets
         .languages()
@@ -240,5 +256,58 @@ mod tests {
     fn non_object_per_call_parameters_follow_object_assign() {
         let xml = xml(json!({"voice": "v1"}), json!({}), json!("ab"));
         assert!(xml.contains("<Parameter name=\"0\" value=\"a\"/><Parameter name=\"1\" value=\"b\"/>"), "{xml}");
+    }
+
+    // ---- speaker events follow silence detection (TwilioService.twiml.test.ts) --------------------------------
+
+    fn events_of(config: Value, silence: Value) -> Option<String> {
+        let a = CachedAssets::from_server_config(json!({"ConversationRelay": {"Configuration": config, "SilenceDetection": silence}}));
+        let xml = connect_conversation_relay("example.ngrok.dev", &a, &json!({})).unwrap();
+        xml.split(" events=\"").nth(1).map(|rest| rest.split('"').next().unwrap().to_string())
+    }
+
+    fn silence_on() -> Value {
+        json!({"enabled": true, "secondsThreshold": 20, "messages": ["Still there?"]})
+    }
+
+    fn silence_off() -> Value {
+        json!({"enabled": false, "secondsThreshold": 0, "messages": []})
+    }
+
+    /// TS: 'adds speaker-events when silence detection is on and events is missing'
+    #[test]
+    fn adds_speaker_events_when_silence_detection_is_on_and_events_is_missing() {
+        assert_eq!(events_of(json!({"voice": "v1"}), silence_on()).as_deref(), Some("speaker-events"));
+    }
+
+    /// TS: 'keeps the configured events and adds speaker-events to them'
+    #[test]
+    fn keeps_the_configured_events_and_adds_speaker_events_to_them() {
+        assert_eq!(events_of(json!({"events": "tokens-played"}), silence_on()).as_deref(), Some("tokens-played speaker-events"));
+    }
+
+    /// TS: 'does not repeat speaker-events already in the config'
+    #[test]
+    fn does_not_repeat_speaker_events_already_in_the_config() {
+        assert_eq!(
+            events_of(json!({"events": "speaker-events tokens-played"}), silence_on()).as_deref(),
+            Some("speaker-events tokens-played")
+        );
+    }
+
+    /// TS: 'leaves events as configured when silence detection is off'
+    #[test]
+    fn leaves_events_as_configured_when_silence_detection_is_off() {
+        assert_eq!(events_of(json!({"voice": "v1"}), silence_off()), None);
+        assert_eq!(events_of(json!({"events": "tokens-played"}), silence_off()).as_deref(), Some("tokens-played"));
+    }
+
+    /// TS: 'treats enabled without a positive secondsThreshold as off'
+    #[test]
+    fn treats_enabled_without_a_positive_seconds_threshold_as_off() {
+        let mut s = silence_on();
+        s["secondsThreshold"] = json!(0);
+        assert_eq!(events_of(json!({"voice": "v1"}), s), None);
+        assert_eq!(events_of(json!({"voice": "v1"}), json!({"enabled": true, "messages": []})), None);
     }
 }

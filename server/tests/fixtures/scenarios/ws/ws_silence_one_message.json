@@ -1,7 +1,7 @@
 {
   "id": "ws_silence_one_message",
   "family": "ws",
-  "description": "one reminder then end",
+  "description": "greeting on/off starts the clock; one reminder then end",
   "service": "http",
   "env": {
     "HTTP_BOT_URL": "{BOT_URL}",
@@ -28,6 +28,24 @@
         "direction": "inbound",
         "callStatus": "RINGING",
         "accountSid": "AC00000000000000000000000000000001"
+      }
+    },
+    {
+      "kind": "ws_send",
+      "conn": "c",
+      "frame": {
+        "type": "info",
+        "name": "agentSpeaking",
+        "value": "on"
+      }
+    },
+    {
+      "kind": "ws_send",
+      "conn": "c",
+      "frame": {
+        "type": "info",
+        "name": "agentSpeaking",
+        "value": "off"
       }
     },
     {

@@ -1,6 +1,6 @@
 {
   "scenario": "ws_silence_stops_after_close",
-  "recorded_with": "main@0f3ae67 (v4.16.4), node v22.23.4, twilio 6.0.2, openai 6.37.0, @anthropic-ai/sdk 1.17.0, express 5.2.1, express-ws 5.0.2",
+  "recorded_with": "main@6d623a6 (v4.16.6), node v22.23.4, twilio 6.0.2, openai 6.37.0, @anthropic-ai/sdk 1.17.0, express 5.2.1, express-ws 5.0.2",
   "transcript": {
     "id": "ws_silence_stops_after_close",
     "service": "http",
@@ -16,7 +16,7 @@
           "connection": "keep-alive",
           "content-length": "24",
           "content-type": "text/html; charset=utf-8",
-          "date": "Tue, 08 Dec 2026 06:50:10 GMT",
+          "date": "Thu, 10 Dec 2026 23:34:52 GMT",
           "etag": "W/\"18-XSdh0hmQQbMhBkINd0G4ECT+Lv4\"",
           "keep-alive": "timeout=5",
           "x-powered-by": "Express"
@@ -41,7 +41,23 @@
               "callStatus": "RINGING",
               "accountSid": "AC00000000000000000000000000000001"
             },
-            "t_ms": 1
+            "t_ms": 3
+          },
+          {
+            "frame": {
+              "type": "info",
+              "name": "agentSpeaking",
+              "value": "on"
+            },
+            "t_ms": 153
+          },
+          {
+            "frame": {
+              "type": "info",
+              "name": "agentSpeaking",
+              "value": "off"
+            },
+            "t_ms": 153
           }
         ],
         "frames_out": [],

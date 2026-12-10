@@ -2,6 +2,7 @@
 //! twice, refuses to save unless the normalised transcripts are identical, and writes `tests/fixtures/recordings/`.
 //!
 //!   cargo run --example record -- --node-dir ../../scr-main-recording              record (all, or --only <substr>)
+//!   cargo run --example record -- --node-dir ... --ids-file <file>                  record only these exact ids (one per line, # comments)
 //!   cargo run --example record -- --node-dir ... --replay-node                      replay against Node itself (comparator check)
 //!   cargo run --example record -- --node-dir ... --print <id>                       run once, print the transcript
 //!
@@ -17,6 +18,7 @@ use support::{compare, fixtures_dir, runner, scenario::Scenario};
 struct Args {
     node_dir: PathBuf,
     only: Option<String>,
+    ids_file: Option<PathBuf>,
     replay: bool,
     print: Option<String>,
     scratch: PathBuf,
@@ -24,12 +26,13 @@ struct Args {
 
 fn parse_args() -> Result<Args> {
     let mut a =
-        Args { node_dir: PathBuf::new(), only: None, replay: false, print: None, scratch: std::env::temp_dir().join("scr-recorder") };
+        Args { node_dir: PathBuf::new(), only: None, ids_file: None, replay: false, print: None, scratch: std::env::temp_dir().join("scr-recorder") };
     let mut it = std::env::args().skip(1);
     while let Some(k) = it.next() {
         match k.as_str() {
             "--node-dir" => a.node_dir = it.next().context("--node-dir needs a path")?.into(),
             "--only" => a.only = it.next(),
+            "--ids-file" => a.ids_file = Some(it.next().context("--ids-file needs a path")?.into()),
             "--replay-node" => a.replay = true,
             "--print" => a.print = it.next(),
             "--scratch" => a.scratch = it.next().context("--scratch needs a path")?.into(),
@@ -78,6 +81,17 @@ async fn main() -> Result<()> {
     let mut scenarios = load_scenarios()?;
     if let Some(o) = &args.only {
         scenarios.retain(|s| s.id.contains(o.as_str()));
+    }
+    if let Some(f) = &args.ids_file {
+        let text = std::fs::read_to_string(f).with_context(|| f.display().to_string())?;
+        let ids: std::collections::HashSet<&str> =
+            text.lines().map(|l| l.trim()).filter(|l| !l.is_empty() && !l.starts_with('#')).collect();
+        for id in &ids {
+            if !scenarios.iter().any(|s| s.id == *id) {
+                bail!("--ids-file names an unknown scenario: {id}");
+            }
+        }
+        scenarios.retain(|s| ids.contains(s.id.as_str()));
     }
     if let Some(id) = &args.print {
         let sc = scenarios.iter().find(|s| &s.id == id).context("no such scenario")?;

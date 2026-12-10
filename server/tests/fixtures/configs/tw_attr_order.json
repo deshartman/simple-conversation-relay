@@ -54,6 +54,7 @@
       "reportInputDuringAgentSpeech": false,
       "preemptible": false,
       "debug": "",
+      "events": "speaker-events",
       "elevenlabsTextNormalization": "",
       "intelligenceService": ""
     },
